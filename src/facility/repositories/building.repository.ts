@@ -138,9 +138,12 @@ export class BuildingRepository {
   }
 
   async deleteById(id: string): Promise<AppResult<null>> {
-    this.logger.debug('start get building', { id })
+    this.logger.debug('start get building with its rooms', { id })
     const buildingDb = await this.repository.findOne({
       where: { id },
+      relations: {
+        rooms: true,
+      },
     })
     if (!buildingDb) {
       this.logger.debug('building not found. skip deletion')

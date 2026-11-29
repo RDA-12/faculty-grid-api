@@ -1,6 +1,7 @@
-import { Column, Entity, Index } from 'typeorm'
+import { Column, Entity, Index, OneToMany, type Relation } from 'typeorm'
 import { AutoIdTimestampCreatedBy } from './common.entity.js'
 import { Building } from '../../../facility/entities/building.entity.js'
+import { RoomDBEntity } from './room.entity.js'
 import type { CreateBuildingParams } from '../../../facility/use-cases/create-building.use-case.js'
 
 @Entity('buildings')
@@ -18,6 +19,11 @@ export class BuildingDBEntity extends AutoIdTimestampCreatedBy {
 
   @Column()
   name: string
+
+  @OneToMany(() => RoomDBEntity, (room) => room.building, {
+    cascade: ['soft-remove', 'recover'],
+  })
+  rooms: Relation<RoomDBEntity[]>
 
   toDomain(): Building {
     return new Building({

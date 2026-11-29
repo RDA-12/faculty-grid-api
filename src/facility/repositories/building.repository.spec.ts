@@ -2,6 +2,8 @@ import { DataSource } from 'typeorm'
 import { Test } from '@nestjs/testing'
 import { UserDBEntity } from '../../common/database/entities/user.entity.js'
 import { BuildingDBEntity } from '../../common/database/entities/building.entity.js'
+import { RoomDBEntity } from '../../common/database/entities/room.entity.js'
+import { RoomType } from '../entities/room.entity.js'
 import { createTestDataSource } from '../../../test/common/database/test-database.js'
 import { BuildingRepository } from './building.repository.js'
 import { Building } from '../entities/building.entity.js'
@@ -331,6 +333,29 @@ describe('BuildingRepository', () => {
         withDeleted: true,
       })
       expect(rows.map((it) => it.id).includes(toBeDeleted.id)).toBeTruthy()
+    })
+
+    it('should soft remove its rooms too', async () => {
+      const roomDb = await dataSource.manager.save(
+        new RoomDBEntity({
+          buildingId: toBeDeleted.id,
+          name: 'Room 101',
+          type: RoomType.classroom,
+          createdBy: userDb.id,
+        }),
+      )
+
+      await buildingRepository.deleteById(toBeDeleted.id)
+
+      const activeRooms = await dataSource.manager.find(RoomDBEntity)
+      expect(activeRooms).toHaveLength(0)
+
+      const deletedRoom = await dataSource.manager.findOne(RoomDBEntity, {
+        where: { id: roomDb.id },
+        withDeleted: true,
+      })
+      expect(deletedRoom).not.toBeNull()
+      expect(deletedRoom?.deletedAt).not.toBeNull()
     })
 
     it('should return success when deleting non-existing building', async () => {
