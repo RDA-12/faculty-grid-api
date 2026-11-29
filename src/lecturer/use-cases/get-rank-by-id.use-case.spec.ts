@@ -9,6 +9,7 @@ describe('GetRankByIdUseCase', () => {
   const rank = new Rank({
     id: 'id',
     name: 'Penata Muda (III/a)',
+    shortName: 'Penda III/a',
     type: RankType.asn,
   })
   let rankRepository: {

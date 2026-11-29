@@ -18,6 +18,14 @@ export class CreateRankDTO {
   @IsNotEmpty()
   name: string
 
+  @ApiProperty({
+    description: 'Short display name for the rank',
+    example: 'Penda Tk. 1 III/a',
+  })
+  @IsString()
+  @IsNotEmpty()
+  shortName: string
+
   @ApiProperty({ enum: RankType })
   @IsEnum(RankType)
   type: RankType
@@ -38,6 +46,14 @@ export class UpdateRankDTO {
   @IsNotEmpty()
   name: string
 
+  @ApiProperty({
+    description: 'Short display name for the rank',
+    example: 'Penda Tk. 1 III/a',
+  })
+  @IsString()
+  @IsNotEmpty()
+  shortName: string
+
   @ApiProperty({ enum: RankType })
   @IsEnum(RankType)
   type: RankType
@@ -57,6 +73,10 @@ export class RankOut {
   @ApiProperty()
   @IsString()
   name: string
+
+  @ApiProperty({ example: 'Penda Tk. 1 III/a' })
+  @IsString()
+  shortName: string
 
   @ApiProperty({ enum: RankType })
   @IsEnum(RankType)
@@ -85,7 +105,7 @@ export class RanksQuery extends PaginationQuery {
   type?: RankType
 
   @ApiProperty({
-    description: 'Filter rank by its name',
+    description: 'Filter rank by name or shortName',
     required: false,
   })
   @IsString()

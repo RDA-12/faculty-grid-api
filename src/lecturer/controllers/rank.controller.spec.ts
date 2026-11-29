@@ -40,6 +40,7 @@ describe('RankController', () => {
   const rank = new Rank({
     id: 'rank-id',
     name: 'Penata Muda (III/a)',
+    shortName: 'Penda III/a',
     type: RankType.asn,
   })
   const paginatedResult = new PaginatedResult({
@@ -117,10 +118,12 @@ describe('RankController', () => {
   describe('createRank', () => {
     const createRankRequest = new CreateRankDTO({
       name: 'Penata Muda (III/a)',
+      shortName: 'Penda III/a',
       type: RankType.asn,
     })
     const params = new CreateRankParams({
       name: createRankRequest.name,
+      shortName: createRankRequest.shortName,
       type: createRankRequest.type,
       createdBy: user.id,
     })
@@ -240,11 +243,13 @@ describe('RankController', () => {
   describe('updateRank', () => {
     const updateRankRequest = new UpdateRankDTO({
       name: 'Mayor',
+      shortName: 'May',
       type: RankType.military,
     })
     const params = new UpdateRankParams({
       id: 'rank-id',
       name: updateRankRequest.name,
+      shortName: updateRankRequest.shortName,
       type: updateRankRequest.type,
     })
 

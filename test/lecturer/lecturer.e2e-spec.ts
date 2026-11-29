@@ -71,13 +71,17 @@ describe('Lecturer', () => {
     const asnRankRes = await request(app.getHttpServer())
       .post('/ranks')
       .set('Authorization', `Bearer ${accessToken}`)
-      .send({ name: 'Penata Muda (III/a)', type: 'asn' })
+      .send({
+        name: 'Penata Muda (III/a)',
+        shortName: 'Penda III/a',
+        type: 'asn',
+      })
     asnRank = asnRankRes.body.data
 
     const militaryRankRes = await request(app.getHttpServer())
       .post('/ranks')
       .set('Authorization', `Bearer ${accessToken}`)
-      .send({ name: 'Mayor', type: 'military' })
+      .send({ name: 'Mayor', shortName: 'May', type: 'military' })
     militaryRank = militaryRankRes.body.data
 
     const functionalTitleRes = await request(app.getHttpServer())

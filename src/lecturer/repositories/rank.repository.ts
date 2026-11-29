@@ -68,10 +68,13 @@ export class RankRepository {
       })
     }
     if (params?.search) {
-      this.logger.debug('filter ranks by name')
-      query.andWhere('ranks.name LIKE :search', {
-        search: `%${params.search}%`,
-      })
+      this.logger.debug('filter ranks by name or shortName')
+      query.andWhere(
+        '(ranks.name LIKE :search OR ranks.short_name LIKE :search)',
+        {
+          search: `%${params.search}%`,
+        },
+      )
     }
     this.logger.debug('start getting all ranks', { params })
     const [rows, total] = await query
@@ -123,6 +126,7 @@ export class RankRepository {
         )
       }
       rankDb.name = params.name
+      rankDb.shortName = params.shortName
       rankDb.type = params.type
       const updated = await this.repository.save(rankDb)
       this.logger.debug('rank updated', { data: updated })

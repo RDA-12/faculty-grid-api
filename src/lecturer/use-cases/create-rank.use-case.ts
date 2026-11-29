@@ -8,13 +8,20 @@ import { RankRepository } from '../repositories/rank.repository.js'
  * Params for CreateRankUseCase
  */
 export class CreateRankParams {
-  constructor({ name, type, createdBy }: Required<CreateRankParams>) {
+  constructor({
+    name,
+    shortName,
+    type,
+    createdBy,
+  }: Required<CreateRankParams>) {
     this.name = name
+    this.shortName = shortName
     this.type = type
     this.createdBy = createdBy
   }
 
   readonly name: string
+  readonly shortName: string
   readonly type: RankType
   readonly createdBy: string
 }

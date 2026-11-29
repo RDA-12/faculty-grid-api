@@ -82,6 +82,7 @@ export class RankController {
     const result = await this.createRankUseCase.execute(
       new CreateRankParams({
         name: body.name,
+        shortName: body.shortName,
         type: body.type,
         createdBy: user.id,
       }),
@@ -180,6 +181,7 @@ export class RankController {
       new UpdateRankParams({
         id,
         name: body.name,
+        shortName: body.shortName,
         type: body.type,
       }),
     )

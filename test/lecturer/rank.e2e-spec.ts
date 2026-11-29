@@ -45,6 +45,7 @@ describe('Rank', () => {
   describe('/POST ranks', () => {
     const payload = {
       name: 'Penata Muda (III/a)',
+      shortName: 'Penda III/a',
       type: 'asn',
     }
 
@@ -63,6 +64,7 @@ describe('Rank', () => {
         status: 201,
         data: {
           name: payload.name,
+          shortName: payload.shortName,
           type: payload.type,
         },
       })
@@ -77,13 +79,18 @@ describe('Rank', () => {
       const response = await request(app.getHttpServer())
         .post('/ranks')
         .set('Authorization', `Bearer ${accessToken}`)
-        .send({ name: payload.name, type: 'military' })
+        .send({
+          name: payload.name,
+          shortName: payload.shortName,
+          type: 'military',
+        })
 
       expect(response.statusCode).toBe(201)
       expect(response.body).toMatchObject({
         status: 201,
         data: {
           name: payload.name,
+          shortName: payload.shortName,
           type: 'military',
         },
       })
@@ -106,14 +113,24 @@ describe('Rank', () => {
       })
     })
 
-    it('should return 422 when payload has invalid type or empty name', async () => {
+    it('should return 422 when payload has invalid type, empty name, or missing/empty shortName', async () => {
       const response = await request(app.getHttpServer())
         .post('/ranks')
         .set('Authorization', `Bearer ${accessToken}`)
-        .send({ name: '', type: 'invalid' })
+        .send({ name: '', shortName: '', type: 'invalid' })
 
       expect(response.statusCode).toBe(422)
       expect(response.body).toMatchObject({
+        status: 422,
+      })
+
+      const missingShortNameResponse = await request(app.getHttpServer())
+        .post('/ranks')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ name: payload.name, type: payload.type })
+
+      expect(missingShortNameResponse.statusCode).toBe(422)
+      expect(missingShortNameResponse.body).toMatchObject({
         status: 422,
       })
     })
@@ -137,7 +154,12 @@ describe('Rank', () => {
   })
 
   describe('/GET ranks', () => {
-    const expected: Array<{ id: string; name: string; type: string }> = []
+    const expected: Array<{
+      id: string
+      name: string
+      shortName: string
+      type: string
+    }> = []
 
     beforeAll(async () => {
       await dataSource.query(`TRUNCATE TABLE "ranks" RESTART IDENTITY CASCADE`)
@@ -147,6 +169,7 @@ describe('Rank', () => {
           .set('Authorization', `Bearer ${accessToken}`)
           .send({
             name: `Rank ${i}`,
+            shortName: `Short ${i}`,
             type: i % 2 === 0 ? 'asn' : 'military',
           })
         expected.unshift(response.body.data)
@@ -221,6 +244,23 @@ describe('Rank', () => {
       })
     })
 
+    it('should return correct data when search matches shortName', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/ranks?search=Short 0')
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body).toMatchObject({
+        status: 200,
+        data: [expected[4]],
+        pagination: {
+          total: 1,
+          page: 1,
+          pageSize: 10,
+        },
+      })
+    })
+
     it('should return 401 when Auth header is missing', async () => {
       const response = await request(app.getHttpServer()).get('/ranks')
 
@@ -237,7 +277,12 @@ describe('Rank', () => {
   })
 
   describe('/GET ranks/:id', () => {
-    let createdRank: { id: string; name: string; type: string }
+    let createdRank: {
+      id: string
+      name: string
+      shortName: string
+      type: string
+    }
 
     beforeAll(async () => {
       await dataSource.query(`TRUNCATE TABLE "ranks" RESTART IDENTITY CASCADE`)
@@ -246,6 +291,7 @@ describe('Rank', () => {
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: 'Penata Muda (III/a)',
+          shortName: 'Penda III/a',
           type: 'asn',
         })
       createdRank = response.body.data
@@ -292,8 +338,18 @@ describe('Rank', () => {
   })
 
   describe('/PUT ranks/:id', () => {
-    let createdRank: { id: string; name: string; type: string }
-    let otherRank: { id: string; name: string; type: string }
+    let createdRank: {
+      id: string
+      name: string
+      shortName: string
+      type: string
+    }
+    let otherRank: {
+      id: string
+      name: string
+      shortName: string
+      type: string
+    }
 
     beforeEach(async () => {
       await dataSource.query(`TRUNCATE TABLE "ranks" RESTART IDENTITY CASCADE`)
@@ -302,6 +358,7 @@ describe('Rank', () => {
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: 'Penata Muda (III/a)',
+          shortName: 'Penda III/a',
           type: 'asn',
         })
       createdRank = res1.body.data
@@ -311,6 +368,7 @@ describe('Rank', () => {
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: 'Mayor',
+          shortName: 'May',
           type: 'military',
         })
       otherRank = res2.body.data
@@ -319,6 +377,7 @@ describe('Rank', () => {
     it('should return 200 with updated rank and persist changes', async () => {
       const updatePayload = {
         name: 'Kapten',
+        shortName: 'Kapt',
         type: 'military',
       }
 
@@ -333,6 +392,7 @@ describe('Rank', () => {
         data: {
           id: createdRank.id,
           name: updatePayload.name,
+          shortName: updatePayload.shortName,
           type: updatePayload.type,
         },
       })
@@ -345,6 +405,7 @@ describe('Rank', () => {
       expect(getResponse.body.data).toMatchObject({
         id: createdRank.id,
         name: updatePayload.name,
+        shortName: updatePayload.shortName,
         type: updatePayload.type,
       })
     })
@@ -355,6 +416,7 @@ describe('Rank', () => {
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: otherRank.name,
+          shortName: otherRank.shortName,
           type: otherRank.type,
         })
 
@@ -370,6 +432,7 @@ describe('Rank', () => {
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: 'Kapten',
+          shortName: 'Kapt',
           type: 'military',
         })
 
@@ -385,11 +448,25 @@ describe('Rank', () => {
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: '',
+          shortName: '',
           type: 'invalid',
         })
 
       expect(response.statusCode).toBe(422)
       expect(response.body).toMatchObject({
+        status: 422,
+      })
+
+      const missingShortNameResponse = await request(app.getHttpServer())
+        .put(`/ranks/${createdRank.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Kapten',
+          type: 'military',
+        })
+
+      expect(missingShortNameResponse.statusCode).toBe(422)
+      expect(missingShortNameResponse.body).toMatchObject({
         status: 422,
       })
     })
@@ -399,6 +476,7 @@ describe('Rank', () => {
         .put(`/ranks/${createdRank.id}`)
         .send({
           name: 'Kapten',
+          shortName: 'Kapt',
           type: 'military',
         })
 
@@ -411,6 +489,7 @@ describe('Rank', () => {
         .set('Authorization', 'Bearer invalid')
         .send({
           name: 'Kapten',
+          shortName: 'Kapt',
           type: 'military',
         })
 
@@ -419,7 +498,12 @@ describe('Rank', () => {
   })
 
   describe('/DELETE ranks/:id', () => {
-    let toBeDeleted: { id: string; name: string; type: string }
+    let toBeDeleted: {
+      id: string
+      name: string
+      shortName: string
+      type: string
+    }
 
     beforeEach(async () => {
       await dataSource.query(`TRUNCATE TABLE "ranks" RESTART IDENTITY CASCADE`)
@@ -428,6 +512,7 @@ describe('Rank', () => {
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: 'Penata Muda (III/a)',
+          shortName: 'Penda III/a',
           type: 'asn',
         })
       toBeDeleted = response.body.data
@@ -446,6 +531,7 @@ describe('Rank', () => {
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: toBeDeleted.name,
+          shortName: toBeDeleted.shortName,
           type: toBeDeleted.type,
         })
 

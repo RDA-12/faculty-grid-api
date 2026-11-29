@@ -15,6 +15,7 @@ describe('GetRanksUseCase', () => {
     return new Rank({
       id: `${index}`,
       name: `Rank ${index}`,
+      shortName: `R${index}`,
       type: RankType.asn,
     })
   })

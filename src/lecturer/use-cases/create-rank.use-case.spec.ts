@@ -8,12 +8,14 @@ import { AppException } from '../../common/app-exception.js'
 describe('CreateRankUseCase', () => {
   const params = new CreateRankParams({
     name: 'Penata Muda (III/a)',
+    shortName: 'Penda III/a',
     type: RankType.asn,
     createdBy: 'createdBy',
   })
   const rank = new Rank({
     id: 'id',
     name: params.name,
+    shortName: params.shortName,
     type: params.type,
   })
   let rankRepository: {

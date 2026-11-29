@@ -9,11 +9,13 @@ describe('UpdateRankUseCase', () => {
   const params = new UpdateRankParams({
     id: 'id',
     name: 'Mayor',
+    shortName: 'May',
     type: RankType.military,
   })
   const rank = new Rank({
     id: params.id,
     name: params.name,
+    shortName: params.shortName,
     type: params.type,
   })
   let rankRepository: {

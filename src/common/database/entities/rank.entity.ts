@@ -19,6 +19,9 @@ export class RankDBEntity extends AutoIdTimestampCreatedBy {
   @Column()
   name: string
 
+  @Column({ name: 'short_name' })
+  shortName: string
+
   @Column({ type: 'text', enum: RankType })
   type: RankType
 
@@ -26,6 +29,7 @@ export class RankDBEntity extends AutoIdTimestampCreatedBy {
     return new Rank({
       id: this.id,
       name: this.name,
+      shortName: this.shortName,
       type: this.type,
     })
   }
@@ -33,6 +37,7 @@ export class RankDBEntity extends AutoIdTimestampCreatedBy {
   static fromParams(params: CreateRankParams) {
     return new RankDBEntity({
       name: params.name,
+      shortName: params.shortName,
       type: params.type,
       createdBy: params.createdBy,
     })

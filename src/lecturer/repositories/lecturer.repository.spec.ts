@@ -81,6 +81,7 @@ describe('LecturerRepository', () => {
     asnRankDb = await dataSource.manager.save(
       new RankDBEntity({
         name: 'Penata Muda (III/a)',
+        shortName: 'Penda III/a',
         type: RankType.asn,
         createdBy: userDb.id,
       }),
@@ -89,6 +90,7 @@ describe('LecturerRepository', () => {
     militaryRankDb = await dataSource.manager.save(
       new RankDBEntity({
         name: 'Mayor',
+        shortName: 'May',
         type: RankType.military,
         createdBy: userDb.id,
       }),

@@ -8,14 +8,16 @@ import { RankRepository } from '../repositories/rank.repository.js'
  * Params for UpdateRankUseCase
  */
 export class UpdateRankParams {
-  constructor({ id, name, type }: Required<UpdateRankParams>) {
+  constructor({ id, name, shortName, type }: Required<UpdateRankParams>) {
     this.id = id
     this.name = name
+    this.shortName = shortName
     this.type = type
   }
 
   readonly id: string
   readonly name: string
+  readonly shortName: string
   readonly type: RankType
 }
 

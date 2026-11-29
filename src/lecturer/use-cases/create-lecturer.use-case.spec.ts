@@ -25,11 +25,13 @@ describe('CreateLecturerUseCase', () => {
   const asnRank = new Rank({
     id: 'asn-rank-id',
     name: 'Penata Muda (III/a)',
+    shortName: 'Penda III/a',
     type: RankType.asn,
   })
   const militaryRank = new Rank({
     id: 'military-rank-id',
     name: 'Mayor',
+    shortName: 'May',
     type: RankType.military,
   })
   const functionalTitle = new FunctionalTitle({

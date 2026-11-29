@@ -58,6 +58,7 @@ describe('RankRepository', () => {
     beforeEach(() => {
       params = new CreateRankParams({
         name: 'Penata Muda (III/a)',
+        shortName: 'Penda III/a',
         type: RankType.asn,
         createdBy: userDb.id,
       })
@@ -69,6 +70,7 @@ describe('RankRepository', () => {
       expect(result.data).not.toBeNull()
       expect(result.data).toMatchObject({
         name: params.name,
+        shortName: params.shortName,
         type: params.type,
       })
 
@@ -76,6 +78,7 @@ describe('RankRepository', () => {
         id: result.data!.id,
       })
       expect(row?.name).toBe(params.name)
+      expect(row?.shortName).toBe(params.shortName)
       expect(row?.type).toBe(params.type)
       expect(row?.createdBy).toBe(userDb.id)
     })
@@ -85,6 +88,7 @@ describe('RankRepository', () => {
       const result = await rankRepository.save(
         new CreateRankParams({
           name: params.name,
+          shortName: params.shortName,
           type: RankType.military,
           createdBy: userDb.id,
         }),
@@ -92,6 +96,7 @@ describe('RankRepository', () => {
 
       expect(result.data).toMatchObject({
         name: params.name,
+        shortName: params.shortName,
         type: RankType.military,
       })
     })
@@ -126,6 +131,7 @@ describe('RankRepository', () => {
       const result = await rankRepository.save(
         new CreateRankParams({
           name: params.name,
+          shortName: params.shortName,
           type: params.type,
           createdBy: 'not-found',
         }),
@@ -147,6 +153,7 @@ describe('RankRepository', () => {
       for (let i = 0; i < 5; i++) {
         const rankInsertDb = new RankDBEntity()
         rankInsertDb.name = `Rank ${i}`
+        rankInsertDb.shortName = `Short ${i}`
         rankInsertDb.type = i % 2 === 0 ? RankType.asn : RankType.military
         rankInsertDb.createdBy = userDb.id
         rankInsertDb.createdAt = new Date(2026, 11, 1 + i)
@@ -229,6 +236,25 @@ describe('RankRepository', () => {
         ),
       )
     })
+
+    it('should return correct filtered ranks by search matching shortName', async () => {
+      const result = await rankRepository.getAll(
+        new GetRanksParams({ search: 'Short 0' }),
+      )
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new PaginatedResult({
+            data: [expected[4]],
+            pagination: new PaginationResult({
+              page: 1,
+              pageSize: 10,
+              total: 1,
+            }),
+          }),
+        ),
+      )
+    })
   })
 
   describe('getById', () => {
@@ -238,6 +264,7 @@ describe('RankRepository', () => {
       savedRank = await dataSource.manager.save(
         new RankDBEntity({
           name: 'Penata Muda (III/a)',
+          shortName: 'Penda III/a',
           type: RankType.asn,
           createdBy: userDb.id,
         }),
@@ -269,6 +296,7 @@ describe('RankRepository', () => {
       savedRank = await dataSource.manager.save(
         new RankDBEntity({
           name: 'Penata Muda (III/a)',
+          shortName: 'Penda III/a',
           type: RankType.asn,
           createdBy: userDb.id,
         }),
@@ -276,6 +304,7 @@ describe('RankRepository', () => {
       otherRank = await dataSource.manager.save(
         new RankDBEntity({
           name: 'Mayor',
+          shortName: 'May',
           type: RankType.military,
           createdBy: userDb.id,
         }),
@@ -287,6 +316,7 @@ describe('RankRepository', () => {
         new UpdateRankParams({
           id: savedRank.id,
           name: 'Kapten',
+          shortName: 'Kapt',
           type: RankType.military,
         }),
       )
@@ -296,6 +326,7 @@ describe('RankRepository', () => {
           new Rank({
             id: savedRank.id,
             name: 'Kapten',
+            shortName: 'Kapt',
             type: RankType.military,
           }),
         ),
@@ -305,6 +336,7 @@ describe('RankRepository', () => {
         id: savedRank.id,
       })
       expect(row?.name).toBe('Kapten')
+      expect(row?.shortName).toBe('Kapt')
       expect(row?.type).toBe(RankType.military)
     })
 
@@ -313,6 +345,7 @@ describe('RankRepository', () => {
         new UpdateRankParams({
           id: savedRank.id,
           name: savedRank.name,
+          shortName: savedRank.shortName,
           type: savedRank.type,
         }),
       )
@@ -325,6 +358,7 @@ describe('RankRepository', () => {
         new UpdateRankParams({
           id: savedRank.id,
           name: otherRank.name,
+          shortName: otherRank.shortName,
           type: otherRank.type,
         }),
       )
@@ -343,6 +377,7 @@ describe('RankRepository', () => {
         new UpdateRankParams({
           id: 'not-found',
           name: 'Penata (III/c)',
+          shortName: 'Pnt III/c',
           type: RankType.asn,
         }),
       )
@@ -362,6 +397,7 @@ describe('RankRepository', () => {
       toBeDeleted = await dataSource.manager.save(
         new RankDBEntity({
           name: 'Penata Muda (III/a)',
+          shortName: 'Penda III/a',
           type: RankType.asn,
           createdBy: userDb.id,
         }),
