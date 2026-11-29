@@ -23,7 +23,7 @@ describe('Lecturer', () => {
   let otherProgram: { id: string }
   let asnRank: { id: string }
   let militaryRank: { id: string }
-  let functionalRank: { id: string }
+  let functionalTitle: { id: string }
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -80,11 +80,11 @@ describe('Lecturer', () => {
       .send({ name: 'Mayor', type: 'military' })
     militaryRank = militaryRankRes.body.data
 
-    const functionalRankRes = await request(app.getHttpServer())
-      .post('/functional-ranks')
+    const functionalTitleRes = await request(app.getHttpServer())
+      .post('/functional-titles')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({ name: 'Lektor' })
-    functionalRank = functionalRankRes.body.data
+    functionalTitle = functionalTitleRes.body.data
   })
 
   afterAll(async () => {
@@ -105,7 +105,7 @@ describe('Lecturer', () => {
         programId: program.id,
         employmentStatus: 'asn',
         rankId: asnRank.id,
-        functionalRankId: functionalRank.id,
+        functionalTitleId: functionalTitle.id,
         academicDegree: 'doctorate',
       }
 
@@ -141,7 +141,7 @@ describe('Lecturer', () => {
         status: 201,
         data: {
           ...payload,
-          functionalRankId: null,
+          functionalTitleId: null,
         },
       })
     })
@@ -166,7 +166,7 @@ describe('Lecturer', () => {
         data: {
           ...payload,
           rankId: null,
-          functionalRankId: null,
+          functionalTitleId: null,
         },
       })
     })
@@ -191,7 +191,7 @@ describe('Lecturer', () => {
         status: 201,
         data: {
           ...payload,
-          functionalRankId: null,
+          functionalTitleId: null,
         },
       })
     })
@@ -305,7 +305,7 @@ describe('Lecturer', () => {
       })
     })
 
-    it('should return 404 when functionalRankId does not exist', async () => {
+    it('should return 404 when functionalTitleId does not exist', async () => {
       const response = await request(app.getHttpServer())
         .post('/lecturers')
         .set('Authorization', `Bearer ${accessToken}`)
@@ -314,7 +314,7 @@ describe('Lecturer', () => {
           displayName: 'Siti Aminah, S.Kom.',
           programId: program.id,
           employmentStatus: 'contract',
-          functionalRankId: 'not-found',
+          functionalTitleId: 'not-found',
           academicDegree: 'bachelor',
         })
 
@@ -368,7 +368,7 @@ describe('Lecturer', () => {
           programId: program.id,
           employmentStatus: 'asn',
           rankId: asnRank.id,
-          functionalRankId: functionalRank.id,
+          functionalTitleId: functionalTitle.id,
           academicDegree: 'doctorate',
         },
         {
@@ -430,7 +430,7 @@ describe('Lecturer', () => {
       })
     })
 
-    it('should filter by programId, employmentStatus, rankId, functionalRankId, academicDegree, and search (name or displayName)', async () => {
+    it('should filter by programId, employmentStatus, rankId, functionalTitleId, academicDegree, and search (name or displayName)', async () => {
       const resProgram = await request(app.getHttpServer())
         .get(`/lecturers?programId=${otherProgram.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
@@ -446,10 +446,10 @@ describe('Lecturer', () => {
         .set('Authorization', `Bearer ${accessToken}`)
       expect(resRank.body.data).toStrictEqual([expected[1]])
 
-      const resFuncRank = await request(app.getHttpServer())
-        .get(`/lecturers?functionalRankId=${functionalRank.id}`)
+      const resFuncTitle = await request(app.getHttpServer())
+        .get(`/lecturers?functionalTitleId=${functionalTitle.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
-      expect(resFuncRank.body.data).toStrictEqual([expected[2]])
+      expect(resFuncTitle.body.data).toStrictEqual([expected[2]])
 
       const resDegree = await request(app.getHttpServer())
         .get('/lecturers?academicDegree=bachelor')
@@ -557,7 +557,7 @@ describe('Lecturer', () => {
           programId: program.id,
           employmentStatus: 'asn',
           rankId: asnRank.id,
-          functionalRankId: functionalRank.id,
+          functionalTitleId: functionalTitle.id,
           academicDegree: 'doctorate',
         })
       createdLecturer = res.body.data
@@ -570,7 +570,7 @@ describe('Lecturer', () => {
         programId: otherProgram.id,
         employmentStatus: 'contract',
         rankId: null,
-        functionalRankId: null,
+        functionalTitleId: null,
         academicDegree: 'master',
       }
 

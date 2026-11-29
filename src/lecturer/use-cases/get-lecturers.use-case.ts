@@ -16,7 +16,7 @@ export class GetLecturersParams extends Pagination {
     programId,
     employmentStatus,
     rankId,
-    functionalRankId,
+    functionalTitleId,
     academicDegree,
     search,
   }: Partial<GetLecturersParams>) {
@@ -24,7 +24,7 @@ export class GetLecturersParams extends Pagination {
     this.programId = programId
     this.employmentStatus = employmentStatus
     this.rankId = rankId
-    this.functionalRankId = functionalRankId
+    this.functionalTitleId = functionalTitleId
     this.academicDegree = academicDegree
     this.search = search
   }
@@ -32,7 +32,7 @@ export class GetLecturersParams extends Pagination {
   readonly programId?: string
   readonly employmentStatus?: EmploymentStatus
   readonly rankId?: string
-  readonly functionalRankId?: string
+  readonly functionalTitleId?: string
   readonly academicDegree?: AcademicDegree
   readonly search?: string
 }

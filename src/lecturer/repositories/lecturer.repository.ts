@@ -39,7 +39,7 @@ export class LecturerRepository {
         if (code === '23503') {
           return AppResult.failed(
             new NotFoundException(
-              `program with ID ${params.programId}, rank with ID ${params.rankId}, functional rank with ID ${params.functionalRankId}, or user with ID ${params.createdBy} is not found`,
+              `program with ID ${params.programId}, rank with ID ${params.rankId}, functional title with ID ${params.functionalTitleId}, or user with ID ${params.createdBy} is not found`,
             ),
           )
         }
@@ -73,10 +73,10 @@ export class LecturerRepository {
         rankId: params.rankId,
       })
     }
-    if (params?.functionalRankId) {
-      this.logger.debug('filter lecturers by functionalRankId')
-      query.andWhere('lecturers.functional_rank_id = :functionalRankId', {
-        functionalRankId: params.functionalRankId,
+    if (params?.functionalTitleId) {
+      this.logger.debug('filter lecturers by functionalTitleId')
+      query.andWhere('lecturers.functional_title_id = :functionalTitleId', {
+        functionalTitleId: params.functionalTitleId,
       })
     }
     if (params?.academicDegree) {
@@ -148,7 +148,7 @@ export class LecturerRepository {
       lecturerDb.programId = params.programId
       lecturerDb.employmentStatus = params.employmentStatus
       lecturerDb.rankId = params.rankId
-      lecturerDb.functionalRankId = params.functionalRankId
+      lecturerDb.functionalTitleId = params.functionalTitleId
       lecturerDb.academicDegree = params.academicDegree
       const updated = await this.repository.save(lecturerDb)
       this.logger.debug('lecturer updated', { data: updated })
@@ -159,7 +159,7 @@ export class LecturerRepository {
         if (code === '23503') {
           return AppResult.failed(
             new NotFoundException(
-              `program with ID ${params.programId}, rank with ID ${params.rankId}, or functional rank with ID ${params.functionalRankId} is not found`,
+              `program with ID ${params.programId}, rank with ID ${params.rankId}, or functional title with ID ${params.functionalTitleId} is not found`,
             ),
           )
         }

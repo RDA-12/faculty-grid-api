@@ -15,7 +15,7 @@ import {
   getAccessToken,
 } from '../helper.js'
 
-describe('FunctionalRank', () => {
+describe('FunctionalTitle', () => {
   let dataSource: DataSource
   let accessToken: string
   let app: INestApplication
@@ -42,20 +42,20 @@ describe('FunctionalRank', () => {
     await app.close()
   })
 
-  describe('/POST functional-ranks', () => {
+  describe('/POST functional-titles', () => {
     const payload = {
       name: 'Lektor',
     }
 
     beforeEach(async () => {
       await dataSource.query(
-        `TRUNCATE TABLE "functional_ranks" RESTART IDENTITY CASCADE`,
+        `TRUNCATE TABLE "functional_titles" RESTART IDENTITY CASCADE`,
       )
     })
 
-    it('should return 201 with new functional rank', async () => {
+    it('should return 201 with new functional title', async () => {
       const response = await request(app.getHttpServer())
-        .post('/functional-ranks')
+        .post('/functional-titles')
         .set('Authorization', `Bearer ${accessToken}`)
         .send(payload)
 
@@ -70,12 +70,12 @@ describe('FunctionalRank', () => {
 
     it('should return 409 when name already exists', async () => {
       await request(app.getHttpServer())
-        .post('/functional-ranks')
+        .post('/functional-titles')
         .set('Authorization', `Bearer ${accessToken}`)
         .send(payload)
 
       const response = await request(app.getHttpServer())
-        .post('/functional-ranks')
+        .post('/functional-titles')
         .set('Authorization', `Bearer ${accessToken}`)
         .send(payload)
 
@@ -87,7 +87,7 @@ describe('FunctionalRank', () => {
 
     it('should return 422 when payload has empty name', async () => {
       const response = await request(app.getHttpServer())
-        .post('/functional-ranks')
+        .post('/functional-titles')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({ name: '' })
 
@@ -105,7 +105,7 @@ describe('FunctionalRank', () => {
 
     it('should return 401 when Auth header is missing', async () => {
       const response = await request(app.getHttpServer())
-        .post('/functional-ranks')
+        .post('/functional-titles')
         .send(payload)
 
       excpectResponseMissingAuth(response)
@@ -113,7 +113,7 @@ describe('FunctionalRank', () => {
 
     it('should return 401 when Auth header is invalid', async () => {
       const response = await request(app.getHttpServer())
-        .post('/functional-ranks')
+        .post('/functional-titles')
         .set('Authorization', 'Bearer invalid')
         .send(payload)
 
@@ -121,27 +121,27 @@ describe('FunctionalRank', () => {
     })
   })
 
-  describe('/GET functional-ranks', () => {
+  describe('/GET functional-titles', () => {
     const expected: Array<{ id: string; name: string }> = []
 
     beforeAll(async () => {
       await dataSource.query(
-        `TRUNCATE TABLE "functional_ranks" RESTART IDENTITY CASCADE`,
+        `TRUNCATE TABLE "functional_titles" RESTART IDENTITY CASCADE`,
       )
       for (let i = 0; i < 5; i++) {
         const response = await request(app.getHttpServer())
-          .post('/functional-ranks')
+          .post('/functional-titles')
           .set('Authorization', `Bearer ${accessToken}`)
           .send({
-            name: `Functional Rank ${i}`,
+            name: `Functional Title ${i}`,
           })
         expected.unshift(response.body.data)
       }
     })
 
-    it('should return 200 with functional ranks', async () => {
+    it('should return 200 with functional titles', async () => {
       const response = await request(app.getHttpServer())
-        .get('/functional-ranks')
+        .get('/functional-titles')
         .set('Authorization', `Bearer ${accessToken}`)
 
       expect(response.statusCode).toBe(200)
@@ -158,7 +158,7 @@ describe('FunctionalRank', () => {
 
     it('should return correct data when pagination used', async () => {
       const response = await request(app.getHttpServer())
-        .get('/functional-ranks?page=2&pageSize=1')
+        .get('/functional-titles?page=2&pageSize=1')
         .set('Authorization', `Bearer ${accessToken}`)
 
       expect(response.statusCode).toBe(200)
@@ -175,7 +175,7 @@ describe('FunctionalRank', () => {
 
     it('should return correct data when search used', async () => {
       const response = await request(app.getHttpServer())
-        .get('/functional-ranks?search=0')
+        .get('/functional-titles?search=0')
         .set('Authorization', `Bearer ${accessToken}`)
 
       expect(response.statusCode).toBe(200)
@@ -192,7 +192,7 @@ describe('FunctionalRank', () => {
 
     it('should return 401 when Auth header is missing', async () => {
       const response = await request(app.getHttpServer()).get(
-        '/functional-ranks',
+        '/functional-titles',
       )
 
       excpectResponseMissingAuth(response)
@@ -200,44 +200,44 @@ describe('FunctionalRank', () => {
 
     it('should return 401 when Auth header is invalid', async () => {
       const response = await request(app.getHttpServer())
-        .get('/functional-ranks')
+        .get('/functional-titles')
         .set('Authorization', 'Bearer invalid')
 
       excpectResponseInvalidAuth(response)
     })
   })
 
-  describe('/GET functional-ranks/:id', () => {
-    let createdFunctionalRank: { id: string; name: string }
+  describe('/GET functional-titles/:id', () => {
+    let createdFunctionalTitle: { id: string; name: string }
 
     beforeAll(async () => {
       await dataSource.query(
-        `TRUNCATE TABLE "functional_ranks" RESTART IDENTITY CASCADE`,
+        `TRUNCATE TABLE "functional_titles" RESTART IDENTITY CASCADE`,
       )
       const response = await request(app.getHttpServer())
-        .post('/functional-ranks')
+        .post('/functional-titles')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: 'Lektor',
         })
-      createdFunctionalRank = response.body.data
+      createdFunctionalTitle = response.body.data
     })
 
-    it('should return 200 with functional rank when found', async () => {
+    it('should return 200 with functional title when found', async () => {
       const response = await request(app.getHttpServer())
-        .get(`/functional-ranks/${createdFunctionalRank.id}`)
+        .get(`/functional-titles/${createdFunctionalTitle.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
 
       expect(response.statusCode).toBe(200)
       expect(response.body).toMatchObject({
         status: 200,
-        data: createdFunctionalRank,
+        data: createdFunctionalTitle,
       })
     })
 
-    it('should return 404 when functional rank is not found', async () => {
+    it('should return 404 when functional title is not found', async () => {
       const response = await request(app.getHttpServer())
-        .get('/functional-ranks/not-found')
+        .get('/functional-titles/not-found')
         .set('Authorization', `Bearer ${accessToken}`)
 
       expect(response.statusCode).toBe(404)
@@ -248,7 +248,7 @@ describe('FunctionalRank', () => {
 
     it('should return 401 when Auth header is missing', async () => {
       const response = await request(app.getHttpServer()).get(
-        `/functional-ranks/${createdFunctionalRank.id}`,
+        `/functional-titles/${createdFunctionalTitle.id}`,
       )
 
       excpectResponseMissingAuth(response)
@@ -256,45 +256,45 @@ describe('FunctionalRank', () => {
 
     it('should return 401 when Auth header is invalid', async () => {
       const response = await request(app.getHttpServer())
-        .get(`/functional-ranks/${createdFunctionalRank.id}`)
+        .get(`/functional-titles/${createdFunctionalTitle.id}`)
         .set('Authorization', 'Bearer invalid')
 
       excpectResponseInvalidAuth(response)
     })
   })
 
-  describe('/PUT functional-ranks/:id', () => {
-    let createdFunctionalRank: { id: string; name: string }
-    let otherFunctionalRank: { id: string; name: string }
+  describe('/PUT functional-titles/:id', () => {
+    let createdFunctionalTitle: { id: string; name: string }
+    let otherFunctionalTitle: { id: string; name: string }
 
     beforeEach(async () => {
       await dataSource.query(
-        `TRUNCATE TABLE "functional_ranks" RESTART IDENTITY CASCADE`,
+        `TRUNCATE TABLE "functional_titles" RESTART IDENTITY CASCADE`,
       )
       const res1 = await request(app.getHttpServer())
-        .post('/functional-ranks')
+        .post('/functional-titles')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: 'Lektor',
         })
-      createdFunctionalRank = res1.body.data
+      createdFunctionalTitle = res1.body.data
 
       const res2 = await request(app.getHttpServer())
-        .post('/functional-ranks')
+        .post('/functional-titles')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: 'Guru Besar',
         })
-      otherFunctionalRank = res2.body.data
+      otherFunctionalTitle = res2.body.data
     })
 
-    it('should return 200 with updated functional rank and persist changes', async () => {
+    it('should return 200 with updated functional title and persist changes', async () => {
       const updatePayload = {
         name: 'Lektor Kepala',
       }
 
       const response = await request(app.getHttpServer())
-        .put(`/functional-ranks/${createdFunctionalRank.id}`)
+        .put(`/functional-titles/${createdFunctionalTitle.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
         .send(updatePayload)
 
@@ -302,28 +302,28 @@ describe('FunctionalRank', () => {
       expect(response.body).toMatchObject({
         status: 200,
         data: {
-          id: createdFunctionalRank.id,
+          id: createdFunctionalTitle.id,
           name: updatePayload.name,
         },
       })
 
       const getResponse = await request(app.getHttpServer())
-        .get(`/functional-ranks/${createdFunctionalRank.id}`)
+        .get(`/functional-titles/${createdFunctionalTitle.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
 
       expect(getResponse.statusCode).toBe(200)
       expect(getResponse.body.data).toMatchObject({
-        id: createdFunctionalRank.id,
+        id: createdFunctionalTitle.id,
         name: updatePayload.name,
       })
     })
 
     it('should return 409 when updating to duplicate name', async () => {
       const response = await request(app.getHttpServer())
-        .put(`/functional-ranks/${createdFunctionalRank.id}`)
+        .put(`/functional-titles/${createdFunctionalTitle.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
-          name: otherFunctionalRank.name,
+          name: otherFunctionalTitle.name,
         })
 
       expect(response.statusCode).toBe(409)
@@ -332,9 +332,9 @@ describe('FunctionalRank', () => {
       })
     })
 
-    it('should return 404 when functional rank is not found', async () => {
+    it('should return 404 when functional title is not found', async () => {
       const response = await request(app.getHttpServer())
-        .put('/functional-ranks/not-found')
+        .put('/functional-titles/not-found')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: 'Lektor Kepala',
@@ -348,7 +348,7 @@ describe('FunctionalRank', () => {
 
     it('should return 422 when payload has invalid data', async () => {
       const response = await request(app.getHttpServer())
-        .put(`/functional-ranks/${createdFunctionalRank.id}`)
+        .put(`/functional-titles/${createdFunctionalTitle.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: '',
@@ -362,7 +362,7 @@ describe('FunctionalRank', () => {
 
     it('should return 401 when Auth header is missing', async () => {
       const response = await request(app.getHttpServer())
-        .put(`/functional-ranks/${createdFunctionalRank.id}`)
+        .put(`/functional-titles/${createdFunctionalTitle.id}`)
         .send({
           name: 'Lektor Kepala',
         })
@@ -372,7 +372,7 @@ describe('FunctionalRank', () => {
 
     it('should return 401 when Auth header is invalid', async () => {
       const response = await request(app.getHttpServer())
-        .put(`/functional-ranks/${createdFunctionalRank.id}`)
+        .put(`/functional-titles/${createdFunctionalTitle.id}`)
         .set('Authorization', 'Bearer invalid')
         .send({
           name: 'Lektor Kepala',
@@ -382,15 +382,15 @@ describe('FunctionalRank', () => {
     })
   })
 
-  describe('/DELETE functional-ranks/:id', () => {
+  describe('/DELETE functional-titles/:id', () => {
     let toBeDeleted: { id: string; name: string }
 
     beforeEach(async () => {
       await dataSource.query(
-        `TRUNCATE TABLE "functional_ranks" RESTART IDENTITY CASCADE`,
+        `TRUNCATE TABLE "functional_titles" RESTART IDENTITY CASCADE`,
       )
       const response = await request(app.getHttpServer())
-        .post('/functional-ranks')
+        .post('/functional-titles')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: 'Lektor',
@@ -398,16 +398,16 @@ describe('FunctionalRank', () => {
       toBeDeleted = response.body.data
     })
 
-    it('should return 204 when deleting existing functional rank and allow re-creating it', async () => {
+    it('should return 204 when deleting existing functional title and allow re-creating it', async () => {
       const response = await request(app.getHttpServer())
-        .delete(`/functional-ranks/${toBeDeleted.id}`)
+        .delete(`/functional-titles/${toBeDeleted.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
 
       expect(response.statusCode).toBe(204)
       expect(response.body).toStrictEqual({})
 
       const recreateResponse = await request(app.getHttpServer())
-        .post('/functional-ranks')
+        .post('/functional-titles')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: toBeDeleted.name,
@@ -416,12 +416,12 @@ describe('FunctionalRank', () => {
       expect(recreateResponse.statusCode).toBe(201)
     })
 
-    it('should return 204 when deleting non-existing functional rank', async () => {
+    it('should return 204 when deleting non-existing functional title', async () => {
       await request(app.getHttpServer())
-        .delete(`/functional-ranks/${toBeDeleted.id}`)
+        .delete(`/functional-titles/${toBeDeleted.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
       const response = await request(app.getHttpServer())
-        .delete(`/functional-ranks/${toBeDeleted.id}`)
+        .delete(`/functional-titles/${toBeDeleted.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
 
       expect(response.statusCode).toBe(204)
@@ -430,7 +430,7 @@ describe('FunctionalRank', () => {
 
     it('should return 401 when Auth header is missing', async () => {
       const response = await request(app.getHttpServer()).delete(
-        '/functional-ranks/nothing',
+        '/functional-titles/nothing',
       )
 
       excpectResponseMissingAuth(response)
@@ -438,7 +438,7 @@ describe('FunctionalRank', () => {
 
     it('should return 401 when Auth header is invalid', async () => {
       const response = await request(app.getHttpServer())
-        .delete('/functional-ranks/nothing')
+        .delete('/functional-titles/nothing')
         .set('Authorization', 'Bearer invalid')
 
       excpectResponseInvalidAuth(response)

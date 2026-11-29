@@ -4,7 +4,7 @@ import { UserDBEntity } from '../../common/database/entities/user.entity.js'
 import { FacultyDBEntity } from '../../common/database/entities/faculty.entity.js'
 import { ProgramDBEntity } from '../../common/database/entities/program.entity.js'
 import { RankDBEntity } from '../../common/database/entities/rank.entity.js'
-import { FunctionalRankDBEntity } from '../../common/database/entities/functional-rank.entity.js'
+import { FunctionalTitleDBEntity } from '../../common/database/entities/functional-title.entity.js'
 import { LecturerDBEntity } from '../../common/database/entities/lecturer.entity.js'
 import { ProgramDegreeLevel } from '../../organization/entities/program.entity.js'
 import { RankType } from '../entities/rank.entity.js'
@@ -33,7 +33,7 @@ describe('LecturerRepository', () => {
   let otherProgramDb: ProgramDBEntity
   let asnRankDb: RankDBEntity
   let militaryRankDb: RankDBEntity
-  let functionalRankDb: FunctionalRankDBEntity
+  let functionalTitleDb: FunctionalTitleDBEntity
   let dataSource: DataSource
   let lecturerRepository: LecturerRepository
 
@@ -94,8 +94,8 @@ describe('LecturerRepository', () => {
       }),
     )
 
-    functionalRankDb = await dataSource.manager.save(
-      new FunctionalRankDBEntity({
+    functionalTitleDb = await dataSource.manager.save(
+      new FunctionalTitleDBEntity({
         name: 'Lektor',
         createdBy: userDb.id,
       }),
@@ -118,7 +118,7 @@ describe('LecturerRepository', () => {
         programId: programDb.id,
         employmentStatus: EmploymentStatus.asn,
         rankId: asnRankDb.id,
-        functionalRankId: functionalRankDb.id,
+        functionalTitleId: functionalTitleDb.id,
         academicDegree: AcademicDegree.doctorate,
         createdBy: userDb.id,
       })
@@ -132,7 +132,7 @@ describe('LecturerRepository', () => {
         programId: params.programId,
         employmentStatus: params.employmentStatus,
         rankId: params.rankId,
-        functionalRankId: params.functionalRankId,
+        functionalTitleId: params.functionalTitleId,
         academicDegree: params.academicDegree,
       })
 
@@ -144,14 +144,14 @@ describe('LecturerRepository', () => {
       expect(row?.createdBy).toBe(userDb.id)
     })
 
-    it('should save and return lecturer with nullable rankId and functionalRankId', async () => {
+    it('should save and return lecturer with nullable rankId and functionalTitleId', async () => {
       const params = new CreateLecturerParams({
         name: 'Siti Aminah',
         displayName: 'Siti Aminah, S.Kom., M.Kom.',
         programId: programDb.id,
         employmentStatus: EmploymentStatus.contract,
         rankId: null,
-        functionalRankId: null,
+        functionalTitleId: null,
         academicDegree: AcademicDegree.master,
         createdBy: userDb.id,
       })
@@ -164,7 +164,7 @@ describe('LecturerRepository', () => {
         programId: params.programId,
         employmentStatus: EmploymentStatus.contract,
         rankId: null,
-        functionalRankId: null,
+        functionalTitleId: null,
         academicDegree: AcademicDegree.master,
       })
     })
@@ -176,7 +176,7 @@ describe('LecturerRepository', () => {
         programId: 'not-found',
         employmentStatus: EmploymentStatus.asn,
         rankId: asnRankDb.id,
-        functionalRankId: null,
+        functionalTitleId: null,
         academicDegree: AcademicDegree.doctorate,
         createdBy: userDb.id,
       })
@@ -186,7 +186,7 @@ describe('LecturerRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new NotFoundException(
-            `program with ID ${params.programId}, rank with ID ${params.rankId}, functional rank with ID ${params.functionalRankId}, or user with ID ${params.createdBy} is not found`,
+            `program with ID ${params.programId}, rank with ID ${params.rankId}, functional title with ID ${params.functionalTitleId}, or user with ID ${params.createdBy} is not found`,
           ),
         ),
       )
@@ -199,7 +199,7 @@ describe('LecturerRepository', () => {
         programId: programDb.id,
         employmentStatus: EmploymentStatus.contract,
         rankId: null,
-        functionalRankId: null,
+        functionalTitleId: null,
         academicDegree: AcademicDegree.bachelor,
         createdBy: 'not-found',
       })
@@ -209,7 +209,7 @@ describe('LecturerRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new NotFoundException(
-            `program with ID ${params.programId}, rank with ID ${params.rankId}, functional rank with ID ${params.functionalRankId}, or user with ID ${params.createdBy} is not found`,
+            `program with ID ${params.programId}, rank with ID ${params.rankId}, functional title with ID ${params.functionalTitleId}, or user with ID ${params.createdBy} is not found`,
           ),
         ),
       )
@@ -228,7 +228,7 @@ describe('LecturerRepository', () => {
           programId: programDb.id,
           employmentStatus: EmploymentStatus.asn,
           rankId: asnRankDb.id,
-          functionalRankId: functionalRankDb.id,
+          functionalTitleId: functionalTitleDb.id,
           academicDegree: AcademicDegree.doctorate,
         },
         {
@@ -237,7 +237,7 @@ describe('LecturerRepository', () => {
           programId: otherProgramDb.id,
           employmentStatus: EmploymentStatus.military,
           rankId: militaryRankDb.id,
-          functionalRankId: null,
+          functionalTitleId: null,
           academicDegree: AcademicDegree.master,
         },
         {
@@ -246,7 +246,7 @@ describe('LecturerRepository', () => {
           programId: programDb.id,
           employmentStatus: EmploymentStatus.contract,
           rankId: null,
-          functionalRankId: null,
+          functionalTitleId: null,
           academicDegree: AcademicDegree.bachelor,
         },
       ]
@@ -325,9 +325,9 @@ describe('LecturerRepository', () => {
       expect(result.data?.data).toStrictEqual([expected[1]])
     })
 
-    it('should filter lecturers by functionalRankId', async () => {
+    it('should filter lecturers by functionalTitleId', async () => {
       const result = await lecturerRepository.getAll(
-        new GetLecturersParams({ functionalRankId: functionalRankDb.id }),
+        new GetLecturersParams({ functionalTitleId: functionalTitleDb.id }),
       )
 
       expect(result.data?.data).toStrictEqual([expected[2]])
@@ -369,7 +369,7 @@ describe('LecturerRepository', () => {
           programId: programDb.id,
           employmentStatus: EmploymentStatus.asn,
           rankId: asnRankDb.id,
-          functionalRankId: functionalRankDb.id,
+          functionalTitleId: functionalTitleDb.id,
           academicDegree: AcademicDegree.doctorate,
           createdBy: userDb.id,
         }),
@@ -404,7 +404,7 @@ describe('LecturerRepository', () => {
           programId: programDb.id,
           employmentStatus: EmploymentStatus.asn,
           rankId: asnRankDb.id,
-          functionalRankId: functionalRankDb.id,
+          functionalTitleId: functionalTitleDb.id,
           academicDegree: AcademicDegree.doctorate,
           createdBy: userDb.id,
         }),
@@ -420,7 +420,7 @@ describe('LecturerRepository', () => {
           programId: otherProgramDb.id,
           employmentStatus: EmploymentStatus.contract,
           rankId: null,
-          functionalRankId: null,
+          functionalTitleId: null,
           academicDegree: AcademicDegree.master,
         }),
       )
@@ -434,7 +434,7 @@ describe('LecturerRepository', () => {
             programId: otherProgramDb.id,
             employmentStatus: EmploymentStatus.contract,
             rankId: null,
-            functionalRankId: null,
+            functionalTitleId: null,
             academicDegree: AcademicDegree.master,
           }),
         ),
@@ -445,7 +445,7 @@ describe('LecturerRepository', () => {
       })
       expect(row?.displayName).toBe('Budi Santoso, M.T.')
       expect(row?.rankId).toBeNull()
-      expect(row?.functionalRankId).toBeNull()
+      expect(row?.functionalTitleId).toBeNull()
       expect(row?.employmentStatus).toBe(EmploymentStatus.contract)
     })
 
@@ -458,7 +458,7 @@ describe('LecturerRepository', () => {
           programId: 'not-found',
           employmentStatus: EmploymentStatus.contract,
           rankId: null,
-          functionalRankId: null,
+          functionalTitleId: null,
           academicDegree: AcademicDegree.master,
         }),
       )
@@ -466,7 +466,7 @@ describe('LecturerRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new NotFoundException(
-            'program with ID not-found, rank with ID null, or functional rank with ID null is not found',
+            'program with ID not-found, rank with ID null, or functional title with ID null is not found',
           ),
         ),
       )
@@ -481,7 +481,7 @@ describe('LecturerRepository', () => {
           programId: programDb.id,
           employmentStatus: EmploymentStatus.contract,
           rankId: null,
-          functionalRankId: null,
+          functionalTitleId: null,
           academicDegree: AcademicDegree.master,
         }),
       )
@@ -505,7 +505,7 @@ describe('LecturerRepository', () => {
           programId: programDb.id,
           employmentStatus: EmploymentStatus.asn,
           rankId: asnRankDb.id,
-          functionalRankId: null,
+          functionalTitleId: null,
           academicDegree: AcademicDegree.doctorate,
           createdBy: userDb.id,
         }),

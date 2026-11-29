@@ -17,7 +17,7 @@ describe('GetLecturerByIdUseCase', () => {
     programId: 'program-id',
     employmentStatus: EmploymentStatus.asn,
     rankId: 'rank-id',
-    functionalRankId: 'functional-rank-id',
+    functionalTitleId: 'functional-title-id',
     academicDegree: AcademicDegree.doctorate,
   })
   let lecturerRepository: {

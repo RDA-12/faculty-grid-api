@@ -8,7 +8,7 @@ import {
 } from '../entities/lecturer.entity.js'
 import { LecturerRepository } from '../repositories/lecturer.repository.js'
 import { RankRepository } from '../repositories/rank.repository.js'
-import { FunctionalRankRepository } from '../repositories/functional-rank.repository.js'
+import { FunctionalTitleRepository } from '../repositories/functional-title.repository.js'
 import { validateLecturerReferences } from './lecturer-validation.helper.js'
 
 type UpdateLecturerParamsArgs = {
@@ -18,7 +18,7 @@ type UpdateLecturerParamsArgs = {
   programId: string
   employmentStatus: EmploymentStatus
   rankId?: string | null
-  functionalRankId?: string | null
+  functionalTitleId?: string | null
   academicDegree: AcademicDegree
 }
 
@@ -33,7 +33,7 @@ export class UpdateLecturerParams {
     programId,
     employmentStatus,
     rankId = null,
-    functionalRankId = null,
+    functionalTitleId = null,
     academicDegree,
   }: UpdateLecturerParamsArgs) {
     this.id = id
@@ -42,7 +42,7 @@ export class UpdateLecturerParams {
     this.programId = programId
     this.employmentStatus = employmentStatus
     this.rankId = rankId ?? null
-    this.functionalRankId = functionalRankId ?? null
+    this.functionalTitleId = functionalTitleId ?? null
     this.academicDegree = academicDegree
   }
 
@@ -52,7 +52,7 @@ export class UpdateLecturerParams {
   readonly programId: string
   readonly employmentStatus: EmploymentStatus
   readonly rankId: string | null
-  readonly functionalRankId: string | null
+  readonly functionalTitleId: string | null
   readonly academicDegree: AcademicDegree
 }
 
@@ -67,7 +67,7 @@ export class UpdateLecturerUseCase implements PromiseUseCase<
   constructor(
     private readonly lecturerRepository: LecturerRepository,
     private readonly rankRepository: RankRepository,
-    private readonly functionalRankRepository: FunctionalRankRepository,
+    private readonly functionalTitleRepository: FunctionalTitleRepository,
   ) {
     this.logger = new Logger('UpdateLecturerUseCase')
   }
@@ -79,7 +79,7 @@ export class UpdateLecturerUseCase implements PromiseUseCase<
     const validation = await validateLecturerReferences(
       params,
       this.rankRepository,
-      this.functionalRankRepository,
+      this.functionalTitleRepository,
     )
     if (validation.exception) {
       return AppResult.failed(validation.exception)

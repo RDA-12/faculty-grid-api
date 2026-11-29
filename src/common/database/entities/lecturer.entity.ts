@@ -7,7 +7,7 @@ import {
 } from '../../../lecturer/entities/lecturer.entity.js'
 import { ProgramDBEntity } from './program.entity.js'
 import { RankDBEntity } from './rank.entity.js'
-import { FunctionalRankDBEntity } from './functional-rank.entity.js'
+import { FunctionalTitleDBEntity } from './functional-title.entity.js'
 import type { CreateLecturerParams } from '../../../lecturer/use-cases/create-lecturer.use-case.js'
 
 @Entity('lecturers')
@@ -42,15 +42,15 @@ export class LecturerDBEntity extends AutoIdTimestampCreatedBy {
   @JoinColumn({ name: 'rank_id' })
   rank: Relation<RankDBEntity | null>
 
-  @Column({ name: 'functional_rank_id', type: 'varchar', nullable: true })
-  functionalRankId: string | null
+  @Column({ name: 'functional_title_id', type: 'varchar', nullable: true })
+  functionalTitleId: string | null
 
-  @ManyToOne(() => FunctionalRankDBEntity, {
+  @ManyToOne(() => FunctionalTitleDBEntity, {
     onDelete: 'RESTRICT',
     nullable: true,
   })
-  @JoinColumn({ name: 'functional_rank_id' })
-  functionalRank: Relation<FunctionalRankDBEntity | null>
+  @JoinColumn({ name: 'functional_title_id' })
+  functionalTitle: Relation<FunctionalTitleDBEntity | null>
 
   @Column({ name: 'academic_degree', type: 'text', enum: AcademicDegree })
   academicDegree: AcademicDegree
@@ -63,7 +63,7 @@ export class LecturerDBEntity extends AutoIdTimestampCreatedBy {
       programId: this.programId,
       employmentStatus: this.employmentStatus,
       rankId: this.rankId ?? null,
-      functionalRankId: this.functionalRankId ?? null,
+      functionalTitleId: this.functionalTitleId ?? null,
       academicDegree: this.academicDegree,
     })
   }
@@ -75,7 +75,7 @@ export class LecturerDBEntity extends AutoIdTimestampCreatedBy {
       programId: params.programId,
       employmentStatus: params.employmentStatus,
       rankId: params.rankId,
-      functionalRankId: params.functionalRankId,
+      functionalTitleId: params.functionalTitleId,
       academicDegree: params.academicDegree,
       createdBy: params.createdBy,
     })

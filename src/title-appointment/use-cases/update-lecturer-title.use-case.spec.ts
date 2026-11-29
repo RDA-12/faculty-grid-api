@@ -29,7 +29,7 @@ describe('UpdateLecturerTitleUseCase', () => {
     programId: 'program-id',
     employmentStatus: EmploymentStatus.contract,
     rankId: null,
-    functionalRankId: null,
+    functionalTitleId: null,
     academicDegree: AcademicDegree.doctorate,
   })
   const programTitle = new Title({

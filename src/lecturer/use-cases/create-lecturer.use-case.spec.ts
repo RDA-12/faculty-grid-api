@@ -12,10 +12,10 @@ import {
   Lecturer,
 } from '../entities/lecturer.entity.js'
 import { Rank, RankType } from '../entities/rank.entity.js'
-import { FunctionalRank } from '../entities/functional-rank.entity.js'
+import { FunctionalTitle } from '../entities/functional-title.entity.js'
 import { LecturerRepository } from '../repositories/lecturer.repository.js'
 import { RankRepository } from '../repositories/rank.repository.js'
-import { FunctionalRankRepository } from '../repositories/functional-rank.repository.js'
+import { FunctionalTitleRepository } from '../repositories/functional-title.repository.js'
 import {
   CreateLecturerParams,
   CreateLecturerUseCase,
@@ -32,8 +32,8 @@ describe('CreateLecturerUseCase', () => {
     name: 'Mayor',
     type: RankType.military,
   })
-  const functionalRank = new FunctionalRank({
-    id: 'functional-rank-id',
+  const functionalTitle = new FunctionalTitle({
+    id: 'functional-title-id',
     name: 'Lektor',
   })
   const lecturer = new Lecturer({
@@ -43,13 +43,13 @@ describe('CreateLecturerUseCase', () => {
     programId: 'program-id',
     employmentStatus: EmploymentStatus.asn,
     rankId: asnRank.id,
-    functionalRankId: functionalRank.id,
+    functionalTitleId: functionalTitle.id,
     academicDegree: AcademicDegree.doctorate,
   })
 
   let lecturerRepository: { save: ReturnType<typeof vi.fn> }
   let rankRepository: { getById: ReturnType<typeof vi.fn> }
-  let functionalRankRepository: { getById: ReturnType<typeof vi.fn> }
+  let functionalTitleRepository: { getById: ReturnType<typeof vi.fn> }
   let createLecturerUseCase: CreateLecturerUseCase
 
   beforeEach(async () => {
@@ -68,11 +68,11 @@ describe('CreateLecturerUseCase', () => {
           },
         },
         {
-          provide: FunctionalRankRepository,
+          provide: FunctionalTitleRepository,
           useValue: {
             getById: vi
               .fn()
-              .mockResolvedValue(AppResult.success(functionalRank)),
+              .mockResolvedValue(AppResult.success(functionalTitle)),
           },
         },
         CreateLecturerUseCase,
@@ -81,7 +81,7 @@ describe('CreateLecturerUseCase', () => {
 
     lecturerRepository = moduleRef.get(LecturerRepository)
     rankRepository = moduleRef.get(RankRepository)
-    functionalRankRepository = moduleRef.get(FunctionalRankRepository)
+    functionalTitleRepository = moduleRef.get(FunctionalTitleRepository)
     createLecturerUseCase = moduleRef.get(CreateLecturerUseCase)
   })
 
@@ -92,7 +92,7 @@ describe('CreateLecturerUseCase', () => {
       programId: lecturer.programId,
       employmentStatus: EmploymentStatus.asn,
       rankId: asnRank.id,
-      functionalRankId: functionalRank.id,
+      functionalTitleId: functionalTitle.id,
       academicDegree: AcademicDegree.doctorate,
       createdBy: 'user-id',
     })
@@ -100,8 +100,8 @@ describe('CreateLecturerUseCase', () => {
     const result = await createLecturerUseCase.execute(params)
 
     expect(rankRepository.getById).toHaveBeenCalledExactlyOnceWith(asnRank.id)
-    expect(functionalRankRepository.getById).toHaveBeenCalledExactlyOnceWith(
-      functionalRank.id,
+    expect(functionalTitleRepository.getById).toHaveBeenCalledExactlyOnceWith(
+      functionalTitle.id,
     )
     expect(lecturerRepository.save).toHaveBeenCalledExactlyOnceWith(params)
     expect(result).toStrictEqual(AppResult.success(lecturer))
@@ -182,7 +182,7 @@ describe('CreateLecturerUseCase', () => {
 
     const result = await createLecturerUseCase.execute(params)
 
-    expect(functionalRankRepository.getById).not.toHaveBeenCalled()
+    expect(functionalTitleRepository.getById).not.toHaveBeenCalled()
     expect(lecturerRepository.save).toHaveBeenCalledExactlyOnceWith(params)
     expect(result).toStrictEqual(AppResult.success(lecturer))
   })
@@ -307,9 +307,9 @@ describe('CreateLecturerUseCase', () => {
     expect(result).toStrictEqual(AppResult.failed(notFound))
   })
 
-  it('should propagate NotFoundException when functionalRankId does not exist', async () => {
-    const notFound = new NotFoundException('functional rank not found')
-    vi.spyOn(functionalRankRepository, 'getById').mockResolvedValueOnce(
+  it('should propagate NotFoundException when functionalTitleId does not exist', async () => {
+    const notFound = new NotFoundException('functional title not found')
+    vi.spyOn(functionalTitleRepository, 'getById').mockResolvedValueOnce(
       AppResult.failed(notFound),
     )
     const params = new CreateLecturerParams({
@@ -317,7 +317,7 @@ describe('CreateLecturerUseCase', () => {
       displayName: lecturer.displayName,
       programId: lecturer.programId,
       employmentStatus: EmploymentStatus.contract,
-      functionalRankId: 'missing-functional-rank',
+      functionalTitleId: 'missing-functional-title',
       academicDegree: AcademicDegree.doctorate,
       createdBy: 'user-id',
     })

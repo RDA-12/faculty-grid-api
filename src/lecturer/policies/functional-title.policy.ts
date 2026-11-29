@@ -3,7 +3,7 @@ import type { AuthzUser } from '../../authz/entities/authz-user.js'
 import { Role } from '../../authz/entities/role.entity.js'
 
 @Policy()
-export class FunctionalRankPolicy {
+export class FunctionalTitlePolicy {
   create(user: AuthzUser | null) {
     return user?.isA(Role.admin) ?? false
   }

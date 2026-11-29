@@ -1,17 +1,17 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { IsNotEmpty, IsOptional, IsString } from 'class-validator'
-import { FunctionalRank } from '../entities/functional-rank.entity.js'
+import { FunctionalTitle } from '../entities/functional-title.entity.js'
 import { PaginationQuery } from '../../common/pagination.js'
 
-export class CreateFunctionalRankDTO {
-  constructor(args?: Partial<CreateFunctionalRankDTO>) {
+export class CreateFunctionalTitleDTO {
+  constructor(args?: Partial<CreateFunctionalTitleDTO>) {
     if (args) {
       Object.assign(this, args)
     }
   }
 
   @ApiProperty({
-    description: 'Name of the functional rank',
+    description: 'Name of the functional title',
     example: 'Lektor',
   })
   @IsString()
@@ -19,15 +19,15 @@ export class CreateFunctionalRankDTO {
   name: string
 }
 
-export class UpdateFunctionalRankDTO {
-  constructor(args?: Partial<UpdateFunctionalRankDTO>) {
+export class UpdateFunctionalTitleDTO {
+  constructor(args?: Partial<UpdateFunctionalTitleDTO>) {
     if (args) {
       Object.assign(this, args)
     }
   }
 
   @ApiProperty({
-    description: 'Name of the functional rank',
+    description: 'Name of the functional title',
     example: 'Lektor',
   })
   @IsString()
@@ -35,8 +35,8 @@ export class UpdateFunctionalRankDTO {
   name: string
 }
 
-export class FunctionalRankOut {
-  constructor(args?: Required<FunctionalRankOut>) {
+export class FunctionalTitleOut {
+  constructor(args?: Required<FunctionalTitleOut>) {
     if (args) {
       Object.assign(this, args)
     }
@@ -50,13 +50,13 @@ export class FunctionalRankOut {
   @IsString()
   name: string
 
-  static fromFunctionalRank(functionalRank: FunctionalRank) {
-    return new FunctionalRankOut(functionalRank)
+  static fromFunctionalTitle(functionalTitle: FunctionalTitle) {
+    return new FunctionalTitleOut(functionalTitle)
   }
 }
 
-export class FunctionalRanksQuery extends PaginationQuery {
-  constructor(args?: Partial<FunctionalRanksQuery>) {
+export class FunctionalTitlesQuery extends PaginationQuery {
+  constructor(args?: Partial<FunctionalTitlesQuery>) {
     super()
     if (args) {
       Object.assign(this, args)
@@ -64,7 +64,7 @@ export class FunctionalRanksQuery extends PaginationQuery {
   }
 
   @ApiProperty({
-    description: 'Filter functional rank by its name',
+    description: 'Filter functional title by its name',
     required: false,
   })
   @IsString()

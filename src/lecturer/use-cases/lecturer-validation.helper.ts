@@ -6,21 +6,21 @@ import { AppResult } from '../../common/app-result.js'
 import { EmploymentStatus } from '../entities/lecturer.entity.js'
 import { RankType } from '../entities/rank.entity.js'
 import type { RankRepository } from '../repositories/rank.repository.js'
-import type { FunctionalRankRepository } from '../repositories/functional-rank.repository.js'
+import type { FunctionalTitleRepository } from '../repositories/functional-title.repository.js'
 
 type LecturerReferenceParams = {
   employmentStatus: EmploymentStatus
   rankId: string | null
-  functionalRankId: string | null
+  functionalTitleId: string | null
 }
 
 /**
- * Validates lecturer rank and functional rank constraints against employmentStatus
+ * Validates lecturer rank and functional title constraints against employmentStatus
  */
 export async function validateLecturerReferences(
   params: LecturerReferenceParams,
   rankRepository: RankRepository,
-  functionalRankRepository: FunctionalRankRepository,
+  functionalTitleRepository: FunctionalTitleRepository,
 ): Promise<AppResult<null>> {
   const requiresRank =
     params.employmentStatus === EmploymentStatus.asn ||
@@ -68,12 +68,12 @@ export async function validateLecturerReferences(
     }
   }
 
-  if (params.functionalRankId) {
-    const functionalRankResult = await functionalRankRepository.getById(
-      params.functionalRankId,
+  if (params.functionalTitleId) {
+    const functionalTitleResult = await functionalTitleRepository.getById(
+      params.functionalTitleId,
     )
-    if (functionalRankResult.exception) {
-      return AppResult.failed(functionalRankResult.exception)
+    if (functionalTitleResult.exception) {
+      return AppResult.failed(functionalTitleResult.exception)
     }
   }
 

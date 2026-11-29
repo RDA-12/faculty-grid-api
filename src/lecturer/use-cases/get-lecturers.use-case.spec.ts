@@ -26,7 +26,7 @@ describe('GetLecturersUseCase', () => {
       programId: 'program-id',
       employmentStatus: EmploymentStatus.asn,
       rankId: 'rank-id',
-      functionalRankId: null,
+      functionalTitleId: null,
       academicDegree: AcademicDegree.doctorate,
     })
   })

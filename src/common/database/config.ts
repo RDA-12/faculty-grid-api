@@ -2,7 +2,7 @@ import { AcademicYearDBEntity } from './entities/academic-year.entity.js'
 import { BuildingDBEntity } from './entities/building.entity.js'
 import { CourseDBEntity } from './entities/course.entity.js'
 import { FacultyDBEntity } from './entities/faculty.entity.js'
-import { FunctionalRankDBEntity } from './entities/functional-rank.entity.js'
+import { FunctionalTitleDBEntity } from './entities/functional-title.entity.js'
 import { LecturerDBEntity } from './entities/lecturer.entity.js'
 import { LecturerTitleDBEntity } from './entities/lecturer-title.entity.js'
 import { ProgramDBEntity } from './entities/program.entity.js'
@@ -32,7 +32,7 @@ export const typeOrmConfig: DataSourceOptions = {
     ProgramDBEntity,
     TitleDBEntity,
     RankDBEntity,
-    FunctionalRankDBEntity,
+    FunctionalTitleDBEntity,
     LecturerDBEntity,
     LecturerTitleDBEntity,
     CourseDBEntity,

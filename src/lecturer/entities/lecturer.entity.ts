@@ -17,7 +17,7 @@ type LecturerConstructor = {
   programId: string
   employmentStatus: EmploymentStatus
   rankId: string | null
-  functionalRankId: string | null
+  functionalTitleId: string | null
   academicDegree: AcademicDegree
 }
 
@@ -32,7 +32,7 @@ export class Lecturer {
     programId,
     employmentStatus,
     rankId,
-    functionalRankId,
+    functionalTitleId,
     academicDegree,
   }: LecturerConstructor) {
     this.id = id
@@ -41,7 +41,7 @@ export class Lecturer {
     this.programId = programId
     this.employmentStatus = employmentStatus
     this.rankId = rankId
-    this.functionalRankId = functionalRankId
+    this.functionalTitleId = functionalTitleId
     this.academicDegree = academicDegree
   }
 
@@ -51,6 +51,6 @@ export class Lecturer {
   readonly programId: string
   readonly employmentStatus: EmploymentStatus
   readonly rankId: string | null
-  readonly functionalRankId: string | null
+  readonly functionalTitleId: string | null
   readonly academicDegree: AcademicDegree
 }

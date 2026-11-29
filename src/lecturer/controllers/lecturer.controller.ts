@@ -65,7 +65,7 @@ export class LecturerController {
   })
   @ApiFailedResponse({
     status: 404,
-    description: 'Program, rank, or functional rank cannot be found',
+    description: 'Program, rank, or functional title cannot be found',
   })
   @ApiInvalidRequestResponse({
     description: 'There are invalid data in the body',
@@ -87,7 +87,7 @@ export class LecturerController {
         programId: body.programId,
         employmentStatus: body.employmentStatus,
         rankId: body.rankId ?? null,
-        functionalRankId: body.functionalRankId ?? null,
+        functionalTitleId: body.functionalTitleId ?? null,
         academicDegree: body.academicDegree,
         createdBy: user.id,
       }),
@@ -165,7 +165,7 @@ export class LecturerController {
   })
   @ApiFailedResponse({
     status: 404,
-    description: 'Lecturer, program, rank, or functional rank cannot be found',
+    description: 'Lecturer, program, rank, or functional title cannot be found',
   })
   @ApiInvalidRequestResponse({
     description: 'There are invalid data in the body',
@@ -189,7 +189,7 @@ export class LecturerController {
         programId: body.programId,
         employmentStatus: body.employmentStatus,
         rankId: body.rankId ?? null,
-        functionalRankId: body.functionalRankId ?? null,
+        functionalTitleId: body.functionalTitleId ?? null,
         academicDegree: body.academicDegree,
       }),
     )

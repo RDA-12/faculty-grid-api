@@ -8,7 +8,7 @@ import {
 } from '../entities/lecturer.entity.js'
 import { LecturerRepository } from '../repositories/lecturer.repository.js'
 import { RankRepository } from '../repositories/rank.repository.js'
-import { FunctionalRankRepository } from '../repositories/functional-rank.repository.js'
+import { FunctionalTitleRepository } from '../repositories/functional-title.repository.js'
 import { validateLecturerReferences } from './lecturer-validation.helper.js'
 
 type CreateLecturerParamsArgs = {
@@ -17,7 +17,7 @@ type CreateLecturerParamsArgs = {
   programId: string
   employmentStatus: EmploymentStatus
   rankId?: string | null
-  functionalRankId?: string | null
+  functionalTitleId?: string | null
   academicDegree: AcademicDegree
   createdBy: string
 }
@@ -32,7 +32,7 @@ export class CreateLecturerParams {
     programId,
     employmentStatus,
     rankId = null,
-    functionalRankId = null,
+    functionalTitleId = null,
     academicDegree,
     createdBy,
   }: CreateLecturerParamsArgs) {
@@ -41,7 +41,7 @@ export class CreateLecturerParams {
     this.programId = programId
     this.employmentStatus = employmentStatus
     this.rankId = rankId ?? null
-    this.functionalRankId = functionalRankId ?? null
+    this.functionalTitleId = functionalTitleId ?? null
     this.academicDegree = academicDegree
     this.createdBy = createdBy
   }
@@ -51,7 +51,7 @@ export class CreateLecturerParams {
   readonly programId: string
   readonly employmentStatus: EmploymentStatus
   readonly rankId: string | null
-  readonly functionalRankId: string | null
+  readonly functionalTitleId: string | null
   readonly academicDegree: AcademicDegree
   readonly createdBy: string
 }
@@ -67,7 +67,7 @@ export class CreateLecturerUseCase implements PromiseUseCase<
   constructor(
     private readonly lecturerRepository: LecturerRepository,
     private readonly rankRepository: RankRepository,
-    private readonly functionalRankRepository: FunctionalRankRepository,
+    private readonly functionalTitleRepository: FunctionalTitleRepository,
   ) {
     this.logger = new Logger('CreateLecturerUseCase')
   }
@@ -79,7 +79,7 @@ export class CreateLecturerUseCase implements PromiseUseCase<
     const validation = await validateLecturerReferences(
       params,
       this.rankRepository,
-      this.functionalRankRepository,
+      this.functionalTitleRepository,
     )
     if (validation.exception) {
       return AppResult.failed(validation.exception)

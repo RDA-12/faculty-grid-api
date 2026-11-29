@@ -48,7 +48,7 @@ describe('LecturerController', () => {
     programId: 'program-id',
     employmentStatus: EmploymentStatus.asn,
     rankId: 'rank-id',
-    functionalRankId: 'functional-rank-id',
+    functionalTitleId: 'functional-title-id',
     academicDegree: AcademicDegree.doctorate,
   })
   const paginatedResult = new PaginatedResult({
@@ -131,7 +131,7 @@ describe('LecturerController', () => {
       programId: 'program-id',
       employmentStatus: EmploymentStatus.asn,
       rankId: 'rank-id',
-      functionalRankId: 'functional-rank-id',
+      functionalTitleId: 'functional-title-id',
       academicDegree: AcademicDegree.doctorate,
     })
     const params = new CreateLecturerParams({
@@ -140,7 +140,7 @@ describe('LecturerController', () => {
       programId: createRequest.programId,
       employmentStatus: createRequest.employmentStatus,
       rankId: createRequest.rankId,
-      functionalRankId: createRequest.functionalRankId,
+      functionalTitleId: createRequest.functionalTitleId,
       academicDegree: createRequest.academicDegree,
       createdBy: user.id,
     })
@@ -191,7 +191,7 @@ describe('LecturerController', () => {
         programId: 'program-id',
         employmentStatus: EmploymentStatus.military,
         rankId: 'rank-id',
-        functionalRankId: 'functional-rank-id',
+        functionalTitleId: 'functional-title-id',
         academicDegree: AcademicDegree.master,
         search: 'Budi',
       })
@@ -203,7 +203,7 @@ describe('LecturerController', () => {
           programId: query.programId,
           employmentStatus: query.employmentStatus,
           rankId: query.rankId,
-          functionalRankId: query.functionalRankId,
+          functionalTitleId: query.functionalTitleId,
           academicDegree: query.academicDegree,
           search: query.search,
         }),
@@ -272,7 +272,7 @@ describe('LecturerController', () => {
       programId: 'program-id',
       employmentStatus: EmploymentStatus.contract,
       rankId: null,
-      functionalRankId: null,
+      functionalTitleId: null,
       academicDegree: AcademicDegree.master,
     })
     const params = new UpdateLecturerParams({
@@ -282,7 +282,7 @@ describe('LecturerController', () => {
       programId: updateRequest.programId,
       employmentStatus: updateRequest.employmentStatus,
       rankId: null,
-      functionalRankId: null,
+      functionalTitleId: null,
       academicDegree: updateRequest.academicDegree,
     })
 

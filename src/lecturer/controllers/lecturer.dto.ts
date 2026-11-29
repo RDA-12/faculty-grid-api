@@ -67,7 +67,7 @@ export class CreateLecturerDTO {
   @IsOptional()
   @IsString()
   @IsNotEmpty()
-  functionalRankId?: string | null
+  functionalTitleId?: string | null
 
   @ApiProperty({ enum: AcademicDegree, example: AcademicDegree.doctorate })
   @IsEnum(AcademicDegree)
@@ -128,7 +128,7 @@ export class UpdateLecturerDTO {
   @IsOptional()
   @IsString()
   @IsNotEmpty()
-  functionalRankId?: string | null
+  functionalTitleId?: string | null
 
   @ApiProperty({ enum: AcademicDegree, example: AcademicDegree.doctorate })
   @IsEnum(AcademicDegree)
@@ -176,7 +176,7 @@ export class LecturerOut {
   })
   @IsString()
   @IsOptional()
-  functionalRankId: string | null
+  functionalTitleId: string | null
 
   @ApiProperty({ enum: AcademicDegree, example: AcademicDegree.doctorate })
   @IsEnum(AcademicDegree)
@@ -222,12 +222,12 @@ export class LecturersQuery extends PaginationQuery {
   rankId?: string
 
   @ApiProperty({
-    description: 'Filter lecturers by functional rank ID',
+    description: 'Filter lecturers by functional title ID',
     required: false,
   })
   @IsString()
   @IsOptional()
-  functionalRankId?: string
+  functionalTitleId?: string
 
   @ApiProperty({
     description: 'Filter lecturers by academic degree',
