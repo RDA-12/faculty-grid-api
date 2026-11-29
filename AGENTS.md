@@ -114,7 +114,8 @@ src/
 ├── title-appointment/              # Single-entity module managing rotatable structural title assignments (lecturer_title)
 ├── course/                         # Single-entity module managing courses offered by a program per semester
 ├── academic-calendar/              # Multi-entity module managing academic calendar data (academic year & terms)
-└── facility/                       # Multi-entity module managing facility master data (campus buildings & rooms)
+├── facility/                       # Multi-entity module managing facility master data (campus buildings & rooms)
+└── course-offering/                # Module managing term-scoped course offerings
 
 test/
 ├── helper.ts                       # createTestingApp(), getAccessToken(), auth error assertions
