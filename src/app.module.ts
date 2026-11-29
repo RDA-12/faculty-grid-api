@@ -10,6 +10,7 @@ import { LecturerModule } from './lecturer/lecturer.module.js'
 import { TitleAppointmentModule } from './title-appointment/title-appointment.module.js'
 import { CourseModule } from './course/course.module.js'
 import { AcademicCalendarModule } from './academic-calendar/academic-calendar.module.js'
+import { FacilityModule } from './facility/facility.module.js'
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { AcademicCalendarModule } from './academic-calendar/academic-calendar.mo
     TitleAppointmentModule,
     CourseModule,
     AcademicCalendarModule,
+    FacilityModule,
   ],
 })
 export class AppModule {}

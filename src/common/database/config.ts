@@ -1,4 +1,5 @@
 import { AcademicYearDBEntity } from './entities/academic-year.entity.js'
+import { BuildingDBEntity } from './entities/building.entity.js'
 import { CourseDBEntity } from './entities/course.entity.js'
 import { FacultyDBEntity } from './entities/faculty.entity.js'
 import { FunctionalRankDBEntity } from './entities/functional-rank.entity.js'
@@ -36,6 +37,7 @@ export const typeOrmConfig: DataSourceOptions = {
     CourseDBEntity,
     AcademicYearDBEntity,
     TermDBEntity,
+    BuildingDBEntity,
   ],
   synchronize: false,
   migrations: [import.meta.dirname + '/migrations/**/*{.js,.ts}'],

@@ -15,6 +15,7 @@ import { LecturerTitlePolicy } from '../title-appointment/policies/lecturer-titl
 import { CoursePolicy } from '../course/policies/course.policy.js'
 import { AcademicYearPolicy } from '../academic-calendar/policies/academic-year.policy.js'
 import { TermPolicy } from '../academic-calendar/policies/term.policy.js'
+import { BuildingPolicy } from '../facility/policies/building.policy.js'
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { TermPolicy } from '../academic-calendar/policies/term.policy.js'
         CoursePolicy,
         AcademicYearPolicy,
         TermPolicy,
+        BuildingPolicy,
       ],
       useFactory: (getRolesByUserIdUseCase: GetRolesByUserIdUseCase) => {
         return {
