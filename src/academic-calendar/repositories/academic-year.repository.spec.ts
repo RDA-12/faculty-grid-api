@@ -2,6 +2,7 @@ import { DataSource } from 'typeorm'
 import { Test } from '@nestjs/testing'
 import { UserDBEntity } from '../../common/database/entities/user.entity.js'
 import { AcademicYearDBEntity } from '../../common/database/entities/academic-year.entity.js'
+import { TermDBEntity } from '../../common/database/entities/term.entity.js'
 import { formatDateOnly } from '../../common/database/entities/common.entity.js'
 import { createTestDataSource } from '../../../test/common/database/test-database.js'
 import { AcademicYearRepository } from './academic-year.repository.js'
@@ -9,6 +10,7 @@ import {
   AcademicYear,
   AcademicYearStatus,
 } from '../entities/academic-year.entity.js'
+import { TermStatus } from '../entities/term.entity.js'
 import { CreateAcademicYearParams } from '../use-cases/create-academic-year.use-case.js'
 import { GetAcademicYearsParams } from '../use-cases/get-academic-years.use-case.js'
 import { UpdateAcademicYearParams } from '../use-cases/update-academic-year.use-case.js'
@@ -581,6 +583,350 @@ describe('AcademicYearRepository', () => {
           new NotFoundException('Tahun akademik tidak ditemukan.'),
         ),
       )
+    })
+
+    it('should archive active and planned non-deleted terms when transitioning active -> archived', async () => {
+      const activeTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: otherYear.id,
+          name: '2025/2026 Odd',
+          startDate: '2025-08-01',
+          endDate: '2025-12-31',
+          status: TermStatus.active,
+          createdBy: userDb.id,
+        }),
+      )
+      const plannedTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: otherYear.id,
+          name: '2025/2026 Even',
+          startDate: '2026-01-01',
+          endDate: '2026-06-30',
+          status: TermStatus.planned,
+          createdBy: userDb.id,
+        }),
+      )
+      const archivedTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: otherYear.id,
+          name: '2025/2026 Short',
+          startDate: '2026-07-01',
+          endDate: '2026-07-31',
+          status: TermStatus.archived,
+          createdBy: userDb.id,
+        }),
+      )
+      const deletedActiveTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: otherYear.id,
+          name: '2025/2026 Deleted',
+          startDate: '2025-08-01',
+          endDate: '2025-09-01',
+          status: TermStatus.active,
+          createdBy: userDb.id,
+          deletedAt: new Date(),
+        }),
+      )
+      const otherYearTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: savedYear.id,
+          name: '2026/2027 Odd',
+          startDate: '2026-08-01',
+          endDate: '2026-12-31',
+          status: TermStatus.planned,
+          createdBy: userDb.id,
+        }),
+      )
+
+      const result = await academicYearRepository.update(
+        new UpdateAcademicYearParams({
+          id: otherYear.id,
+          name: otherYear.name,
+          startDate: formatDateOnly(otherYear.startDate),
+          endDate: formatDateOnly(otherYear.endDate),
+          status: AcademicYearStatus.archived,
+        }),
+      )
+
+      expect(result.data?.status).toBe(AcademicYearStatus.archived)
+
+      const updatedActive = await dataSource.manager.findOneBy(TermDBEntity, {
+        id: activeTerm.id,
+      })
+      const updatedPlanned = await dataSource.manager.findOneBy(TermDBEntity, {
+        id: plannedTerm.id,
+      })
+      const unchangedArchived = await dataSource.manager.findOneBy(
+        TermDBEntity,
+        { id: archivedTerm.id },
+      )
+      const unchangedDeleted = await dataSource.manager.findOne(TermDBEntity, {
+        where: { id: deletedActiveTerm.id },
+        withDeleted: true,
+      })
+      const unchangedOtherYearTerm = await dataSource.manager.findOneBy(
+        TermDBEntity,
+        { id: otherYearTerm.id },
+      )
+
+      expect(updatedActive?.status).toBe(TermStatus.archived)
+      expect(updatedPlanned?.status).toBe(TermStatus.archived)
+      expect(unchangedArchived?.status).toBe(TermStatus.archived)
+      expect(unchangedDeleted?.status).toBe(TermStatus.active)
+      expect(unchangedOtherYearTerm?.status).toBe(TermStatus.planned)
+    })
+
+    it('should archive planned terms when transitioning planned -> archived', async () => {
+      const plannedTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: savedYear.id,
+          name: '2026/2027 Odd',
+          startDate: '2026-08-01',
+          endDate: '2026-12-31',
+          status: TermStatus.planned,
+          createdBy: userDb.id,
+        }),
+      )
+
+      const result = await academicYearRepository.update(
+        new UpdateAcademicYearParams({
+          id: savedYear.id,
+          name: savedYear.name,
+          startDate: formatDateOnly(savedYear.startDate),
+          endDate: formatDateOnly(savedYear.endDate),
+          status: AcademicYearStatus.archived,
+        }),
+      )
+
+      expect(result.data?.status).toBe(AcademicYearStatus.archived)
+
+      const updatedTerm = await dataSource.manager.findOneBy(TermDBEntity, {
+        id: plannedTerm.id,
+      })
+      expect(updatedTerm?.status).toBe(TermStatus.archived)
+    })
+
+    it('should revert only active terms to planned when transitioning active -> planned', async () => {
+      const activeTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: otherYear.id,
+          name: '2025/2026 Odd',
+          startDate: '2025-08-01',
+          endDate: '2025-12-31',
+          status: TermStatus.active,
+          createdBy: userDb.id,
+        }),
+      )
+      const plannedTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: otherYear.id,
+          name: '2025/2026 Even',
+          startDate: '2026-01-01',
+          endDate: '2026-06-30',
+          status: TermStatus.planned,
+          createdBy: userDb.id,
+        }),
+      )
+      const archivedTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: otherYear.id,
+          name: '2025/2026 Short',
+          startDate: '2026-07-01',
+          endDate: '2026-07-31',
+          status: TermStatus.archived,
+          createdBy: userDb.id,
+        }),
+      )
+      const deletedActiveTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: otherYear.id,
+          name: '2025/2026 Deleted',
+          startDate: '2025-08-01',
+          endDate: '2025-09-01',
+          status: TermStatus.active,
+          createdBy: userDb.id,
+          deletedAt: new Date(),
+        }),
+      )
+      const otherYearArchivedTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: savedYear.id,
+          name: '2026/2027 Odd',
+          startDate: '2026-08-01',
+          endDate: '2026-12-31',
+          status: TermStatus.archived,
+          createdBy: userDb.id,
+        }),
+      )
+
+      const result = await academicYearRepository.update(
+        new UpdateAcademicYearParams({
+          id: otherYear.id,
+          name: otherYear.name,
+          startDate: formatDateOnly(otherYear.startDate),
+          endDate: formatDateOnly(otherYear.endDate),
+          status: AcademicYearStatus.planned,
+        }),
+      )
+
+      expect(result.data?.status).toBe(AcademicYearStatus.planned)
+
+      const revertedActive = await dataSource.manager.findOneBy(TermDBEntity, {
+        id: activeTerm.id,
+      })
+      const keptPlanned = await dataSource.manager.findOneBy(TermDBEntity, {
+        id: plannedTerm.id,
+      })
+      const keptArchived = await dataSource.manager.findOneBy(TermDBEntity, {
+        id: archivedTerm.id,
+      })
+      const unchangedDeleted = await dataSource.manager.findOne(TermDBEntity, {
+        where: { id: deletedActiveTerm.id },
+        withDeleted: true,
+      })
+      const unchangedOtherYearTerm = await dataSource.manager.findOneBy(
+        TermDBEntity,
+        { id: otherYearArchivedTerm.id },
+      )
+
+      expect(revertedActive?.status).toBe(TermStatus.planned)
+      expect(keptPlanned?.status).toBe(TermStatus.planned)
+      expect(keptArchived?.status).toBe(TermStatus.archived)
+      expect(unchangedDeleted?.status).toBe(TermStatus.active)
+      expect(unchangedOtherYearTerm?.status).toBe(TermStatus.archived)
+    })
+
+    it('should not change term statuses when keeping status active or transitioning planned -> active', async () => {
+      const activeTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: otherYear.id,
+          name: '2025/2026 Odd',
+          startDate: '2025-08-01',
+          endDate: '2025-12-31',
+          status: TermStatus.active,
+          createdBy: userDb.id,
+        }),
+      )
+      const plannedTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: otherYear.id,
+          name: '2025/2026 Even',
+          startDate: '2026-01-01',
+          endDate: '2026-06-30',
+          status: TermStatus.planned,
+          createdBy: userDb.id,
+        }),
+      )
+
+      await academicYearRepository.update(
+        new UpdateAcademicYearParams({
+          id: otherYear.id,
+          name: '2025/2026 Renamed',
+          startDate: formatDateOnly(otherYear.startDate),
+          endDate: formatDateOnly(otherYear.endDate),
+          status: AcademicYearStatus.active,
+        }),
+      )
+
+      expect(
+        (
+          await dataSource.manager.findOneBy(TermDBEntity, {
+            id: activeTerm.id,
+          })
+        )?.status,
+      ).toBe(TermStatus.active)
+      expect(
+        (
+          await dataSource.manager.findOneBy(TermDBEntity, {
+            id: plannedTerm.id,
+          })
+        )?.status,
+      ).toBe(TermStatus.planned)
+
+      await academicYearRepository.update(
+        new UpdateAcademicYearParams({
+          id: otherYear.id,
+          name: '2025/2026 Renamed',
+          startDate: formatDateOnly(otherYear.startDate),
+          endDate: formatDateOnly(otherYear.endDate),
+          status: AcademicYearStatus.archived,
+        }),
+      )
+
+      const savedYearPlannedTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: savedYear.id,
+          name: '2026/2027 Odd',
+          startDate: '2026-08-01',
+          endDate: '2026-12-31',
+          status: TermStatus.planned,
+          createdBy: userDb.id,
+        }),
+      )
+      const savedYearArchivedTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: savedYear.id,
+          name: '2026/2027 Short',
+          startDate: '2027-07-01',
+          endDate: '2027-07-31',
+          status: TermStatus.archived,
+          createdBy: userDb.id,
+        }),
+      )
+
+      await academicYearRepository.update(
+        new UpdateAcademicYearParams({
+          id: savedYear.id,
+          name: savedYear.name,
+          startDate: formatDateOnly(savedYear.startDate),
+          endDate: formatDateOnly(savedYear.endDate),
+          status: AcademicYearStatus.active,
+        }),
+      )
+
+      expect(
+        (
+          await dataSource.manager.findOneBy(TermDBEntity, {
+            id: savedYearPlannedTerm.id,
+          })
+        )?.status,
+      ).toBe(TermStatus.planned)
+      expect(
+        (
+          await dataSource.manager.findOneBy(TermDBEntity, {
+            id: savedYearArchivedTerm.id,
+          })
+        )?.status,
+      ).toBe(TermStatus.archived)
+    })
+
+    it('should not modify term statuses when academic year update fails', async () => {
+      const activeTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: otherYear.id,
+          name: '2025/2026 Odd',
+          startDate: '2025-08-01',
+          endDate: '2025-12-31',
+          status: TermStatus.active,
+          createdBy: userDb.id,
+        }),
+      )
+
+      const result = await academicYearRepository.update(
+        new UpdateAcademicYearParams({
+          id: otherYear.id,
+          name: savedYear.name,
+          startDate: formatDateOnly(otherYear.startDate),
+          endDate: formatDateOnly(otherYear.endDate),
+          status: AcademicYearStatus.archived,
+        }),
+      )
+
+      expect(result.exception).toBeInstanceOf(AlreadyExistsException)
+      const unchangedTerm = await dataSource.manager.findOneBy(TermDBEntity, {
+        id: activeTerm.id,
+      })
+      expect(unchangedTerm?.status).toBe(TermStatus.active)
     })
   })
 

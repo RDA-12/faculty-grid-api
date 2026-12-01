@@ -340,7 +340,7 @@ describe('AcademicYear', () => {
   })
 
   describe('/GET academic-years/:id', () => {
-    let createdYear: { id: string }
+    let createdYear: { id: string; name: string }
 
     beforeAll(async () => {
       await dataSource.query(
@@ -396,7 +396,7 @@ describe('AcademicYear', () => {
   })
 
   describe('/PUT academic-years/:id', () => {
-    let createdYear: { id: string }
+    let createdYear: { id: string; name: string }
     let secondYear: { id: string; name: string }
 
     beforeEach(async () => {
@@ -559,6 +559,138 @@ describe('AcademicYear', () => {
         })
 
       excpectResponseInvalidAuth(response)
+    })
+
+    it('should archive active and planned terms when updating academic year from active to archived', async () => {
+      await request(app.getHttpServer())
+        .post('/terms')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          academicYearId: secondYear.id,
+          name: '2025/2026 Odd',
+          startDate: '2025-08-01',
+          endDate: '2025-12-31',
+          status: 'active',
+        })
+      await request(app.getHttpServer())
+        .post('/terms')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          academicYearId: secondYear.id,
+          name: '2025/2026 Even',
+          startDate: '2026-01-01',
+          endDate: '2026-06-30',
+          status: 'planned',
+        })
+
+      const updateRes = await request(app.getHttpServer())
+        .put(`/academic-years/${secondYear.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: secondYear.name,
+          startDate: '2025-08-01',
+          endDate: '2026-07-31',
+          status: 'archived',
+        })
+
+      expect(updateRes.statusCode).toBe(200)
+
+      const termsRes = await request(app.getHttpServer())
+        .get(`/terms?academicYearId=${secondYear.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      expect(termsRes.statusCode).toBe(200)
+      expect(termsRes.body.data).toHaveLength(2)
+      expect(
+        termsRes.body.data.every(
+          (term: { status: string }) => term.status === 'archived',
+        ),
+      ).toBe(true)
+    })
+
+    it('should revert active term to planned while keeping archived term when updating academic year from active to planned', async () => {
+      const activeRes = await request(app.getHttpServer())
+        .post('/terms')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          academicYearId: secondYear.id,
+          name: '2025/2026 Odd',
+          startDate: '2025-08-01',
+          endDate: '2025-12-31',
+          status: 'active',
+        })
+      const archivedRes = await request(app.getHttpServer())
+        .post('/terms')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          academicYearId: secondYear.id,
+          name: '2025/2026 Short',
+          startDate: '2026-07-01',
+          endDate: '2026-07-31',
+          status: 'archived',
+        })
+
+      const updateRes = await request(app.getHttpServer())
+        .put(`/academic-years/${secondYear.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: secondYear.name,
+          startDate: '2025-08-01',
+          endDate: '2026-07-31',
+          status: 'planned',
+        })
+
+      expect(updateRes.statusCode).toBe(200)
+
+      const termsRes = await request(app.getHttpServer())
+        .get(`/terms?academicYearId=${secondYear.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      expect(termsRes.statusCode).toBe(200)
+      const terms = termsRes.body.data as Array<{ id: string; status: string }>
+      expect(
+        terms.find((term) => term.id === activeRes.body.data.id)?.status,
+      ).toBe('planned')
+      expect(
+        terms.find((term) => term.id === archivedRes.body.data.id)?.status,
+      ).toBe('archived')
+    })
+
+    it('should archive planned terms when updating academic year from planned to archived', async () => {
+      const plannedRes = await request(app.getHttpServer())
+        .post('/terms')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          academicYearId: createdYear.id,
+          name: '2026/2027 Odd',
+          startDate: '2026-08-01',
+          endDate: '2026-12-31',
+          status: 'planned',
+        })
+
+      const updateRes = await request(app.getHttpServer())
+        .put(`/academic-years/${createdYear.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: createdYear.name,
+          startDate: '2026-08-01',
+          endDate: '2027-07-31',
+          status: 'archived',
+        })
+
+      expect(updateRes.statusCode).toBe(200)
+
+      const termsRes = await request(app.getHttpServer())
+        .get(`/terms?academicYearId=${createdYear.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      expect(termsRes.statusCode).toBe(200)
+      expect(termsRes.body.data).toMatchObject([
+        {
+          id: plannedRes.body.data.id,
+          status: 'archived',
+        },
+      ])
     })
   })
 

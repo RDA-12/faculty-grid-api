@@ -1,9 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { DataSource, QueryFailedError, type Repository } from 'typeorm'
 import { AcademicYearDBEntity } from '../../common/database/entities/academic-year.entity.js'
+import { TermDBEntity } from '../../common/database/entities/term.entity.js'
 import { formatDateOnly } from '../../common/database/entities/common.entity.js'
 import { AppResult } from '../../common/app-result.js'
-import type { AcademicYear } from '../entities/academic-year.entity.js'
+import {
+  AcademicYearStatus,
+  type AcademicYear,
+} from '../entities/academic-year.entity.js'
+import { TermStatus } from '../entities/term.entity.js'
 import {
   AlreadyExistsException,
   ConflictException,
@@ -185,11 +190,45 @@ export class AcademicYearRepository {
           )
         }
 
+        const previousStatus = existing.status
         existing.name = params.name
         existing.startDate = params.startDate
         existing.endDate = params.endDate
         existing.status = params.status
         const updated = await repo.save(existing)
+
+        if (previousStatus !== params.status) {
+          if (params.status === AcademicYearStatus.archived) {
+            await manager
+              .getRepository(TermDBEntity)
+              .createQueryBuilder()
+              .update(TermDBEntity)
+              .set({ status: TermStatus.archived })
+              .where('academic_year_id = :academicYearId', {
+                academicYearId: existing.id,
+              })
+              .andWhere('status != :archivedStatus', {
+                archivedStatus: TermStatus.archived,
+              })
+              .andWhere('deleted_at IS NULL')
+              .execute()
+          } else if (params.status === AcademicYearStatus.planned) {
+            await manager
+              .getRepository(TermDBEntity)
+              .createQueryBuilder()
+              .update(TermDBEntity)
+              .set({ status: TermStatus.planned })
+              .where('academic_year_id = :academicYearId', {
+                academicYearId: existing.id,
+              })
+              .andWhere('status = :activeStatus', {
+                activeStatus: TermStatus.active,
+              })
+              .andWhere('deleted_at IS NULL')
+              .execute()
+          }
+        }
+
         return AppResult.success(updated.toDomain())
       })
       this.logger.debug('academic year update finished', { result })
