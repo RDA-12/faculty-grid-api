@@ -1029,5 +1029,209 @@ describe('AcademicYearRepository', () => {
       expect(row).not.toBeNull()
       expect(row?.deletedAt).toBeNull()
     })
+
+    it('should soft remove all non-deleted terms of the deleted planned academic year without affecting other years or already deleted terms', async () => {
+      const earlierDeletedAt = new Date('2026-01-01T00:00:00.000Z')
+      const plannedTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: toBeDeleted.id,
+          name: '2026/2027 Odd',
+          startDate: '2026-08-01',
+          endDate: '2026-12-31',
+          status: TermStatus.planned,
+          createdBy: userDb.id,
+        }),
+      )
+      const archivedTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: toBeDeleted.id,
+          name: '2026/2027 Even',
+          startDate: '2027-01-01',
+          endDate: '2027-06-30',
+          status: TermStatus.archived,
+          createdBy: userDb.id,
+        }),
+      )
+      const alreadyDeletedTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: toBeDeleted.id,
+          name: '2026/2027 Deleted',
+          startDate: '2027-07-01',
+          endDate: '2027-07-31',
+          status: TermStatus.planned,
+          createdBy: userDb.id,
+          deletedAt: earlierDeletedAt,
+        }),
+      )
+      const savedAlreadyDeleted = await dataSource.manager.findOne(
+        TermDBEntity,
+        {
+          where: { id: alreadyDeletedTerm.id },
+          withDeleted: true,
+        },
+      )
+
+      const otherYear = await dataSource.manager.save(
+        new AcademicYearDBEntity({
+          name: '2025/2026',
+          startDate: '2025-08-01',
+          endDate: '2026-07-31',
+          status: AcademicYearStatus.planned,
+          createdBy: userDb.id,
+        }),
+      )
+      const otherYearTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: otherYear.id,
+          name: '2025/2026 Odd',
+          startDate: '2025-08-01',
+          endDate: '2025-12-31',
+          status: TermStatus.planned,
+          createdBy: userDb.id,
+        }),
+      )
+
+      const result = await academicYearRepository.deleteById(toBeDeleted.id)
+
+      expect(result).toStrictEqual(AppResult.success(null))
+
+      const deletedYear = await dataSource.manager.findOne(
+        AcademicYearDBEntity,
+        {
+          where: { id: toBeDeleted.id },
+          withDeleted: true,
+        },
+      )
+      expect(deletedYear?.deletedAt).not.toBeNull()
+
+      expect(
+        await dataSource.manager.findOneBy(TermDBEntity, {
+          id: plannedTerm.id,
+        }),
+      ).toBeNull()
+      expect(
+        await dataSource.manager.findOneBy(TermDBEntity, {
+          id: archivedTerm.id,
+        }),
+      ).toBeNull()
+
+      const deletedPlannedTerm = await dataSource.manager.findOne(
+        TermDBEntity,
+        {
+          where: { id: plannedTerm.id },
+          withDeleted: true,
+        },
+      )
+      const deletedArchivedTerm = await dataSource.manager.findOne(
+        TermDBEntity,
+        {
+          where: { id: archivedTerm.id },
+          withDeleted: true,
+        },
+      )
+      const preservedDeletedTerm = await dataSource.manager.findOne(
+        TermDBEntity,
+        {
+          where: { id: alreadyDeletedTerm.id },
+          withDeleted: true,
+        },
+      )
+      const untouchedOtherTerm = await dataSource.manager.findOneBy(
+        TermDBEntity,
+        { id: otherYearTerm.id },
+      )
+
+      expect(deletedPlannedTerm?.deletedAt).not.toBeNull()
+      expect(deletedArchivedTerm?.deletedAt).not.toBeNull()
+      expect(preservedDeletedTerm?.deletedAt?.getTime()).toBe(
+        savedAlreadyDeleted?.deletedAt?.getTime(),
+      )
+      expect(untouchedOtherTerm).not.toBeNull()
+      expect(untouchedOtherTerm?.deletedAt).toBeNull()
+    })
+
+    it('should not delete terms when deletion is rejected for non-planned academic year', async () => {
+      const activeYear = await dataSource.manager.save(
+        new AcademicYearDBEntity({
+          name: '2025/2026',
+          startDate: '2025-08-01',
+          endDate: '2026-07-31',
+          status: AcademicYearStatus.active,
+          createdBy: userDb.id,
+        }),
+      )
+      const activeYearActiveTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: activeYear.id,
+          name: '2025/2026 Odd',
+          startDate: '2025-08-01',
+          endDate: '2025-12-31',
+          status: TermStatus.active,
+          createdBy: userDb.id,
+        }),
+      )
+      const activeYearPlannedTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: activeYear.id,
+          name: '2025/2026 Even',
+          startDate: '2026-01-01',
+          endDate: '2026-06-30',
+          status: TermStatus.planned,
+          createdBy: userDb.id,
+        }),
+      )
+
+      const archivedYear = await dataSource.manager.save(
+        new AcademicYearDBEntity({
+          name: '2024/2025',
+          startDate: '2024-08-01',
+          endDate: '2025-07-31',
+          status: AcademicYearStatus.archived,
+          createdBy: userDb.id,
+        }),
+      )
+      const archivedYearTerm = await dataSource.manager.save(
+        new TermDBEntity({
+          academicYearId: archivedYear.id,
+          name: '2024/2025 Odd',
+          startDate: '2024-08-01',
+          endDate: '2024-12-31',
+          status: TermStatus.archived,
+          createdBy: userDb.id,
+        }),
+      )
+
+      const activeResult = await academicYearRepository.deleteById(
+        activeYear.id,
+      )
+      const archivedResult = await academicYearRepository.deleteById(
+        archivedYear.id,
+      )
+
+      expect(activeResult.exception).toBeInstanceOf(ConflictException)
+      expect(archivedResult.exception).toBeInstanceOf(ConflictException)
+
+      expect(
+        (
+          await dataSource.manager.findOneBy(TermDBEntity, {
+            id: activeYearActiveTerm.id,
+          })
+        )?.deletedAt,
+      ).toBeNull()
+      expect(
+        (
+          await dataSource.manager.findOneBy(TermDBEntity, {
+            id: activeYearPlannedTerm.id,
+          })
+        )?.deletedAt,
+      ).toBeNull()
+      expect(
+        (
+          await dataSource.manager.findOneBy(TermDBEntity, {
+            id: archivedYearTerm.id,
+          })
+        )?.deletedAt,
+      ).toBeNull()
+    })
   })
 })

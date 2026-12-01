@@ -793,6 +793,115 @@ describe('AcademicYear', () => {
       expect(getRes.statusCode).toBe(200)
     })
 
+    it('should soft-delete all terms belonging to the deleted planned academic year without affecting other academic years', async () => {
+      const term1Res = await request(app.getHttpServer())
+        .post('/terms')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          academicYearId: toBeDeleted.id,
+          name: '2026/2027 Odd',
+          startDate: '2026-08-01',
+          endDate: '2026-12-31',
+          status: 'planned',
+        })
+      const term2Res = await request(app.getHttpServer())
+        .post('/terms')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          academicYearId: toBeDeleted.id,
+          name: '2026/2027 Even',
+          startDate: '2027-01-01',
+          endDate: '2027-06-30',
+          status: 'archived',
+        })
+      const term1Id = term1Res.body.data.id as string
+      const term2Id = term2Res.body.data.id as string
+
+      const otherYearRes = await request(app.getHttpServer())
+        .post('/academic-years')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: '2025/2026',
+          startDate: '2025-08-01',
+          endDate: '2026-07-31',
+          status: 'planned',
+        })
+      const otherYearId = otherYearRes.body.data.id as string
+      const otherTermRes = await request(app.getHttpServer())
+        .post('/terms')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          academicYearId: otherYearId,
+          name: '2025/2026 Odd',
+          startDate: '2025-08-01',
+          endDate: '2025-12-31',
+          status: 'planned',
+        })
+      const otherTermId = otherTermRes.body.data.id as string
+
+      const deleteRes = await request(app.getHttpServer())
+        .delete(`/academic-years/${toBeDeleted.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      expect(deleteRes.statusCode).toBe(204)
+
+      const deletedYearTermsRes = await request(app.getHttpServer())
+        .get(`/terms?academicYearId=${toBeDeleted.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(deletedYearTermsRes.statusCode).toBe(200)
+      expect(deletedYearTermsRes.body.data).toStrictEqual([])
+
+      const getTerm1Res = await request(app.getHttpServer())
+        .get(`/terms/${term1Id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      const getTerm2Res = await request(app.getHttpServer())
+        .get(`/terms/${term2Id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(getTerm1Res.statusCode).toBe(404)
+      expect(getTerm2Res.statusCode).toBe(404)
+
+      const otherYearTermsRes = await request(app.getHttpServer())
+        .get(`/terms?academicYearId=${otherYearId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(otherYearTermsRes.statusCode).toBe(200)
+      expect(otherYearTermsRes.body.data).toMatchObject([{ id: otherTermId }])
+    })
+
+    it('should keep terms intact when deleting a non-planned academic year is rejected', async () => {
+      const activeYearRes = await request(app.getHttpServer())
+        .post('/academic-years')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: '2025/2026',
+          startDate: '2025-08-01',
+          endDate: '2026-07-31',
+          status: 'active',
+        })
+      const activeYearId = activeYearRes.body.data.id as string
+      const termRes = await request(app.getHttpServer())
+        .post('/terms')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          academicYearId: activeYearId,
+          name: '2025/2026 Odd',
+          startDate: '2025-08-01',
+          endDate: '2025-12-31',
+          status: 'active',
+        })
+      const termId = termRes.body.data.id as string
+
+      const deleteRes = await request(app.getHttpServer())
+        .delete(`/academic-years/${activeYearId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(deleteRes.statusCode).toBe(409)
+
+      const termsRes = await request(app.getHttpServer())
+        .get(`/terms?academicYearId=${activeYearId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(termsRes.statusCode).toBe(200)
+      expect(termsRes.body.data).toMatchObject([{ id: termId }])
+    })
+
     it('should return 401 when Auth header is missing', async () => {
       const response = await request(app.getHttpServer()).delete(
         '/academic-years/nothing',

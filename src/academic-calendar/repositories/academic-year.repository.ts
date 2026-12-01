@@ -258,28 +258,47 @@ export class AcademicYearRepository {
   }
 
   async deleteById(id: string): Promise<AppResult<null>> {
-    this.logger.debug('start get academic year', { id })
-    const academicYearDb = await this.repository.findOne({
-      where: { id },
-    })
-    if (!academicYearDb) {
-      this.logger.debug('academic year not found. skip deletion')
-      return AppResult.success(null)
-    }
-    if (academicYearDb.status !== AcademicYearStatus.planned) {
-      this.logger.debug('academic year is not planned. reject deletion', {
-        id,
-        status: academicYearDb.status,
+    try {
+      this.logger.debug('start deleting academic year', { id })
+      const result = await this.dataSource.transaction(async (manager) => {
+        const academicYearRepo = manager.getRepository(AcademicYearDBEntity)
+        const academicYearDb = await academicYearRepo.findOne({
+          where: { id },
+        })
+        if (!academicYearDb) {
+          this.logger.debug('academic year not found. skip deletion')
+          return AppResult.success(null)
+        }
+        if (academicYearDb.status !== AcademicYearStatus.planned) {
+          this.logger.debug('academic year is not planned. reject deletion', {
+            id,
+            status: academicYearDb.status,
+          })
+          return AppResult.failed<null>(
+            new ConflictException(
+              'Hanya tahun akademik berstatus direncanakan yang dapat dihapus.',
+            ),
+          )
+        }
+
+        await manager
+          .getRepository(TermDBEntity)
+          .createQueryBuilder()
+          .softDelete()
+          .where('academic_year_id = :academicYearId', {
+            academicYearId: academicYearDb.id,
+          })
+          .andWhere('deleted_at IS NULL')
+          .execute()
+
+        await academicYearRepo.softRemove(academicYearDb)
+        this.logger.debug('academic year and its terms deleted')
+        return AppResult.success(null)
       })
-      return AppResult.failed(
-        new ConflictException(
-          'Hanya tahun akademik berstatus direncanakan yang dapat dihapus.',
-        ),
-      )
+      return result
+    } catch (error) {
+      this.logger.error('failed to delete academic year', { error })
+      return AppResult.failed(new UnexpectedException(`${error as Error}`))
     }
-    this.logger.debug('start deleting academic year')
-    await this.repository.softRemove(academicYearDb)
-    this.logger.debug('academic year deleted')
-    return AppResult.success(null)
   }
 }
