@@ -1,6 +1,7 @@
 import type { CallHandler, ExecutionContext } from '@nestjs/common'
 import { lastValueFrom, of } from 'rxjs'
 import {
+  ConflictException,
   InvalidRequestError,
   InvalidRequestException,
   NotFoundException,
@@ -104,5 +105,42 @@ describe('ResponseTransformerIntereceptor', () => {
 
     expect(mockStatus).toHaveBeenCalledExactlyOnceWith(422)
     expect(result).toStrictEqual(new InvalidRequestReponse(errors))
+  })
+
+  it('should return undefined for 204 when handler returns undefined or AppResult.success(null)', async () => {
+    mockResponse.statusCode = 204
+
+    const undefinedObs = await interceptor.intercept(mockContext, {
+      handle: () => of(undefined),
+    })
+    const undefinedResult = await lastValueFrom(undefinedObs)
+
+    expect(undefinedResult).toBeUndefined()
+    expect(mockStatus).not.toHaveBeenCalled()
+
+    const appResultObs = await interceptor.intercept(mockContext, {
+      handle: () => of(AppResult.success(null)),
+    })
+    const appResultValue = await lastValueFrom(appResultObs)
+
+    expect(appResultValue).toBeUndefined()
+    expect(mockStatus).not.toHaveBeenCalled()
+  })
+
+  it('should override 204 with exception status and FailedResponse when handler returns AppResult.failed', async () => {
+    mockResponse.statusCode = 204
+    const message =
+      'Hanya tahun akademik berstatus direncanakan yang dapat dihapus.'
+    const exception = new ConflictException(message)
+
+    const obs = await interceptor.intercept(mockContext, {
+      handle: () => of(AppResult.failed(exception)),
+    })
+    const result = await lastValueFrom(obs)
+
+    expect(mockStatus).toHaveBeenCalledExactlyOnceWith(409)
+    expect(result).toStrictEqual(
+      new FailedResponse(409, 'Konflik data', message),
+    )
   })
 })

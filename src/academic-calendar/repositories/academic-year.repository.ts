@@ -266,6 +266,17 @@ export class AcademicYearRepository {
       this.logger.debug('academic year not found. skip deletion')
       return AppResult.success(null)
     }
+    if (academicYearDb.status !== AcademicYearStatus.planned) {
+      this.logger.debug('academic year is not planned. reject deletion', {
+        id,
+        status: academicYearDb.status,
+      })
+      return AppResult.failed(
+        new ConflictException(
+          'Hanya tahun akademik berstatus direncanakan yang dapat dihapus.',
+        ),
+      )
+    }
     this.logger.debug('start deleting academic year')
     await this.repository.softRemove(academicYearDb)
     this.logger.debug('academic year deleted')

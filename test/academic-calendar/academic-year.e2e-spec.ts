@@ -733,6 +733,66 @@ describe('AcademicYear', () => {
       expect(response.body).toStrictEqual({})
     })
 
+    it('should return 409 when deleting an active academic year', async () => {
+      const createRes = await request(app.getHttpServer())
+        .post('/academic-years')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: '2025/2026',
+          startDate: '2025-08-01',
+          endDate: '2026-07-31',
+          status: 'active',
+        })
+      const activeYearId = createRes.body.data.id as string
+
+      const response = await request(app.getHttpServer())
+        .delete(`/academic-years/${activeYearId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body).toMatchObject({
+        status: 409,
+        title: 'Konflik data',
+        detail:
+          'Hanya tahun akademik berstatus direncanakan yang dapat dihapus.',
+      })
+
+      const getRes = await request(app.getHttpServer())
+        .get(`/academic-years/${activeYearId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(getRes.statusCode).toBe(200)
+    })
+
+    it('should return 409 when deleting an archived academic year', async () => {
+      const createRes = await request(app.getHttpServer())
+        .post('/academic-years')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: '2024/2025',
+          startDate: '2024-08-01',
+          endDate: '2025-07-31',
+          status: 'archived',
+        })
+      const archivedYearId = createRes.body.data.id as string
+
+      const response = await request(app.getHttpServer())
+        .delete(`/academic-years/${archivedYearId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body).toMatchObject({
+        status: 409,
+        title: 'Konflik data',
+        detail:
+          'Hanya tahun akademik berstatus direncanakan yang dapat dihapus.',
+      })
+
+      const getRes = await request(app.getHttpServer())
+        .get(`/academic-years/${archivedYearId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(getRes.statusCode).toBe(200)
+    })
+
     it('should return 401 when Auth header is missing', async () => {
       const response = await request(app.getHttpServer()).delete(
         '/academic-years/nothing',

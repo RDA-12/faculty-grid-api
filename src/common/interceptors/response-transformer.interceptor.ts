@@ -38,22 +38,7 @@ export class ResponseTransformerIntereceptor implements NestInterceptor {
           return result
         }
 
-        // Do not send a JSON body if status is 204 No Content
-        if (response.statusCode === 204) {
-          return undefined
-        }
-
         if (result instanceof AppResult) {
-          if (result.data) {
-            if (result.data instanceof PaginatedResult) {
-              return new PaginatedSucessResponse(
-                response.statusCode,
-                result.data.data,
-                result.data.pagination,
-              )
-            }
-            return new SuccessResponse(response.statusCode, result.data)
-          }
           if (result.exception) {
             const exception = result.exception
             response.status(exception.status)
@@ -73,7 +58,26 @@ export class ResponseTransformerIntereceptor implements NestInterceptor {
               exception.detail,
             )
           }
+          if (response.statusCode === 204) {
+            return undefined
+          }
+          if (result.data) {
+            if (result.data instanceof PaginatedResult) {
+              return new PaginatedSucessResponse(
+                response.statusCode,
+                result.data.data,
+                result.data.pagination,
+              )
+            }
+            return new SuccessResponse(response.statusCode, result.data)
+          }
         }
+
+        // Do not send a JSON body if status is 204 No Content
+        if (response.statusCode === 204) {
+          return undefined
+        }
+
         return result
       }),
     )

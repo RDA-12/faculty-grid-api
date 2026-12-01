@@ -194,7 +194,7 @@ describe('AcademicYearRepository', () => {
       )
       expect(second.data?.status).toBe(AcademicYearStatus.active)
 
-      await academicYearRepository.deleteById(second.data!.id)
+      await dataSource.manager.softDelete(AcademicYearDBEntity, second.data!.id)
 
       const third = await academicYearRepository.save(
         new CreateAcademicYearParams({
@@ -972,6 +972,62 @@ describe('AcademicYearRepository', () => {
       const result = await academicYearRepository.deleteById('not-found')
 
       expect(result).toStrictEqual(AppResult.success(null))
+    })
+
+    it('should return ConflictException and not delete when academic year is active', async () => {
+      const activeYear = await dataSource.manager.save(
+        new AcademicYearDBEntity({
+          name: '2025/2026',
+          startDate: '2025-08-01',
+          endDate: '2026-07-31',
+          status: AcademicYearStatus.active,
+          createdBy: userDb.id,
+        }),
+      )
+
+      const result = await academicYearRepository.deleteById(activeYear.id)
+
+      expect(result).toStrictEqual(
+        AppResult.failed(
+          new ConflictException(
+            'Hanya tahun akademik berstatus direncanakan yang dapat dihapus.',
+          ),
+        ),
+      )
+
+      const row = await dataSource.manager.findOneBy(AcademicYearDBEntity, {
+        id: activeYear.id,
+      })
+      expect(row).not.toBeNull()
+      expect(row?.deletedAt).toBeNull()
+    })
+
+    it('should return ConflictException and not delete when academic year is archived', async () => {
+      const archivedYear = await dataSource.manager.save(
+        new AcademicYearDBEntity({
+          name: '2024/2025',
+          startDate: '2024-08-01',
+          endDate: '2025-07-31',
+          status: AcademicYearStatus.archived,
+          createdBy: userDb.id,
+        }),
+      )
+
+      const result = await academicYearRepository.deleteById(archivedYear.id)
+
+      expect(result).toStrictEqual(
+        AppResult.failed(
+          new ConflictException(
+            'Hanya tahun akademik berstatus direncanakan yang dapat dihapus.',
+          ),
+        ),
+      )
+
+      const row = await dataSource.manager.findOneBy(AcademicYearDBEntity, {
+        id: archivedYear.id,
+      })
+      expect(row).not.toBeNull()
+      expect(row?.deletedAt).toBeNull()
     })
   })
 })

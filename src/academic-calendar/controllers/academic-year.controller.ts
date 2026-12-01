@@ -210,6 +210,11 @@ export class AcademicYearController {
   }
 
   @ApiNoContentResponse({ description: 'Academic year successfully deleted' })
+  @ApiFailedResponse({
+    status: 409,
+    description:
+      'Academic year cannot be deleted because its status is not planned',
+  })
   @RequiredPermisson(AcademicYearPolicy, 'delete')
   @Delete(':id')
   @HttpCode(204)
