@@ -31,8 +31,8 @@ export class InvalidCredentialException extends AppException {
   constructor() {
     super({
       status: 401,
-      title: 'Provided credential is invalid',
-      detail: 'Email/password/both is invalid. Please check again',
+      title: 'Kredensial tidak valid',
+      detail: 'Email atau kata sandi salah. Silakan periksa kembali.',
     })
   }
 }
@@ -66,8 +66,9 @@ export class InvalidRequestException extends AppException {
   constructor(errors: InvalidRequestError[]) {
     super({
       status: 422,
-      title: 'Invalid request body',
-      detail: 'There are invalid property on the body. See errors for detail',
+      title: 'Permintaan tidak valid',
+      detail:
+        'Terdapat data yang tidak valid pada permintaan. Periksa daftar kesalahan untuk detailnya.',
     })
     this.errors = errors
   }
@@ -119,7 +120,7 @@ export class AlreadyExistsException extends AppException {
   constructor(message: string) {
     super({
       status: 409,
-      title: 'Data already exists',
+      title: 'Data sudah ada',
       detail: message,
     })
   }
@@ -132,7 +133,7 @@ export class ConflictException extends AppException {
   constructor(message: string) {
     super({
       status: 409,
-      title: 'Conflict',
+      title: 'Konflik data',
       detail: message,
     })
   }
@@ -143,7 +144,7 @@ export class UnexpectedException extends AppException {
   constructor(detail: string) {
     super({
       status: 500,
-      title: 'Unexpected error',
+      title: 'Kesalahan server',
       detail: detail,
     })
   }
@@ -154,7 +155,7 @@ export class NotFoundException extends AppException {
   constructor(detail: string) {
     super({
       status: 404,
-      title: 'Data not found',
+      title: 'Data tidak ditemukan',
       detail: detail,
     })
   }
@@ -168,7 +169,7 @@ export class InvalidRefreshTokenException extends AppException {
   constructor(detail: string) {
     super({
       status: 401,
-      title: 'Refresh token is invalid',
+      title: 'Refresh token tidak valid',
       detail: detail,
     })
   }

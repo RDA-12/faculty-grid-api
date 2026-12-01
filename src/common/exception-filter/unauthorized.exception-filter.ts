@@ -19,17 +19,22 @@ export class UnauthorizedExceptionFilter implements ExceptionFilter {
     let title: string
     let detail: string
     if (exception.errorCode === 'missing_credentials') {
-      title = 'Missing Authentication header'
-      detail = 'Please provide valid Authentication header'
+      title = 'Autentikasi diperlukan'
+      detail =
+        'Header Authorization tidak ditemukan. Silakan masuk terlebih dahulu.'
     } else if (exception.errorCode === 'missing_api_key') {
-      title = 'Missing x-api-key header'
-      detail = 'Please provide valid key to that header'
+      title = 'API key tidak ditemukan'
+      detail = 'Silakan sertakan API key yang valid pada header x-api-key.'
     } else if (exception.errorCode === 'invalid_api_key') {
-      title = 'Invalid api key'
-      detail = 'Please provide valid api key on the x-api-key header'
+      title = 'API key tidak valid'
+      detail = 'API key pada header x-api-key tidak valid.'
+    } else if (exception.message === 'token expired') {
+      title = 'Sesi telah berakhir'
+      detail = 'Sesi Anda telah berakhir. Silakan masuk kembali.'
     } else {
-      title = 'Unauthorized'
-      detail = exception.message
+      title = 'Akses tidak sah'
+      detail =
+        'Token autentikasi tidak valid atau telah kedaluwarsa. Silakan masuk kembali.'
     }
 
     const responseBody = new FailedResponse(

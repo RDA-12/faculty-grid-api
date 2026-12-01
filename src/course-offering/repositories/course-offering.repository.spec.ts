@@ -273,7 +273,7 @@ describe('CourseOfferingRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new AlreadyExistsException(
-            `course offering with name ${params.name} already exists for course ${params.courseId} in term ${params.termId}`,
+            `Kelas mata kuliah dengan nama ${params.name} sudah ada untuk mata kuliah dan semester ini.`,
           ),
         ),
       )
@@ -316,7 +316,7 @@ describe('CourseOfferingRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new NotFoundException(
-            `term with ID ${params.termId}, course with ID ${params.courseId}, room with ID ${params.roomId}, or user with ID ${params.createdBy} is not found`,
+            'Semester, mata kuliah, ruangan, atau pengguna tidak ditemukan.',
           ),
         ),
       )
@@ -446,9 +446,7 @@ describe('CourseOfferingRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException(
-            'course offering with ID not-found is not found',
-          ),
+          new NotFoundException('Kelas mata kuliah tidak ditemukan.'),
         ),
       )
     })
@@ -549,7 +547,7 @@ describe('CourseOfferingRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new AlreadyExistsException(
-            `course offering with name ${otherOffering.name} already exists for course ${otherOffering.courseId} in term ${otherOffering.termId}`,
+            `Kelas mata kuliah dengan nama ${otherOffering.name} sudah ada untuk mata kuliah dan semester ini.`,
           ),
         ),
       )
@@ -568,9 +566,7 @@ describe('CourseOfferingRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException(
-            'course offering with ID not-found is not found',
-          ),
+          new NotFoundException('Kelas mata kuliah tidak ditemukan.'),
         ),
       )
     })
@@ -589,7 +585,7 @@ describe('CourseOfferingRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new NotFoundException(
-            `term with ID ${termOneDb.id}, course with ID ${courseOneDb.id}, or room with ID not-found is not found`,
+            'Semester, mata kuliah, atau ruangan tidak ditemukan.',
           ),
         ),
       )

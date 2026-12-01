@@ -42,14 +42,14 @@ export class CourseOfferingRepository {
         if (code === '23505') {
           return AppResult.failed(
             new AlreadyExistsException(
-              `course offering with name ${params.name} already exists for course ${params.courseId} in term ${params.termId}`,
+              `Kelas mata kuliah dengan nama ${params.name} sudah ada untuk mata kuliah dan semester ini.`,
             ),
           )
         }
         if (code === '23503') {
           return AppResult.failed(
             new NotFoundException(
-              `term with ID ${params.termId}, course with ID ${params.courseId}, room with ID ${params.roomId}, or user with ID ${params.createdBy} is not found`,
+              'Semester, mata kuliah, ruangan, atau pengguna tidak ditemukan.',
             ),
           )
         }
@@ -118,7 +118,7 @@ export class CourseOfferingRepository {
     if (!courseOfferingDb) {
       this.logger.debug('course offering not found', { id })
       return AppResult.failed(
-        new NotFoundException(`course offering with ID ${id} is not found`),
+        new NotFoundException('Kelas mata kuliah tidak ditemukan.'),
       )
     }
     this.logger.debug('course offering obtained', { data: courseOfferingDb })
@@ -138,9 +138,7 @@ export class CourseOfferingRepository {
           id: params.id,
         })
         return AppResult.failed(
-          new NotFoundException(
-            `course offering with ID ${params.id} is not found`,
-          ),
+          new NotFoundException('Kelas mata kuliah tidak ditemukan.'),
         )
       }
       courseOfferingDb.termId = params.termId
@@ -156,14 +154,14 @@ export class CourseOfferingRepository {
         if (code === '23505') {
           return AppResult.failed(
             new AlreadyExistsException(
-              `course offering with name ${params.name} already exists for course ${params.courseId} in term ${params.termId}`,
+              `Kelas mata kuliah dengan nama ${params.name} sudah ada untuk mata kuliah dan semester ini.`,
             ),
           )
         }
         if (code === '23503') {
           return AppResult.failed(
             new NotFoundException(
-              `term with ID ${params.termId}, course with ID ${params.courseId}, or room with ID ${params.roomId} is not found`,
+              'Semester, mata kuliah, atau ruangan tidak ditemukan.',
             ),
           )
         }

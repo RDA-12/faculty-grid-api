@@ -39,9 +39,7 @@ export class CredentialRepository {
     if (!dbData) {
       this.logger.debug(`credential for user with ID ${userId} not found`)
       return AppResult.failed(
-        new NotFoundException(
-          `credential for user with ID ${userId} not found`,
-        ),
+        new NotFoundException('Kredensial pengguna tidak ditemukan.'),
       )
     }
     this.logger.debug('credential found', { data: dbData })
@@ -72,7 +70,7 @@ export class CredentialRepository {
         // Postgrest foreign_key_violation code
         if (code === '23503') {
           return AppResult.failed(
-            new NotFoundException(`user with ID ${userId} is not found`),
+            new NotFoundException('Pengguna tidak ditemukan.'),
           )
         }
       }

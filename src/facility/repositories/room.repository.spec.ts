@@ -124,7 +124,7 @@ describe('RoomRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new AlreadyExistsException(
-            `room with name ${params.name} already exists in building ${params.buildingId}`,
+            `Ruangan dengan nama ${params.name} sudah ada di gedung ini.`,
           ),
         ),
       )
@@ -156,9 +156,7 @@ describe('RoomRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException(
-            `building with ID not-found or user with ID ${userDb.id} is not found`,
-          ),
+          new NotFoundException('Gedung atau pengguna tidak ditemukan.'),
         ),
       )
     })
@@ -175,9 +173,7 @@ describe('RoomRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException(
-            `building with ID ${params.buildingId} or user with ID not-found is not found`,
-          ),
+          new NotFoundException('Gedung atau pengguna tidak ditemukan.'),
         ),
       )
     })
@@ -329,9 +325,7 @@ describe('RoomRepository', () => {
       const result = await roomRepository.getById('not-found')
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('room with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Ruangan tidak ditemukan.')),
       )
     })
   })
@@ -423,7 +417,7 @@ describe('RoomRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new AlreadyExistsException(
-            `room with name ${otherRoom.name} already exists in building ${otherRoom.buildingId}`,
+            `Ruangan dengan nama ${otherRoom.name} sudah ada di gedung ini.`,
           ),
         ),
       )
@@ -440,9 +434,7 @@ describe('RoomRepository', () => {
       )
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('room with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Ruangan tidak ditemukan.')),
       )
     })
 
@@ -457,9 +449,7 @@ describe('RoomRepository', () => {
       )
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('building with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Gedung tidak ditemukan.')),
       )
     })
   })

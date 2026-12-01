@@ -35,8 +35,8 @@ describe('ExceptionFilter', () => {
     expect(response.statusCode).toBe(404)
     expect(response.body).toStrictEqual({
       status: 404,
-      title: 'Not Found',
-      detail: 'Cannot GET /unknown-path',
+      title: 'Tidak ditemukan',
+      detail: 'Endpoint atau sumber daya yang diminta tidak ditemukan.',
     })
   })
 
@@ -46,8 +46,8 @@ describe('ExceptionFilter', () => {
     expect(response.statusCode).toBe(404)
     expect(response.body).toStrictEqual({
       status: 404,
-      title: 'Not Found',
-      detail: 'Cannot POST /unknown-path',
+      title: 'Tidak ditemukan',
+      detail: 'Endpoint atau sumber daya yang diminta tidak ditemukan.',
     })
   })
 })

@@ -84,7 +84,7 @@ describe('FunctionalTitleRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new AlreadyExistsException(
-            `functional title with name ${params.name} already exists`,
+            `Jabatan fungsional dengan nama ${params.name} sudah ada.`,
           ),
         ),
       )
@@ -111,9 +111,7 @@ describe('FunctionalTitleRepository', () => {
       )
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('user with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Pengguna tidak ditemukan.')),
       )
     })
   })
@@ -219,9 +217,7 @@ describe('FunctionalTitleRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException(
-            'functional title with ID not-found is not found',
-          ),
+          new NotFoundException('Jabatan fungsional tidak ditemukan.'),
         ),
       )
     })
@@ -293,7 +289,7 @@ describe('FunctionalTitleRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new AlreadyExistsException(
-            `functional title with name ${otherFunctionalTitle.name} already exists`,
+            `Jabatan fungsional dengan nama ${otherFunctionalTitle.name} sudah ada.`,
           ),
         ),
       )
@@ -309,9 +305,7 @@ describe('FunctionalTitleRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException(
-            'functional title with ID not-found is not found',
-          ),
+          new NotFoundException('Jabatan fungsional tidak ditemukan.'),
         ),
       )
     })

@@ -87,9 +87,7 @@ describe('TitleRepository', () => {
       )
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('user with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Pengguna tidak ditemukan.')),
       )
     })
   })
@@ -211,7 +209,7 @@ describe('TitleRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException('title with ID not-found is not found'),
+          new NotFoundException('Jabatan struktural tidak ditemukan.'),
         ),
       )
     })
@@ -267,7 +265,7 @@ describe('TitleRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException('title with ID not-found is not found'),
+          new NotFoundException('Jabatan struktural tidak ditemukan.'),
         ),
       )
     })

@@ -42,15 +42,13 @@ export class FunctionalTitleRepository {
         if (code === '23505') {
           return AppResult.failed(
             new AlreadyExistsException(
-              `functional title with name ${params.name} already exists`,
+              `Jabatan fungsional dengan nama ${params.name} sudah ada.`,
             ),
           )
         }
         if (code === '23503') {
           return AppResult.failed(
-            new NotFoundException(
-              `user with ID ${params.createdBy} is not found`,
-            ),
+            new NotFoundException('Pengguna tidak ditemukan.'),
           )
         }
       }
@@ -101,7 +99,7 @@ export class FunctionalTitleRepository {
     if (!functionalTitleDb) {
       this.logger.debug('functional title not found', { id })
       return AppResult.failed(
-        new NotFoundException(`functional title with ID ${id} is not found`),
+        new NotFoundException('Jabatan fungsional tidak ditemukan.'),
       )
     }
     this.logger.debug('functional title obtained', { data: functionalTitleDb })
@@ -121,9 +119,7 @@ export class FunctionalTitleRepository {
           id: params.id,
         })
         return AppResult.failed(
-          new NotFoundException(
-            `functional title with ID ${params.id} is not found`,
-          ),
+          new NotFoundException('Jabatan fungsional tidak ditemukan.'),
         )
       }
       functionalTitleDb.name = params.name
@@ -136,7 +132,7 @@ export class FunctionalTitleRepository {
         if (code === '23505') {
           return AppResult.failed(
             new AlreadyExistsException(
-              `functional title with name ${params.name} already exists`,
+              `Jabatan fungsional dengan nama ${params.name} sudah ada.`,
             ),
           )
         }

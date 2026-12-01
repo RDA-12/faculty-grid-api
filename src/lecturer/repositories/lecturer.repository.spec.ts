@@ -188,7 +188,7 @@ describe('LecturerRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new NotFoundException(
-            `program with ID ${params.programId}, rank with ID ${params.rankId}, functional title with ID ${params.functionalTitleId}, or user with ID ${params.createdBy} is not found`,
+            'Program studi, pangkat, jabatan fungsional, atau pengguna tidak ditemukan.',
           ),
         ),
       )
@@ -211,7 +211,7 @@ describe('LecturerRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new NotFoundException(
-            `program with ID ${params.programId}, rank with ID ${params.rankId}, functional title with ID ${params.functionalTitleId}, or user with ID ${params.createdBy} is not found`,
+            'Program studi, pangkat, jabatan fungsional, atau pengguna tidak ditemukan.',
           ),
         ),
       )
@@ -388,9 +388,7 @@ describe('LecturerRepository', () => {
       const result = await lecturerRepository.getById('not-found')
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('lecturer with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Dosen tidak ditemukan.')),
       )
     })
   })
@@ -468,7 +466,7 @@ describe('LecturerRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new NotFoundException(
-            'program with ID not-found, rank with ID null, or functional title with ID null is not found',
+            'Program studi, pangkat, atau jabatan fungsional tidak ditemukan.',
           ),
         ),
       )
@@ -489,9 +487,7 @@ describe('LecturerRepository', () => {
       )
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('lecturer with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Dosen tidak ditemukan.')),
       )
     })
   })

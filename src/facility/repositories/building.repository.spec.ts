@@ -86,7 +86,7 @@ describe('BuildingRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new AlreadyExistsException(
-            `building with name ${params.name} already exists`,
+            `Gedung dengan nama ${params.name} sudah ada.`,
           ),
         ),
       )
@@ -113,9 +113,7 @@ describe('BuildingRepository', () => {
       )
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('user with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Pengguna tidak ditemukan.')),
       )
     })
   })
@@ -214,9 +212,7 @@ describe('BuildingRepository', () => {
       const result = await buildingRepository.getById('not-found')
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('building with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Gedung tidak ditemukan.')),
       )
     })
   })
@@ -285,7 +281,7 @@ describe('BuildingRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new AlreadyExistsException(
-            `building with name ${otherBuilding.name} already exists`,
+            `Gedung dengan nama ${otherBuilding.name} sudah ada.`,
           ),
         ),
       )
@@ -300,9 +296,7 @@ describe('BuildingRepository', () => {
       )
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('building with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Gedung tidak ditemukan.')),
       )
     })
   })

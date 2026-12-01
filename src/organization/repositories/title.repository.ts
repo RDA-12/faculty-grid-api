@@ -39,9 +39,7 @@ export class TitleRepository {
         // Postgres foreign_key_violation code
         if (code === '23503') {
           return AppResult.failed(
-            new NotFoundException(
-              `user with ID ${params.createdBy} is not found`,
-            ),
+            new NotFoundException('Pengguna tidak ditemukan.'),
           )
         }
       }
@@ -98,7 +96,7 @@ export class TitleRepository {
     if (!titleDb) {
       this.logger.debug('title not found', { id })
       return AppResult.failed(
-        new NotFoundException(`title with ID ${id} is not found`),
+        new NotFoundException('Jabatan struktural tidak ditemukan.'),
       )
     }
     this.logger.debug('title obtained', { data: titleDb })
@@ -114,7 +112,7 @@ export class TitleRepository {
       if (!titleDb) {
         this.logger.debug('title not found for update', { id: params.id })
         return AppResult.failed(
-          new NotFoundException(`title with ID ${params.id} is not found`),
+          new NotFoundException('Jabatan struktural tidak ditemukan.'),
         )
       }
       titleDb.name = params.name

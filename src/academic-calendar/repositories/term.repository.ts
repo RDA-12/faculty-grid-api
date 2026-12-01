@@ -62,7 +62,7 @@ export class TermRepository {
         if (overlapping) {
           return AppResult.failed<Term>(
             new ConflictException(
-              `term date range overlaps with existing term ${overlapping.name} (${formatDateOnly(overlapping.startDate)} to ${formatDateOnly(overlapping.endDate)})`,
+              `Rentang tanggal semester bertabrakan dengan semester ${overlapping.name} (${formatDateOnly(overlapping.startDate)} s.d. ${formatDateOnly(overlapping.endDate)}).`,
             ),
           )
         }
@@ -79,19 +79,19 @@ export class TermRepository {
           const constraint = error.driverError?.constraint as string | undefined
           if (constraint === 'UQ_terms_single_active') {
             return AppResult.failed(
-              new ConflictException('an active term already exists'),
+              new ConflictException('Sudah ada semester yang sedang aktif.'),
             )
           }
           return AppResult.failed(
             new AlreadyExistsException(
-              `term with name ${params.name} already exists in academic year ${params.academicYearId}`,
+              `Semester dengan nama ${params.name} sudah ada pada tahun akademik ini.`,
             ),
           )
         }
         if (code === '23503') {
           return AppResult.failed(
             new NotFoundException(
-              `academic year with ID ${params.academicYearId} or user with ID ${params.createdBy} is not found`,
+              'Tahun akademik atau pengguna tidak ditemukan.',
             ),
           )
         }
@@ -155,7 +155,7 @@ export class TermRepository {
     if (!termDb) {
       this.logger.debug('term not found', { id })
       return AppResult.failed(
-        new NotFoundException(`term with ID ${id} is not found`),
+        new NotFoundException('Semester tidak ditemukan.'),
       )
     }
     this.logger.debug('term obtained', { data: termDb })
@@ -172,7 +172,7 @@ export class TermRepository {
         })
         if (!existing) {
           return AppResult.failed<Term>(
-            new NotFoundException(`term with ID ${params.id} is not found`),
+            new NotFoundException('Semester tidak ditemukan.'),
           )
         }
 
@@ -186,7 +186,7 @@ export class TermRepository {
         if (overlapping) {
           return AppResult.failed<Term>(
             new ConflictException(
-              `term date range overlaps with existing term ${overlapping.name} (${formatDateOnly(overlapping.startDate)} to ${formatDateOnly(overlapping.endDate)})`,
+              `Rentang tanggal semester bertabrakan dengan semester ${overlapping.name} (${formatDateOnly(overlapping.startDate)} s.d. ${formatDateOnly(overlapping.endDate)}).`,
             ),
           )
         }
@@ -208,20 +208,18 @@ export class TermRepository {
           const constraint = error.driverError?.constraint as string | undefined
           if (constraint === 'UQ_terms_single_active') {
             return AppResult.failed(
-              new ConflictException('an active term already exists'),
+              new ConflictException('Sudah ada semester yang sedang aktif.'),
             )
           }
           return AppResult.failed(
             new AlreadyExistsException(
-              `term with name ${params.name} already exists in academic year ${params.academicYearId}`,
+              `Semester dengan nama ${params.name} sudah ada pada tahun akademik ini.`,
             ),
           )
         }
         if (code === '23503') {
           return AppResult.failed(
-            new NotFoundException(
-              `academic year with ID ${params.academicYearId} is not found`,
-            ),
+            new NotFoundException('Tahun akademik tidak ditemukan.'),
           )
         }
       }

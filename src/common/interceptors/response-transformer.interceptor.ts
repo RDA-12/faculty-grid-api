@@ -5,7 +5,10 @@ import {
   StreamableFile,
 } from '@nestjs/common'
 import { AppResult } from '../app-result.js'
-import { InvalidRequestException } from '../app-exception.js'
+import {
+  InvalidRequestException,
+  UnexpectedException,
+} from '../app-exception.js'
 import {
   FailedResponse,
   InvalidRequestReponse,
@@ -56,6 +59,13 @@ export class ResponseTransformerIntereceptor implements NestInterceptor {
             response.status(exception.status)
             if (exception instanceof InvalidRequestException) {
               return new InvalidRequestReponse(exception.errors)
+            }
+            if (exception instanceof UnexpectedException) {
+              return new FailedResponse(
+                exception.status,
+                exception.title,
+                'Terjadi kesalahan pada server. Silakan coba lagi nanti.',
+              )
             }
             return new FailedResponse(
               exception.status,

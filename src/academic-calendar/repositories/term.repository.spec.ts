@@ -139,7 +139,7 @@ describe('TermRepository', () => {
       expect(duplicate).toStrictEqual(
         AppResult.failed(
           new AlreadyExistsException(
-            `term with name ${params.name} already exists in academic year ${params.academicYearId}`,
+            `Semester dengan nama ${params.name} sudah ada pada tahun akademik ini.`,
           ),
         ),
       )
@@ -198,7 +198,7 @@ describe('TermRepository', () => {
       )
       expect(secondActiveSameYear).toStrictEqual(
         AppResult.failed(
-          new ConflictException('an active term already exists'),
+          new ConflictException('Sudah ada semester yang sedang aktif.'),
         ),
       )
 
@@ -214,7 +214,7 @@ describe('TermRepository', () => {
       )
       expect(secondActiveOtherYear).toStrictEqual(
         AppResult.failed(
-          new ConflictException('an active term already exists'),
+          new ConflictException('Sudah ada semester yang sedang aktif.'),
         ),
       )
     })
@@ -363,7 +363,7 @@ describe('TermRepository', () => {
       expect(missingYear).toStrictEqual(
         AppResult.failed(
           new NotFoundException(
-            `academic year with ID not-found or user with ID ${userDb.id} is not found`,
+            'Tahun akademik atau pengguna tidak ditemukan.',
           ),
         ),
       )
@@ -380,7 +380,7 @@ describe('TermRepository', () => {
       expect(missingUser).toStrictEqual(
         AppResult.failed(
           new NotFoundException(
-            `academic year with ID ${yearDb.id} or user with ID not-found is not found`,
+            'Tahun akademik atau pengguna tidak ditemukan.',
           ),
         ),
       )
@@ -540,9 +540,7 @@ describe('TermRepository', () => {
       const result = await termRepository.getById('not-found')
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('term with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Semester tidak ditemukan.')),
       )
     })
   })
@@ -634,7 +632,7 @@ describe('TermRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new AlreadyExistsException(
-            `term with name ${otherTerm.name} already exists in academic year ${otherTerm.academicYearId}`,
+            `Semester dengan nama ${otherTerm.name} sudah ada pada tahun akademik ini.`,
           ),
         ),
       )
@@ -654,7 +652,7 @@ describe('TermRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new ConflictException('an active term already exists'),
+          new ConflictException('Sudah ada semester yang sedang aktif.'),
         ),
       )
     })
@@ -686,9 +684,7 @@ describe('TermRepository', () => {
         }),
       )
       expect(missingTerm).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('term with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Semester tidak ditemukan.')),
       )
 
       const missingYear = await termRepository.update(
@@ -703,7 +699,7 @@ describe('TermRepository', () => {
       )
       expect(missingYear).toStrictEqual(
         AppResult.failed(
-          new NotFoundException('academic year with ID not-found is not found'),
+          new NotFoundException('Tahun akademik tidak ditemukan.'),
         ),
       )
     })

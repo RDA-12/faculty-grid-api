@@ -40,15 +40,13 @@ export class BuildingRepository {
         if (code === '23505') {
           return AppResult.failed(
             new AlreadyExistsException(
-              `building with name ${params.name} already exists`,
+              `Gedung dengan nama ${params.name} sudah ada.`,
             ),
           )
         }
         if (code === '23503') {
           return AppResult.failed(
-            new NotFoundException(
-              `user with ID ${params.createdBy} is not found`,
-            ),
+            new NotFoundException('Pengguna tidak ditemukan.'),
           )
         }
       }
@@ -97,9 +95,7 @@ export class BuildingRepository {
     })
     if (!buildingDb) {
       this.logger.debug('building not found', { id })
-      return AppResult.failed(
-        new NotFoundException(`building with ID ${id} is not found`),
-      )
+      return AppResult.failed(new NotFoundException('Gedung tidak ditemukan.'))
     }
     this.logger.debug('building obtained', { data: buildingDb })
     return AppResult.success(buildingDb.toDomain())
@@ -114,7 +110,7 @@ export class BuildingRepository {
       if (!buildingDb) {
         this.logger.debug('building not found for update', { id: params.id })
         return AppResult.failed(
-          new NotFoundException(`building with ID ${params.id} is not found`),
+          new NotFoundException('Gedung tidak ditemukan.'),
         )
       }
       buildingDb.name = params.name
@@ -127,7 +123,7 @@ export class BuildingRepository {
         if (code === '23505') {
           return AppResult.failed(
             new AlreadyExistsException(
-              `building with name ${params.name} already exists`,
+              `Gedung dengan nama ${params.name} sudah ada.`,
             ),
           )
         }

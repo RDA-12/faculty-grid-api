@@ -108,7 +108,7 @@ describe('RankRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new AlreadyExistsException(
-            `rank with name ${params.name} and type ${params.type} already exists`,
+            `Pangkat dengan nama ${params.name} dan tipe ASN sudah ada.`,
           ),
         ),
       )
@@ -138,9 +138,7 @@ describe('RankRepository', () => {
       )
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('user with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Pengguna tidak ditemukan.')),
       )
     })
   })
@@ -281,9 +279,7 @@ describe('RankRepository', () => {
       const result = await rankRepository.getById('not-found')
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('rank with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Pangkat tidak ditemukan.')),
       )
     })
   })
@@ -366,7 +362,7 @@ describe('RankRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new AlreadyExistsException(
-            `rank with name ${otherRank.name} and type ${otherRank.type} already exists`,
+            `Pangkat dengan nama ${otherRank.name} dan tipe Militer sudah ada.`,
           ),
         ),
       )
@@ -383,9 +379,7 @@ describe('RankRepository', () => {
       )
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('rank with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Pangkat tidak ditemukan.')),
       )
     })
   })

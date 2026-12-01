@@ -39,9 +39,7 @@ export class ProgramRepository {
         // Postgrest foreign_key_violation code
         if (code === '23503') {
           return AppResult.failed(
-            new NotFoundException(
-              `faculty with ID ${params.facultyId} or user with ID ${params.createdBy} is not found`,
-            ),
+            new NotFoundException('Fakultas atau pengguna tidak ditemukan.'),
           )
         }
       }
@@ -98,7 +96,7 @@ export class ProgramRepository {
     if (!programDb) {
       this.logger.debug('program not found', { id })
       return AppResult.failed(
-        new NotFoundException(`program with ID ${id} is not found`),
+        new NotFoundException('Program studi tidak ditemukan.'),
       )
     }
     this.logger.debug('program obtained', { data: programDb })
@@ -114,7 +112,7 @@ export class ProgramRepository {
       if (!programDb) {
         this.logger.debug('program not found for update', { id: params.id })
         return AppResult.failed(
-          new NotFoundException(`program with ID ${params.id} is not found`),
+          new NotFoundException('Program studi tidak ditemukan.'),
         )
       }
       programDb.name = params.name
@@ -128,9 +126,7 @@ export class ProgramRepository {
         const code = error.driverError?.code
         if (code === '23503') {
           return AppResult.failed(
-            new NotFoundException(
-              `faculty with ID ${params.facultyId} is not found`,
-            ),
+            new NotFoundException('Fakultas tidak ditemukan.'),
           )
         }
       }

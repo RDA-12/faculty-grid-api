@@ -36,7 +36,11 @@ describe('CatchEverythingExceptionFilter', () => {
 
     expect(mockReply).toHaveBeenCalledExactlyOnceWith(
       mockResponse,
-      new FailedResponse(404, 'Not Found', 'Cannot GET /unknown'),
+      new FailedResponse(
+        404,
+        'Tidak ditemukan',
+        'Endpoint atau sumber daya yang diminta tidak ditemukan.',
+      ),
       404,
     )
   })
@@ -46,12 +50,16 @@ describe('CatchEverythingExceptionFilter', () => {
 
     expect(mockReply).toHaveBeenCalledExactlyOnceWith(
       mockResponse,
-      new FailedResponse(403, 'Forbidden', 'Forbidden resource'),
+      new FailedResponse(
+        403,
+        'Akses ditolak',
+        'Anda tidak memiliki izin untuk mengakses sumber daya ini.',
+      ),
       403,
     )
   })
 
-  it('should join array message for 4xx HttpException', () => {
+  it('should reply 400 with FailedResponse for BadRequestException', () => {
     filter.catch(
       new BadRequestException(['field is invalid', 'other is invalid']),
       mockHost,
@@ -61,20 +69,51 @@ describe('CatchEverythingExceptionFilter', () => {
       mockResponse,
       new FailedResponse(
         400,
-        'Bad Request',
-        'field is invalid, other is invalid',
+        'Permintaan tidak valid',
+        'Format permintaan tidak valid. Silakan periksa kembali data yang dikirim.',
       ),
       400,
     )
   })
 
-  it('should handle string response for 4xx HttpException', () => {
+  it('should reply 405 with FailedResponse for 405 HttpException', () => {
     filter.catch(new HttpException('Custom client error', 405), mockHost)
 
     expect(mockReply).toHaveBeenCalledExactlyOnceWith(
       mockResponse,
-      new FailedResponse(405, 'HttpException', 'Custom client error'),
+      new FailedResponse(
+        405,
+        'Metode tidak diizinkan',
+        'Metode HTTP yang digunakan tidak diizinkan untuk endpoint ini.',
+      ),
       405,
+    )
+  })
+
+  it('should reply 429 and generic 4xx with Indonesian FailedResponse', () => {
+    filter.catch(new HttpException('Too many requests', 429), mockHost)
+
+    expect(mockReply).toHaveBeenCalledWith(
+      mockResponse,
+      new FailedResponse(
+        429,
+        'Terlalu banyak permintaan',
+        'Terlalu banyak permintaan dalam waktu singkat. Silakan coba lagi beberapa saat.',
+      ),
+      429,
+    )
+
+    vi.clearAllMocks()
+    filter.catch(new HttpException('Teapot', 418), mockHost)
+
+    expect(mockReply).toHaveBeenCalledExactlyOnceWith(
+      mockResponse,
+      new FailedResponse(
+        418,
+        'Permintaan gagal',
+        'Permintaan tidak dapat diproses. Silakan periksa kembali data yang dikirim.',
+      ),
+      418,
     )
   })
 
@@ -88,8 +127,8 @@ describe('CatchEverythingExceptionFilter', () => {
       mockResponse,
       new FailedResponse(
         500,
-        'Internal error',
-        'Something went wrong in the server',
+        'Kesalahan server',
+        'Terjadi kesalahan pada server. Silakan coba lagi nanti.',
       ),
       500,
     )
@@ -102,8 +141,8 @@ describe('CatchEverythingExceptionFilter', () => {
       mockResponse,
       new FailedResponse(
         500,
-        'Internal error',
-        'Something went wrong in the server',
+        'Kesalahan server',
+        'Terjadi kesalahan pada server. Silakan coba lagi nanti.',
       ),
       500,
     )
@@ -115,8 +154,8 @@ describe('CatchEverythingExceptionFilter', () => {
       mockResponse,
       new FailedResponse(
         500,
-        'Internal error',
-        'Something went wrong in the server',
+        'Kesalahan server',
+        'Terjadi kesalahan pada server. Silakan coba lagi nanti.',
       ),
       500,
     )

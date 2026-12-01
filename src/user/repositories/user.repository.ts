@@ -43,7 +43,7 @@ export class UserRepository {
           this.logger.debug('failed to save user. email already exists')
           return AppResult.failed(
             new AlreadyExistsException(
-              `user with email ${params.email} already exists`,
+              `Pengguna dengan email ${params.email} sudah terdaftar.`,
             ),
           )
         }
@@ -59,7 +59,9 @@ export class UserRepository {
     if (!result) {
       this.logger.debug('failed to get user. email not found')
       return AppResult.failed(
-        new NotFoundException(`user with email ${email} not found`),
+        new NotFoundException(
+          `Pengguna dengan email ${email} tidak ditemukan.`,
+        ),
       )
     }
     this.logger.debug('user found', { data: result })
@@ -72,7 +74,7 @@ export class UserRepository {
     if (!result) {
       this.logger.debug('failed to get user. id not found')
       return AppResult.failed(
-        new NotFoundException(`user with id ${id} not found`),
+        new NotFoundException('Pengguna tidak ditemukan.'),
       )
     }
     this.logger.debug('user found', { data: result })

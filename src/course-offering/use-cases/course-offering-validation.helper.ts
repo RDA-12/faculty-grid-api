@@ -22,7 +22,7 @@ export async function validateCourseOfferingReferences(
   if (termResult.data!.status === TermStatus.archived) {
     return AppResult.failed(
       new ConflictException(
-        'cannot assign course offering to an archived term',
+        'Tidak dapat menetapkan kelas mata kuliah ke semester yang sudah diarsipkan.',
       ),
     )
   }

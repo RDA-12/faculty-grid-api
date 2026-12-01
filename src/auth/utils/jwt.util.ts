@@ -46,7 +46,20 @@ export class JWT extends JwtBearerProvider<User> {
         this.logger.error(`refresh token is invalid: ${error as Error}`, {
           error,
         })
-        return AppResult.failed(new InvalidRefreshTokenException(error.message))
+        let detail: string
+        switch (error.reason) {
+          case 'expired':
+            detail = 'Refresh token telah kedaluwarsa. Silakan masuk kembali.'
+            break
+          case 'reused':
+            detail =
+              'Refresh token sudah pernah digunakan. Silakan masuk kembali.'
+            break
+          default:
+            detail = 'Refresh token tidak valid. Silakan masuk kembali.'
+            break
+        }
+        return AppResult.failed(new InvalidRefreshTokenException(detail))
       }
       this.logger.error(`failed to refresh access token: ${error as Error}`, {
         error,

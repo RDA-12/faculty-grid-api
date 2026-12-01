@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common'
 import { DataSource, QueryFailedError, type Repository } from 'typeorm'
 import { RankDBEntity } from '../../common/database/entities/rank.entity.js'
 import { AppResult } from '../../common/app-result.js'
-import type { Rank } from '../entities/rank.entity.js'
+import { RankType, type Rank } from '../entities/rank.entity.js'
 import {
   AlreadyExistsException,
   NotFoundException,
@@ -12,6 +12,9 @@ import { PaginatedResult, PaginationResult } from '../../common/pagination.js'
 import type { CreateRankParams } from '../use-cases/create-rank.use-case.js'
 import type { GetRanksParams } from '../use-cases/get-ranks.use-case.js'
 import type { UpdateRankParams } from '../use-cases/update-rank.use-case.js'
+
+const formatRankType = (type: RankType): string =>
+  type === RankType.asn ? 'ASN' : 'Militer'
 
 /**
  * Repository to manage rank data
@@ -38,15 +41,13 @@ export class RankRepository {
         if (code === '23505') {
           return AppResult.failed(
             new AlreadyExistsException(
-              `rank with name ${params.name} and type ${params.type} already exists`,
+              `Pangkat dengan nama ${params.name} dan tipe ${formatRankType(params.type)} sudah ada.`,
             ),
           )
         }
         if (code === '23503') {
           return AppResult.failed(
-            new NotFoundException(
-              `user with ID ${params.createdBy} is not found`,
-            ),
+            new NotFoundException('Pengguna tidak ditemukan.'),
           )
         }
       }
@@ -105,9 +106,7 @@ export class RankRepository {
     })
     if (!rankDb) {
       this.logger.debug('rank not found', { id })
-      return AppResult.failed(
-        new NotFoundException(`rank with ID ${id} is not found`),
-      )
+      return AppResult.failed(new NotFoundException('Pangkat tidak ditemukan.'))
     }
     this.logger.debug('rank obtained', { data: rankDb })
     return AppResult.success(rankDb.toDomain())
@@ -122,7 +121,7 @@ export class RankRepository {
       if (!rankDb) {
         this.logger.debug('rank not found for update', { id: params.id })
         return AppResult.failed(
-          new NotFoundException(`rank with ID ${params.id} is not found`),
+          new NotFoundException('Pangkat tidak ditemukan.'),
         )
       }
       rankDb.name = params.name
@@ -137,7 +136,7 @@ export class RankRepository {
         if (code === '23505') {
           return AppResult.failed(
             new AlreadyExistsException(
-              `rank with name ${params.name} and type ${params.type} already exists`,
+              `Pangkat dengan nama ${params.name} dan tipe ${formatRankType(params.type)} sudah ada.`,
             ),
           )
         }

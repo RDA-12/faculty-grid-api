@@ -39,7 +39,7 @@ export class LecturerRepository {
         if (code === '23503') {
           return AppResult.failed(
             new NotFoundException(
-              `program with ID ${params.programId}, rank with ID ${params.rankId}, functional title with ID ${params.functionalTitleId}, or user with ID ${params.createdBy} is not found`,
+              'Program studi, pangkat, jabatan fungsional, atau pengguna tidak ditemukan.',
             ),
           )
         }
@@ -123,9 +123,7 @@ export class LecturerRepository {
     })
     if (!lecturerDb) {
       this.logger.debug('lecturer not found', { id })
-      return AppResult.failed(
-        new NotFoundException(`lecturer with ID ${id} is not found`),
-      )
+      return AppResult.failed(new NotFoundException('Dosen tidak ditemukan.'))
     }
     this.logger.debug('lecturer obtained', { data: lecturerDb })
     return AppResult.success(lecturerDb.toDomain())
@@ -139,9 +137,7 @@ export class LecturerRepository {
       })
       if (!lecturerDb) {
         this.logger.debug('lecturer not found for update', { id: params.id })
-        return AppResult.failed(
-          new NotFoundException(`lecturer with ID ${params.id} is not found`),
-        )
+        return AppResult.failed(new NotFoundException('Dosen tidak ditemukan.'))
       }
       lecturerDb.name = params.name
       lecturerDb.displayName = params.displayName
@@ -159,7 +155,7 @@ export class LecturerRepository {
         if (code === '23503') {
           return AppResult.failed(
             new NotFoundException(
-              `program with ID ${params.programId}, rank with ID ${params.rankId}, or functional title with ID ${params.functionalTitleId} is not found`,
+              'Program studi, pangkat, atau jabatan fungsional tidak ditemukan.',
             ),
           )
         }

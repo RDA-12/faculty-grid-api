@@ -119,7 +119,7 @@ export class LecturerTitleRepository {
         if (code === '23503') {
           return AppResult.failed(
             new NotFoundException(
-              `lecturer with ID ${params.lecturerId}, title with ID ${params.titleId}, faculty with ID ${params.facultyId}, program with ID ${params.programId}, or user with ID ${params.createdBy} is not found`,
+              'Dosen, jabatan struktural, fakultas, program studi, atau pengguna tidak ditemukan.',
             ),
           )
         }
@@ -188,7 +188,7 @@ export class LecturerTitleRepository {
     if (!row) {
       this.logger.debug('lecturer title not found', { id })
       return AppResult.failed(
-        new NotFoundException(`lecturer title with ID ${id} is not found`),
+        new NotFoundException('Jabatan dosen tidak ditemukan.'),
       )
     }
     this.logger.debug('lecturer title obtained', { data: row })
@@ -207,9 +207,7 @@ export class LecturerTitleRepository {
         })
         if (!existing) {
           return AppResult.failed<LecturerTitle>(
-            new NotFoundException(
-              `lecturer title with ID ${params.id} is not found`,
-            ),
+            new NotFoundException('Jabatan dosen tidak ditemukan.'),
           )
         }
 
@@ -243,7 +241,7 @@ export class LecturerTitleRepository {
         if (code === '23503') {
           return AppResult.failed(
             new NotFoundException(
-              `lecturer with ID ${params.lecturerId}, title with ID ${params.titleId}, faculty with ID ${params.facultyId}, or program with ID ${params.programId} is not found`,
+              'Dosen, jabatan struktural, fakultas, atau program studi tidak ditemukan.',
             ),
           )
         }

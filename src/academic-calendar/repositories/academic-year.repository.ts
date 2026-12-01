@@ -61,7 +61,7 @@ export class AcademicYearRepository {
         if (overlapping) {
           return AppResult.failed<AcademicYear>(
             new ConflictException(
-              `academic year date range overlaps with existing academic year ${overlapping.name} (${formatDateOnly(overlapping.startDate)} to ${formatDateOnly(overlapping.endDate)})`,
+              `Rentang tanggal tahun akademik bertabrakan dengan tahun akademik ${overlapping.name} (${formatDateOnly(overlapping.startDate)} s.d. ${formatDateOnly(overlapping.endDate)}).`,
             ),
           )
         }
@@ -78,20 +78,20 @@ export class AcademicYearRepository {
           const constraint = error.driverError?.constraint as string | undefined
           if (constraint === 'UQ_academic_years_single_active') {
             return AppResult.failed(
-              new ConflictException('an active academic year already exists'),
+              new ConflictException(
+                'Sudah ada tahun akademik yang sedang aktif.',
+              ),
             )
           }
           return AppResult.failed(
             new AlreadyExistsException(
-              `academic year with name ${params.name} already exists`,
+              `Tahun akademik dengan nama ${params.name} sudah ada.`,
             ),
           )
         }
         if (code === '23503') {
           return AppResult.failed(
-            new NotFoundException(
-              `user with ID ${params.createdBy} is not found`,
-            ),
+            new NotFoundException('Pengguna tidak ditemukan.'),
           )
         }
       }
@@ -148,7 +148,7 @@ export class AcademicYearRepository {
     if (!academicYearDb) {
       this.logger.debug('academic year not found', { id })
       return AppResult.failed(
-        new NotFoundException(`academic year with ID ${id} is not found`),
+        new NotFoundException('Tahun akademik tidak ditemukan.'),
       )
     }
     this.logger.debug('academic year obtained', { data: academicYearDb })
@@ -167,9 +167,7 @@ export class AcademicYearRepository {
         })
         if (!existing) {
           return AppResult.failed<AcademicYear>(
-            new NotFoundException(
-              `academic year with ID ${params.id} is not found`,
-            ),
+            new NotFoundException('Tahun akademik tidak ditemukan.'),
           )
         }
 
@@ -182,7 +180,7 @@ export class AcademicYearRepository {
         if (overlapping) {
           return AppResult.failed<AcademicYear>(
             new ConflictException(
-              `academic year date range overlaps with existing academic year ${overlapping.name} (${formatDateOnly(overlapping.startDate)} to ${formatDateOnly(overlapping.endDate)})`,
+              `Rentang tanggal tahun akademik bertabrakan dengan tahun akademik ${overlapping.name} (${formatDateOnly(overlapping.startDate)} s.d. ${formatDateOnly(overlapping.endDate)}).`,
             ),
           )
         }
@@ -203,12 +201,14 @@ export class AcademicYearRepository {
           const constraint = error.driverError?.constraint as string | undefined
           if (constraint === 'UQ_academic_years_single_active') {
             return AppResult.failed(
-              new ConflictException('an active academic year already exists'),
+              new ConflictException(
+                'Sudah ada tahun akademik yang sedang aktif.',
+              ),
             )
           }
           return AppResult.failed(
             new AlreadyExistsException(
-              `academic year with name ${params.name} already exists`,
+              `Tahun akademik dengan nama ${params.name} sudah ada.`,
             ),
           )
         }

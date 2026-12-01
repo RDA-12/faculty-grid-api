@@ -63,9 +63,7 @@ describe('CredentialRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException(
-            'credential for user with ID not-found not found',
-          ),
+          new NotFoundException('Kredensial pengguna tidak ditemukan.'),
         ),
       )
     })
@@ -92,9 +90,7 @@ describe('CredentialRepository', () => {
       const result = await credentialRepository.save('not-found', 'hashed')
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException(`user with ID not-found is not found`),
-        ),
+        AppResult.failed(new NotFoundException('Pengguna tidak ditemukan.')),
       )
     })
   })

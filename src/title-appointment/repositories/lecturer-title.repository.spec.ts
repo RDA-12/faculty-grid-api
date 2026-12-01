@@ -322,7 +322,7 @@ describe('LecturerTitleRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new NotFoundException(
-            `lecturer with ID ${params.lecturerId}, title with ID ${params.titleId}, faculty with ID ${params.facultyId}, program with ID ${params.programId}, or user with ID ${params.createdBy} is not found`,
+            'Dosen, jabatan struktural, fakultas, program studi, atau pengguna tidak ditemukan.',
           ),
         ),
       )
@@ -444,9 +444,7 @@ describe('LecturerTitleRepository', () => {
       )
       expect(await lecturerTitleRepository.getById('not-found')).toStrictEqual(
         AppResult.failed(
-          new NotFoundException(
-            'lecturer title with ID not-found is not found',
-          ),
+          new NotFoundException('Jabatan dosen tidak ditemukan.'),
         ),
       )
     })
@@ -532,9 +530,7 @@ describe('LecturerTitleRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException(
-            'lecturer title with ID not-found is not found',
-          ),
+          new NotFoundException('Jabatan dosen tidak ditemukan.'),
         ),
       )
     })

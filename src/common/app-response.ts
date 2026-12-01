@@ -89,8 +89,8 @@ export class InvalidRequestReponse<T> extends FailedResponse<T> {
   constructor(errors: InvalidRequestErrorResponseData[]) {
     super(
       422,
-      'Invalid request body',
-      'There are invalid properties provided in the body. See errors for details',
+      'Permintaan tidak valid',
+      'Terdapat data yang tidak valid pada permintaan. Periksa daftar kesalahan untuk detailnya.',
     )
     this.errors = errors
   }

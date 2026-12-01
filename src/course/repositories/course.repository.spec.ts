@@ -121,7 +121,7 @@ describe('CourseRepository', () => {
       expect(duplicateResult).toStrictEqual(
         AppResult.failed(
           new AlreadyExistsException(
-            `course with code ${params.code} already exists in program ${params.programId}`,
+            `Mata kuliah dengan kode ${params.code} sudah ada pada program studi ini.`,
           ),
         ),
       )
@@ -173,9 +173,7 @@ describe('CourseRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException(
-            `program with ID not-found or user with ID ${userDb.id} is not found`,
-          ),
+          new NotFoundException('Program studi atau pengguna tidak ditemukan.'),
         ),
       )
     })
@@ -195,9 +193,7 @@ describe('CourseRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException(
-            `program with ID ${programDb.id} or user with ID not-found is not found`,
-          ),
+          new NotFoundException('Program studi atau pengguna tidak ditemukan.'),
         ),
       )
     })
@@ -453,9 +449,7 @@ describe('CourseRepository', () => {
       const result = await courseRepository.getById('not-found')
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('course with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Mata kuliah tidak ditemukan.')),
       )
     })
   })
@@ -567,7 +561,7 @@ describe('CourseRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new AlreadyExistsException(
-            `course with code ${otherCourse.code} already exists in program ${otherCourse.programId}`,
+            `Mata kuliah dengan kode ${otherCourse.code} sudah ada pada program studi ini.`,
           ),
         ),
       )
@@ -587,9 +581,7 @@ describe('CourseRepository', () => {
       )
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('course with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Mata kuliah tidak ditemukan.')),
       )
     })
 
@@ -608,7 +600,7 @@ describe('CourseRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException('program with ID not-found is not found'),
+          new NotFoundException('Program studi tidak ditemukan.'),
         ),
       )
     })

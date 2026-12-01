@@ -129,7 +129,7 @@ describe('UpdateTermUseCase', () => {
     expect(result).toStrictEqual(
       AppResult.failed(
         new ConflictException(
-          'cannot set term to active because its academic year is not active',
+          'Tidak dapat mengaktifkan semester karena tahun akademiknya tidak aktif.',
         ),
       ),
     )

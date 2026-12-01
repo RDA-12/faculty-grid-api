@@ -71,9 +71,7 @@ describe('FacultyRepository', () => {
       const result = await facultyRepository.save('name', 'not-found')
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException(`user with ID not-found is not found`),
-        ),
+        AppResult.failed(new NotFoundException('Pengguna tidak ditemukan.')),
       )
     })
   })
@@ -170,9 +168,7 @@ describe('FacultyRepository', () => {
       const result = await facultyRepository.getById('not-found')
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('faculty with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Fakultas tidak ditemukan.')),
       )
     })
 
@@ -182,11 +178,7 @@ describe('FacultyRepository', () => {
       const result = await facultyRepository.getById(savedFaculty.id)
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException(
-            `faculty with ID ${savedFaculty.id} is not found`,
-          ),
-        ),
+        AppResult.failed(new NotFoundException('Fakultas tidak ditemukan.')),
       )
     })
   })
@@ -233,9 +225,7 @@ describe('FacultyRepository', () => {
       )
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('faculty with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Fakultas tidak ditemukan.')),
       )
     })
 
@@ -250,11 +240,7 @@ describe('FacultyRepository', () => {
       )
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException(
-            `faculty with ID ${savedFaculty.id} is not found`,
-          ),
-        ),
+        AppResult.failed(new NotFoundException('Fakultas tidak ditemukan.')),
       )
     })
   })

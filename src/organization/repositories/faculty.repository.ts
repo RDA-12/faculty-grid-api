@@ -42,7 +42,7 @@ export class FacultyRepository {
         // Postgrest foreign_key_violation code
         if (code === '23503') {
           return AppResult.failed(
-            new NotFoundException(`user with ID ${createdBy} is not found`),
+            new NotFoundException('Pengguna tidak ditemukan.'),
           )
         }
       }
@@ -92,7 +92,7 @@ export class FacultyRepository {
     if (!facultyDb) {
       this.logger.debug('faculty not found', { id })
       return AppResult.failed(
-        new NotFoundException(`faculty with ID ${id} is not found`),
+        new NotFoundException('Fakultas tidak ditemukan.'),
       )
     }
     this.logger.debug('faculty obtained', { data: facultyDb })
@@ -108,7 +108,7 @@ export class FacultyRepository {
       if (!facultyDb) {
         this.logger.debug('faculty not found for update', { id: params.id })
         return AppResult.failed(
-          new NotFoundException(`faculty with ID ${params.id} is not found`),
+          new NotFoundException('Fakultas tidak ditemukan.'),
         )
       }
       facultyDb.name = params.name

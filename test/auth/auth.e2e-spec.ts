@@ -54,9 +54,9 @@ describe('Auth', () => {
       expect(response.statusCode).toBe(422)
       expect(response.body).toMatchObject({
         status: 422,
-        title: 'Invalid request body',
+        title: 'Permintaan tidak valid',
         detail:
-          'There are invalid properties provided in the body. See errors for details',
+          'Terdapat data yang tidak valid pada permintaan. Periksa daftar kesalahan untuk detailnya.',
         errors: [
           {
             property: 'email',
@@ -89,8 +89,8 @@ describe('Auth', () => {
       expect(response.statusCode).toBe(401)
       expect(response.body).toStrictEqual({
         status: 401,
-        title: 'Provided credential is invalid',
-        detail: 'Email/password/both is invalid. Please check again',
+        title: 'Kredensial tidak valid',
+        detail: 'Email atau kata sandi salah. Silakan periksa kembali.',
       })
     })
   })
@@ -111,8 +111,8 @@ describe('Auth', () => {
       expect(response.statusCode).toBe(401)
       expect(response.body).toMatchObject({
         status: 401,
-        title: 'Missing x-api-key header',
-        detail: 'Please provide valid key to that header',
+        title: 'API key tidak ditemukan',
+        detail: 'Silakan sertakan API key yang valid pada header x-api-key.',
       })
     })
 
@@ -125,8 +125,8 @@ describe('Auth', () => {
       expect(response.statusCode).toBe(401)
       expect(response.body).toMatchObject({
         status: 401,
-        title: 'Invalid api key',
-        detail: 'Please provide valid api key on the x-api-key header',
+        title: 'API key tidak valid',
+        detail: 'API key pada header x-api-key tidak valid.',
       })
     })
 
@@ -139,9 +139,9 @@ describe('Auth', () => {
       expect(response.statusCode).toBe(422)
       expect(response.body).toMatchObject({
         status: 422,
-        title: 'Invalid request body',
+        title: 'Permintaan tidak valid',
         detail:
-          'There are invalid properties provided in the body. See errors for details',
+          'Terdapat data yang tidak valid pada permintaan. Periksa daftar kesalahan untuk detailnya.',
         errors: [
           {
             property: 'name',
@@ -182,8 +182,8 @@ describe('Auth', () => {
       expect(response.statusCode).toBe(409)
       expect(response.body).toStrictEqual({
         status: 409,
-        title: 'Data already exists',
-        detail: `user with email ${USER_EMAIL} already exists`,
+        title: 'Data sudah ada',
+        detail: `Pengguna dengan email ${USER_EMAIL} sudah terdaftar.`,
       })
     })
   })
@@ -214,7 +214,7 @@ describe('Auth', () => {
       expect(response.statusCode).toBe(401)
       expect(response.body).toMatchObject({
         status: 401,
-        title: 'Refresh token is invalid',
+        title: 'Refresh token tidak valid',
       })
     })
 

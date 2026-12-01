@@ -122,7 +122,7 @@ describe('JWT', () => {
       )
     })
 
-    it('should returns failed with InvalidRefreshTokenException when TokenService.refresh failed with RefreshTokenError', async () => {
+    it('should returns failed with InvalidRefreshTokenException when TokenService.refresh failed with RefreshTokenError invalid', async () => {
       nestTokenService.refresh.mockRejectedValueOnce(
         new RefreshTokenError('invalid'),
       )
@@ -130,7 +130,39 @@ describe('JWT', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new InvalidRefreshTokenException('Refresh token invalid'),
+          new InvalidRefreshTokenException(
+            'Refresh token tidak valid. Silakan masuk kembali.',
+          ),
+        ),
+      )
+    })
+
+    it('should returns failed with InvalidRefreshTokenException when TokenService.refresh failed with RefreshTokenError expired', async () => {
+      nestTokenService.refresh.mockRejectedValueOnce(
+        new RefreshTokenError('expired'),
+      )
+      const result = await jwt.refresh(userToken.refreshToken)
+
+      expect(result).toStrictEqual(
+        AppResult.failed(
+          new InvalidRefreshTokenException(
+            'Refresh token telah kedaluwarsa. Silakan masuk kembali.',
+          ),
+        ),
+      )
+    })
+
+    it('should returns failed with InvalidRefreshTokenException when TokenService.refresh failed with RefreshTokenError reused', async () => {
+      nestTokenService.refresh.mockRejectedValueOnce(
+        new RefreshTokenError('reused'),
+      )
+      const result = await jwt.refresh(userToken.refreshToken)
+
+      expect(result).toStrictEqual(
+        AppResult.failed(
+          new InvalidRefreshTokenException(
+            'Refresh token sudah pernah digunakan. Silakan masuk kembali.',
+          ),
         ),
       )
     })

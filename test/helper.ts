@@ -34,8 +34,9 @@ export function excpectResponseMissingAuth(response: Response) {
   expect(response.statusCode).toBe(401)
   expect(response.body).toMatchObject({
     status: 401,
-    title: 'Missing Authentication header',
-    detail: 'Please provide valid Authentication header',
+    title: 'Autentikasi diperlukan',
+    detail:
+      'Header Authorization tidak ditemukan. Silakan masuk terlebih dahulu.',
   })
 }
 
@@ -43,6 +44,6 @@ export function excpectResponseInvalidAuth(response: Response) {
   expect(response.statusCode).toBe(401)
   expect(response.body).toMatchObject({
     status: 401,
-    title: 'Unauthorized',
+    title: 'Akses tidak sah',
   })
 }

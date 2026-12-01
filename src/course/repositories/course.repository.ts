@@ -40,14 +40,14 @@ export class CourseRepository {
         if (code === '23505') {
           return AppResult.failed(
             new AlreadyExistsException(
-              `course with code ${params.code} already exists in program ${params.programId}`,
+              `Mata kuliah dengan kode ${params.code} sudah ada pada program studi ini.`,
             ),
           )
         }
         if (code === '23503') {
           return AppResult.failed(
             new NotFoundException(
-              `program with ID ${params.programId} or user with ID ${params.createdBy} is not found`,
+              'Program studi atau pengguna tidak ditemukan.',
             ),
           )
         }
@@ -120,7 +120,7 @@ export class CourseRepository {
     if (!courseDb) {
       this.logger.debug('course not found', { id })
       return AppResult.failed(
-        new NotFoundException(`course with ID ${id} is not found`),
+        new NotFoundException('Mata kuliah tidak ditemukan.'),
       )
     }
     this.logger.debug('course obtained', { data: courseDb })
@@ -136,7 +136,7 @@ export class CourseRepository {
       if (!courseDb) {
         this.logger.debug('course not found for update', { id: params.id })
         return AppResult.failed(
-          new NotFoundException(`course with ID ${params.id} is not found`),
+          new NotFoundException('Mata kuliah tidak ditemukan.'),
         )
       }
       courseDb.code = params.code
@@ -154,15 +154,13 @@ export class CourseRepository {
         if (code === '23505') {
           return AppResult.failed(
             new AlreadyExistsException(
-              `course with code ${params.code} already exists in program ${params.programId}`,
+              `Mata kuliah dengan kode ${params.code} sudah ada pada program studi ini.`,
             ),
           )
         }
         if (code === '23503') {
           return AppResult.failed(
-            new NotFoundException(
-              `program with ID ${params.programId} is not found`,
-            ),
+            new NotFoundException('Program studi tidak ditemukan.'),
           )
         }
       }

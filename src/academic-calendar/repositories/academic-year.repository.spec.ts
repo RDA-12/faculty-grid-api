@@ -116,7 +116,7 @@ describe('AcademicYearRepository', () => {
       expect(duplicate).toStrictEqual(
         AppResult.failed(
           new AlreadyExistsException(
-            `academic year with name ${params.name} already exists`,
+            `Tahun akademik dengan nama ${params.name} sudah ada.`,
           ),
         ),
       )
@@ -156,7 +156,7 @@ describe('AcademicYearRepository', () => {
 
       expect(secondActive).toStrictEqual(
         AppResult.failed(
-          new ConflictException('an active academic year already exists'),
+          new ConflictException('Sudah ada tahun akademik yang sedang aktif.'),
         ),
       )
     })
@@ -284,9 +284,7 @@ describe('AcademicYearRepository', () => {
       )
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('user with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Pengguna tidak ditemukan.')),
       )
     })
   })
@@ -435,7 +433,7 @@ describe('AcademicYearRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException('academic year with ID not-found is not found'),
+          new NotFoundException('Tahun akademik tidak ditemukan.'),
         ),
       )
     })
@@ -529,7 +527,7 @@ describe('AcademicYearRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new AlreadyExistsException(
-            `academic year with name ${otherYear.name} already exists`,
+            `Tahun akademik dengan nama ${otherYear.name} sudah ada.`,
           ),
         ),
       )
@@ -548,7 +546,7 @@ describe('AcademicYearRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new ConflictException('an active academic year already exists'),
+          new ConflictException('Sudah ada tahun akademik yang sedang aktif.'),
         ),
       )
     })
@@ -580,7 +578,7 @@ describe('AcademicYearRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException('academic year with ID not-found is not found'),
+          new NotFoundException('Tahun akademik tidak ditemukan.'),
         ),
       )
     })

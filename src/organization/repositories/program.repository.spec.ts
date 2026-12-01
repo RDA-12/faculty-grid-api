@@ -99,9 +99,7 @@ describe('ProgramRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException(
-            `faculty with ID ${params.facultyId} or user with ID not-found is not found`,
-          ),
+          new NotFoundException('Fakultas atau pengguna tidak ditemukan.'),
         ),
       )
     })
@@ -118,9 +116,7 @@ describe('ProgramRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException(
-            `faculty with ID not-found or user with ID ${params.createdBy} is not found`,
-          ),
+          new NotFoundException('Fakultas atau pengguna tidak ditemukan.'),
         ),
       )
     })
@@ -244,7 +240,7 @@ describe('ProgramRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException('program with ID not-found is not found'),
+          new NotFoundException('Program studi tidak ditemukan.'),
         ),
       )
     })
@@ -256,9 +252,7 @@ describe('ProgramRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException(
-            `program with ID ${savedProgram.id} is not found`,
-          ),
+          new NotFoundException('Program studi tidak ditemukan.'),
         ),
       )
     })
@@ -327,7 +321,7 @@ describe('ProgramRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException('program with ID not-found is not found'),
+          new NotFoundException('Program studi tidak ditemukan.'),
         ),
       )
     })
@@ -346,9 +340,7 @@ describe('ProgramRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException(
-            `program with ID ${savedProgram.id} is not found`,
-          ),
+          new NotFoundException('Program studi tidak ditemukan.'),
         ),
       )
     })
@@ -364,9 +356,7 @@ describe('ProgramRepository', () => {
       )
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('faculty with ID not-found is not found'),
-        ),
+        AppResult.failed(new NotFoundException('Fakultas tidak ditemukan.')),
       )
     })
   })

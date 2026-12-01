@@ -72,7 +72,7 @@ describe('UserRepository', () => {
       expect(result2.data).toBeNull()
       expect(result2.exception).toStrictEqual(
         new AlreadyExistsException(
-          `user with email ${params.email} already exists`,
+          `Pengguna dengan email ${params.email} sudah terdaftar.`,
         ),
       )
     })
@@ -100,7 +100,9 @@ describe('UserRepository', () => {
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException('user with email not-exists not found'),
+          new NotFoundException(
+            'Pengguna dengan email not-exists tidak ditemukan.',
+          ),
         ),
       )
     })
@@ -127,9 +129,7 @@ describe('UserRepository', () => {
       const result = await userRespository.getById('not-exists')
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException('user with id not-exists not found'),
-        ),
+        AppResult.failed(new NotFoundException('Pengguna tidak ditemukan.')),
       )
     })
   })

@@ -63,9 +63,7 @@ describe('UserRoleRepository', () => {
       const result = await userRoleRepository.save('not-found', Role.admin)
 
       expect(result).toStrictEqual(
-        AppResult.failed(
-          new NotFoundException(`user with ID not-found is not found`),
-        ),
+        AppResult.failed(new NotFoundException('Pengguna tidak ditemukan.')),
       )
     })
   })

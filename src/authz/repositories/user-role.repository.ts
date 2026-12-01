@@ -57,7 +57,7 @@ export class UserRoleRepository {
         // Postgrest foreign_key_violation code
         if (code === '23503') {
           return AppResult.failed(
-            new NotFoundException(`user with ID ${userId} is not found`),
+            new NotFoundException('Pengguna tidak ditemukan.'),
           )
         }
       }
