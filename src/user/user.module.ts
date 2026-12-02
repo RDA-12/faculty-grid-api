@@ -3,6 +3,7 @@ import { UserRepository } from './repositories/user.repository.js'
 import { CreateUserUseCase } from './use-cases/create-user.use-case.js'
 import { GetUserByEmailUseCase } from './use-cases/get-user-by-email.use-case.js'
 import { GetUserByIdUseCase } from './use-cases/get-user-by-id.use-case.js'
+import { GetUsersUseCase } from './use-cases/get-users.use-case.js'
 import { UserController } from './controllers/user.controller.js'
 
 /**
@@ -17,6 +18,7 @@ import { UserController } from './controllers/user.controller.js'
     CreateUserUseCase,
     GetUserByEmailUseCase,
     GetUserByIdUseCase,
+    GetUsersUseCase,
   ],
   exports: [GetUserByEmailUseCase, GetUserByIdUseCase, CreateUserUseCase],
 })

@@ -1,24 +1,60 @@
 import { CurrentUser } from '@nestjs/authentication'
-import { Controller, Get, Logger } from '@nestjs/common'
+import { Controller, Get, Logger, Query } from '@nestjs/common'
 import type { User } from '../entities/user.entity.js'
 import {
   ApiFailedResponse,
+  ApiInvalidRequestResponse,
   ApiSuccessResponse,
 } from '../../common/app-response.js'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
-import { UserOut } from './user.dto.js'
+import { UserOut, UsersQuery, UserWithRolesOut } from './user.dto.js'
 import { AppResult } from '../../common/app-result.js'
 import { Can } from '@nestjs/authorization'
+import { Anyone } from '../../authz/decorators/anyone.decorator.js'
+import { PaginatedResult } from '../../common/pagination.js'
+import {
+  GetUsersParams,
+  GetUsersUseCase,
+} from '../use-cases/get-users.use-case.js'
 
 @ApiBearerAuth()
 @ApiTags('User')
 @Controller('users')
 export class UserController {
-  constructor() {
+  constructor(private readonly getUsersUseCase: GetUsersUseCase) {
     this.logger = new Logger('UserController')
   }
 
   private readonly logger: Logger
+
+  @ApiSuccessResponse({
+    status: 200,
+    description: 'Users obtained successfully',
+    model: UserWithRolesOut,
+    isArray: true,
+  })
+  @ApiInvalidRequestResponse({
+    description: 'There are invalid query parameters',
+  })
+  @Anyone()
+  @Get()
+  async getUsers(
+    @CurrentUser() _user: User,
+    @Query() query?: UsersQuery,
+  ): Promise<AppResult<PaginatedResult<UserWithRolesOut>>> {
+    this.logger.debug('delegating get users to GetUsersUseCase', { query })
+    const result = await this.getUsersUseCase.execute(
+      new GetUsersParams(query ?? {}),
+    )
+    if (result.exception) {
+      this.logger.debug('failed to get users', { error: result.exception })
+      return AppResult.failed(result.exception)
+    }
+    this.logger.debug('users obtained', { data: result.data })
+    return AppResult.success(
+      result.data!.mapData((it) => UserWithRolesOut.fromAuthzUser(it)),
+    )
+  }
 
   @ApiSuccessResponse({
     status: 200,

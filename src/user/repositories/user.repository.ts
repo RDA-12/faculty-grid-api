@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common'
 import { AppResult } from '../../common/app-result.js'
 import { User } from '../entities/user.entity.js'
 import type { CreateUserParams } from '../use-cases/create-user.use-case.js'
+import type { GetUsersParams } from '../use-cases/get-users.use-case.js'
 import { DataSource, QueryFailedError, type Repository } from 'typeorm'
 import { UserDBEntity } from '../../common/database/entities/user.entity.js'
 import {
@@ -9,6 +10,8 @@ import {
   NotFoundException,
   UnexpectedException,
 } from '../../common/app-exception.js'
+import type { AuthzUser } from '../../authz/entities/authz-user.js'
+import { PaginatedResult, PaginationResult } from '../../common/pagination.js'
 
 /**
  * Repository to manage user data
@@ -51,6 +54,64 @@ export class UserRepository {
       this.logger.error(`failed to save user`, { error })
       return AppResult.failed(new UnexpectedException(`${error as Error}`))
     }
+  }
+
+  async getAll(
+    params?: GetUsersParams,
+  ): Promise<AppResult<PaginatedResult<AuthzUser>>> {
+    const page = params?.page ?? 1
+    const pageSize = params?.pageSize ?? 10
+    this.logger.debug('start getting all users', { params })
+    const query = this.repository
+      .createQueryBuilder('users')
+      .leftJoinAndSelect('users.roles', 'user_roles')
+
+    if (params?.search) {
+      query.andWhere('(users.name LIKE :search OR users.email LIKE :search)', {
+        search: `%${params.search}%`,
+      })
+    }
+
+    if (params?.role || params?.facultyId || params?.programId) {
+      const conditions = ['ur.user_id = users.id', 'ur.deleted_at IS NULL']
+      const subParams: Record<string, string> = {}
+      if (params.role) {
+        conditions.push('ur.role = :role')
+        subParams.role = params.role
+      }
+      if (params.facultyId) {
+        conditions.push('ur.faculty_id = :facultyId')
+        subParams.facultyId = params.facultyId
+      }
+      if (params.programId) {
+        conditions.push('ur.program_id = :programId')
+        subParams.programId = params.programId
+      }
+      query.andWhere(
+        `EXISTS (SELECT 1 FROM "user_roles" "ur" WHERE ${conditions.join(' AND ')})`,
+        subParams,
+      )
+    }
+
+    const [rows, total] = await query
+      .skip((page - 1) * pageSize)
+      .take(pageSize)
+      .orderBy({
+        'users.created_at': 'DESC',
+      })
+      .getManyAndCount()
+
+    this.logger.debug('users obtained', { rows, total })
+    return AppResult.success(
+      new PaginatedResult({
+        data: rows.map((it) => it.toAuthzDomain()),
+        pagination: new PaginationResult({
+          page,
+          pageSize,
+          total,
+        }),
+      }),
+    )
   }
 
   async getByEmail(email: string): Promise<AppResult<User>> {

@@ -15,10 +15,25 @@ import {
   USER_PASSWORD,
 } from '../common/mock/db-mock-data.js'
 import { User } from '../../src/user/entities/user.entity.js'
+import { DataSource } from 'typeorm'
+import { PasswordHasher } from '@nestjs/authentication'
+import { FacultyDBEntity } from '../../src/common/database/entities/faculty.entity.js'
+import { ProgramDBEntity } from '../../src/common/database/entities/program.entity.js'
+import { ProgramDegreeLevel } from '../../src/organization/entities/program.entity.js'
+import { UserDBEntity } from '../../src/common/database/entities/user.entity.js'
+import { UserCredentialDBEntity } from '../../src/common/database/entities/user-credential.entity.js'
+import { UserRoleDBEntity } from '../../src/common/database/entities/user-role.entity.js'
+import { Role } from '../../src/authz/entities/role.entity.js'
 
 describe('User', () => {
   let user: User
   let app: INestApplication
+  let faculty1: FacultyDBEntity
+  let program1: ProgramDBEntity
+  let program2: ProgramDBEntity
+  let multiRoleUser: UserDBEntity
+  let programAdminUser: UserDBEntity
+  const nonAdminPassword = 'password1234'
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -30,12 +45,210 @@ describe('User', () => {
 
     user = await createUserMock(moduleRef)
 
+    const dataSource = moduleRef.get(DataSource)
+    const passwordHasher = moduleRef.get(PasswordHasher)
+    const hashed = await passwordHasher.hash(nonAdminPassword)
+
+    const fac1 = new FacultyDBEntity()
+    fac1.name = 'Fakultas Teknik'
+    fac1.createdBy = user.id
+    faculty1 = await dataSource.manager.save(fac1)
+
+    program1 = await dataSource.manager.save(
+      new ProgramDBEntity({
+        name: 'Teknik Informatika',
+        degreeLevel: ProgramDegreeLevel.bachelor,
+        facultyId: faculty1.id,
+        createdBy: user.id,
+      }),
+    )
+    program2 = await dataSource.manager.save(
+      new ProgramDBEntity({
+        name: 'Sistem Informasi',
+        degreeLevel: ProgramDegreeLevel.bachelor,
+        facultyId: faculty1.id,
+        createdBy: user.id,
+      }),
+    )
+
+    const u2 = new UserDBEntity()
+    u2.name = 'Budi Santoso'
+    u2.email = 'budi@university.ac.id'
+    u2.createdAt = new Date('2026-01-02T00:00:00.000Z')
+    multiRoleUser = await dataSource.manager.save(u2)
+    const u2Creds = new UserCredentialDBEntity()
+    u2Creds.user = multiRoleUser
+    u2Creds.hashedPassword = hashed
+    await dataSource.manager.save(u2Creds)
+    await dataSource.manager.save(UserRoleDBEntity, [
+      {
+        id: 'e2e-ur-1',
+        userId: multiRoleUser.id,
+        role: Role.adminFaculty,
+        facultyId: faculty1.id,
+      },
+      {
+        id: 'e2e-ur-2',
+        userId: multiRoleUser.id,
+        role: Role.adminProgram,
+        programId: program1.id,
+      },
+    ])
+
+    const u3 = new UserDBEntity()
+    u3.name = 'Siti Aminah'
+    u3.email = 'siti@university.ac.id'
+    u3.createdAt = new Date('2026-01-03T00:00:00.000Z')
+    programAdminUser = await dataSource.manager.save(u3)
+    const u3Creds = new UserCredentialDBEntity()
+    u3Creds.user = programAdminUser
+    u3Creds.hashedPassword = hashed
+    await dataSource.manager.save(u3Creds)
+    await dataSource.manager.save(UserRoleDBEntity, {
+      id: 'e2e-ur-3',
+      userId: programAdminUser.id,
+      role: Role.adminProgram,
+      programId: program2.id,
+    })
+
     app = createTestingApp(moduleRef)
     await app.init()
   })
 
   afterAll(async () => {
     await app.close()
+  })
+
+  describe('/GET users', () => {
+    let accessToken: string
+    let nonAdminAccessToken: string
+
+    beforeEach(async () => {
+      const result = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: USER_EMAIL,
+          password: USER_PASSWORD,
+        })
+      accessToken = result.body.data.accessToken
+
+      const nonAdminResult = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: programAdminUser.email,
+          password: nonAdminPassword,
+        })
+      nonAdminAccessToken = nonAdminResult.body.data.accessToken
+    })
+
+    it('should return 401 when auth header is missing', async () => {
+      const response = await request(app.getHttpServer()).get('/users').send()
+
+      excpectResponseMissingAuth(response)
+    })
+
+    it('should return 401 when auth header is invalid', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/users')
+        .set('Authorization', 'Bearer lol')
+        .send()
+
+      excpectResponseInvalidAuth(response)
+    })
+
+    it('should return 200 with paginated users and roles for any authenticated user', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/users')
+        .set('Authorization', `Bearer ${nonAdminAccessToken}`)
+        .send()
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body).toMatchObject({
+        status: 200,
+        pagination: {
+          page: 1,
+          pageSize: 10,
+          total: 3,
+        },
+      })
+      expect(response.body.data).toHaveLength(3)
+      const budi = response.body.data.find(
+        (it: { id: string }) => it.id === multiRoleUser.id,
+      )
+      expect(budi).toMatchObject({
+        id: multiRoleUser.id,
+        name: multiRoleUser.name,
+        email: multiRoleUser.email,
+      })
+      expect(budi.roles).toEqual(
+        expect.arrayContaining([
+          { role: Role.adminFaculty, facultyId: faculty1.id, programId: null },
+          { role: Role.adminProgram, facultyId: null, programId: program1.id },
+        ]),
+      )
+    })
+
+    it('should support pagination query params', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/users?page=2&pageSize=2')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send()
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.pagination).toStrictEqual({
+        page: 2,
+        pageSize: 2,
+        total: 3,
+      })
+      expect(response.body.data).toHaveLength(1)
+    })
+
+    it('should filter by search, role, facultyId, and programId', async () => {
+      const searchRes = await request(app.getHttpServer())
+        .get('/users?search=Budi')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send()
+      expect(searchRes.statusCode).toBe(200)
+      expect(searchRes.body.data).toHaveLength(1)
+      expect(searchRes.body.data[0].id).toBe(multiRoleUser.id)
+
+      const roleRes = await request(app.getHttpServer())
+        .get(`/users?role=${Role.adminProgram}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send()
+      expect(roleRes.statusCode).toBe(200)
+      expect(roleRes.body.pagination.total).toBe(2)
+      const matchedBudi = roleRes.body.data.find(
+        (it: { id: string }) => it.id === multiRoleUser.id,
+      )
+      expect(matchedBudi.roles).toHaveLength(2)
+
+      const facultyRes = await request(app.getHttpServer())
+        .get(`/users?facultyId=${faculty1.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send()
+      expect(facultyRes.statusCode).toBe(200)
+      expect(facultyRes.body.data).toHaveLength(1)
+      expect(facultyRes.body.data[0].id).toBe(multiRoleUser.id)
+
+      const programRes = await request(app.getHttpServer())
+        .get(`/users?programId=${program2.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send()
+      expect(programRes.statusCode).toBe(200)
+      expect(programRes.body.data).toHaveLength(1)
+      expect(programRes.body.data[0].id).toBe(programAdminUser.id)
+    })
+
+    it('should return 422 when role query param is invalid', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/users?role=invalid-role')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send()
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.errors).toMatchObject([{ property: 'role' }])
+    })
   })
 
   describe('/GET users/me', () => {

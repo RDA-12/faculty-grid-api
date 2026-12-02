@@ -10,6 +10,14 @@ import {
   AlreadyExistsException,
   NotFoundException,
 } from '../../common/app-exception.js'
+import { FacultyDBEntity } from '../../common/database/entities/faculty.entity.js'
+import { ProgramDBEntity } from '../../common/database/entities/program.entity.js'
+import { ProgramDegreeLevel } from '../../organization/entities/program.entity.js'
+import { UserRoleDBEntity } from '../../common/database/entities/user-role.entity.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { PaginatedResult, PaginationResult } from '../../common/pagination.js'
+import { GetUsersParams } from '../use-cases/get-users.use-case.js'
 
 describe('UserRepository', () => {
   let dataSource: DataSource
@@ -131,6 +139,220 @@ describe('UserRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(new NotFoundException('Pengguna tidak ditemukan.')),
       )
+    })
+  })
+
+  describe('getAll', () => {
+    let faculty1: FacultyDBEntity
+    let faculty2: FacultyDBEntity
+    let program1: ProgramDBEntity
+    let program2: ProgramDBEntity
+    let adminUser: UserDBEntity
+    let multiRoleUser: UserDBEntity
+    let programAdminUser: UserDBEntity
+    let noRoleUser: UserDBEntity
+
+    beforeEach(async () => {
+      const u1 = new UserDBEntity()
+      u1.name = 'Admin Global'
+      u1.email = 'admin@university.ac.id'
+      u1.createdAt = new Date('2026-01-01T00:00:00.000Z')
+      adminUser = await dataSource.manager.save(u1)
+
+      const f1 = new FacultyDBEntity()
+      f1.name = 'Fakultas Teknik'
+      f1.createdBy = adminUser.id
+      faculty1 = await dataSource.manager.save(f1)
+
+      const f2 = new FacultyDBEntity()
+      f2.name = 'Fakultas Ekonomi'
+      f2.createdBy = adminUser.id
+      faculty2 = await dataSource.manager.save(f2)
+
+      program1 = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Teknik Informatika',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: faculty1.id,
+          createdBy: adminUser.id,
+        }),
+      )
+      program2 = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Manajemen',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: faculty2.id,
+          createdBy: adminUser.id,
+        }),
+      )
+
+      const u2 = new UserDBEntity()
+      u2.name = 'Budi Santoso'
+      u2.email = 'budi@university.ac.id'
+      u2.createdAt = new Date('2026-01-02T00:00:00.000Z')
+      multiRoleUser = await dataSource.manager.save(u2)
+
+      const u3 = new UserDBEntity()
+      u3.name = 'Siti Aminah'
+      u3.email = 'siti@university.ac.id'
+      u3.createdAt = new Date('2026-01-03T00:00:00.000Z')
+      programAdminUser = await dataSource.manager.save(u3)
+
+      const u4 = new UserDBEntity()
+      u4.name = 'Tanpa Peran'
+      u4.email = 'plain@university.ac.id'
+      u4.createdAt = new Date('2026-01-04T00:00:00.000Z')
+      noRoleUser = await dataSource.manager.save(u4)
+
+      const deletedUser = new UserDBEntity()
+      deletedUser.name = 'Deleted User'
+      deletedUser.email = 'deleted@university.ac.id'
+      const savedDeletedUser = await dataSource.manager.save(deletedUser)
+      await dataSource.manager.softRemove(savedDeletedUser)
+
+      await dataSource.manager.save(UserRoleDBEntity, {
+        id: 'ur-1',
+        userId: adminUser.id,
+        role: Role.admin,
+      })
+      await dataSource.manager.save(UserRoleDBEntity, {
+        id: 'ur-2',
+        userId: multiRoleUser.id,
+        role: Role.adminFaculty,
+        facultyId: faculty1.id,
+      })
+      await dataSource.manager.save(UserRoleDBEntity, {
+        id: 'ur-3',
+        userId: multiRoleUser.id,
+        role: Role.adminProgram,
+        programId: program1.id,
+      })
+      await dataSource.manager.save(UserRoleDBEntity, {
+        id: 'ur-4',
+        userId: programAdminUser.id,
+        role: Role.adminProgram,
+        programId: program2.id,
+      })
+
+      const softDeletedRole = dataSource.manager.create(UserRoleDBEntity, {
+        id: 'ur-5-deleted',
+        userId: noRoleUser.id,
+        role: Role.adminFaculty,
+        facultyId: faculty2.id,
+      })
+      await dataSource.manager.save(softDeletedRole)
+      await dataSource.manager.softRemove(softDeletedRole)
+    })
+
+    it('should return paginated users with their active roles and accurate total', async () => {
+      const result = await userRespository.getAll(
+        new GetUsersParams({ page: 1, pageSize: 2 }),
+      )
+
+      expect(result.exception).toBeNull()
+      expect(result.data).toStrictEqual(
+        new PaginatedResult({
+          data: [
+            new AuthzUser({
+              id: noRoleUser.id,
+              name: noRoleUser.name,
+              email: noRoleUser.email,
+              roles: [],
+            }),
+            new AuthzUser({
+              id: programAdminUser.id,
+              name: programAdminUser.name,
+              email: programAdminUser.email,
+              roles: [
+                new UserRole({
+                  role: Role.adminProgram,
+                  programId: program2.id,
+                }),
+              ],
+            }),
+          ],
+          pagination: new PaginationResult({
+            page: 1,
+            pageSize: 2,
+            total: 4,
+          }),
+        }),
+      )
+
+      const page2 = await userRespository.getAll(
+        new GetUsersParams({ page: 2, pageSize: 2 }),
+      )
+      expect(page2.data?.data).toHaveLength(2)
+      expect(page2.data?.data[0]?.id).toBe(multiRoleUser.id)
+      expect(page2.data?.data[0]?.roles).toHaveLength(2)
+      expect(page2.data?.data[0]?.roles).toEqual(
+        expect.arrayContaining([
+          new UserRole({ role: Role.adminFaculty, facultyId: faculty1.id }),
+          new UserRole({ role: Role.adminProgram, programId: program1.id }),
+        ]),
+      )
+      expect(page2.data?.pagination).toStrictEqual(
+        new PaginationResult({ page: 2, pageSize: 2, total: 4 }),
+      )
+    })
+
+    it('should filter by search matching name or email', async () => {
+      const byName = await userRespository.getAll(
+        new GetUsersParams({ search: 'Budi' }),
+      )
+      expect(byName.data?.pagination.total).toBe(1)
+      expect(byName.data?.data[0]?.id).toBe(multiRoleUser.id)
+
+      const byEmail = await userRespository.getAll(
+        new GetUsersParams({ search: 'siti@' }),
+      )
+      expect(byEmail.data?.pagination.total).toBe(1)
+      expect(byEmail.data?.data[0]?.id).toBe(programAdminUser.id)
+    })
+
+    it('should filter by role, facultyId, programId while returning all active roles of matched users', async () => {
+      const byRole = await userRespository.getAll(
+        new GetUsersParams({ role: Role.adminProgram }),
+      )
+      expect(byRole.data?.pagination.total).toBe(2)
+      const matchedMulti = byRole.data?.data.find(
+        (it) => it.id === multiRoleUser.id,
+      )
+      expect(matchedMulti?.roles).toHaveLength(2)
+      expect(matchedMulti?.roles).toEqual(
+        expect.arrayContaining([
+          new UserRole({ role: Role.adminFaculty, facultyId: faculty1.id }),
+          new UserRole({ role: Role.adminProgram, programId: program1.id }),
+        ]),
+      )
+
+      const byFaculty = await userRespository.getAll(
+        new GetUsersParams({ facultyId: faculty1.id }),
+      )
+      expect(byFaculty.data?.pagination.total).toBe(1)
+      expect(byFaculty.data?.data[0]?.id).toBe(multiRoleUser.id)
+      expect(byFaculty.data?.data[0]?.roles).toHaveLength(2)
+
+      const byProgram = await userRespository.getAll(
+        new GetUsersParams({ programId: program2.id }),
+      )
+      expect(byProgram.data?.pagination.total).toBe(1)
+      expect(byProgram.data?.data[0]?.id).toBe(programAdminUser.id)
+
+      const softDeletedRoleFilter = await userRespository.getAll(
+        new GetUsersParams({ facultyId: faculty2.id }),
+      )
+      expect(softDeletedRoleFilter.data?.pagination.total).toBe(0)
+      expect(softDeletedRoleFilter.data?.data).toStrictEqual([])
+
+      const combined = await userRespository.getAll(
+        new GetUsersParams({
+          role: Role.adminFaculty,
+          facultyId: faculty1.id,
+        }),
+      )
+      expect(combined.data?.pagination.total).toBe(1)
+      expect(combined.data?.data[0]?.id).toBe(multiRoleUser.id)
     })
   })
 })
