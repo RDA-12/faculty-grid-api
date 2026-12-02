@@ -22,14 +22,14 @@ export class CredentialRepository {
   private readonly repository: Repository<UserCredentialDBEntity>
 
   /**
-   * Return UserCredential for provided userId
+   * Return UserCredential for user with provided email
    */
-  async getByUserId(userId: string): Promise<AppResult<UserCredential>> {
-    this.logger.debug('starts getting user credential by its id', { userId })
+  async getByEmail(email: string): Promise<AppResult<UserCredential>> {
+    this.logger.debug('starts getting user credential by email', { email })
     const dbData = await this.repository.findOne({
       where: {
         user: {
-          id: userId,
+          email,
         },
       },
       relations: {
@@ -37,7 +37,7 @@ export class CredentialRepository {
       },
     })
     if (!dbData) {
-      this.logger.debug(`credential for user with ID ${userId} not found`)
+      this.logger.debug(`credential for user with email ${email} not found`)
       return AppResult.failed(
         new NotFoundException('Kredensial pengguna tidak ditemukan.'),
       )

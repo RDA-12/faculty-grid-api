@@ -122,6 +122,22 @@ describe('Auth', () => {
         detail: 'Email atau kata sandi salah. Silakan periksa kembali.',
       })
     })
+
+    it('should return 401 when email does not exist', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: 'missing@email.com',
+          password: USER_PASSWORD,
+        })
+
+      expect(response.statusCode).toBe(401)
+      expect(response.body).toStrictEqual({
+        status: 401,
+        title: 'Kredensial tidak valid',
+        detail: 'Email atau kata sandi salah. Silakan periksa kembali.',
+      })
+    })
   })
 
   describe('/POST register-admin', () => {

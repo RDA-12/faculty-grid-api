@@ -1,10 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { AppResult } from '../../common/app-result.js'
-import { PromiseUseCase } from '../../common/base-use-case.js'
-import { GetUserByEmailUseCase } from '../../user/use-cases/get-user-by-email.use-case.js'
+import type { PromiseUseCase } from '../../common/base-use-case.js'
 import { CredentialRepository } from '../repositories/credential.repository.js'
-import { InvalidCredentialException } from '../../common/app-exception.js'
-import { UserToken } from '../entities/user-credential.entity.js'
+import {
+  InvalidCredentialException,
+  NotFoundException,
+} from '../../common/app-exception.js'
+import type { UserToken } from '../entities/user-credential.entity.js'
 import { AppPasswordHasher } from '../utils/app-password-hasher.util.js'
 import { JWT } from '../utils/jwt.util.js'
 
@@ -32,7 +34,6 @@ export class LoginParams {
 @Injectable()
 export class LoginUseCase implements PromiseUseCase<LoginParams, UserToken> {
   constructor(
-    private readonly getUserByEmailUseCase: GetUserByEmailUseCase,
     private readonly passwordHasher: AppPasswordHasher,
     private readonly credentialRepository: CredentialRepository,
     private readonly jwt: JWT,
@@ -43,27 +44,19 @@ export class LoginUseCase implements PromiseUseCase<LoginParams, UserToken> {
   private readonly logger: Logger
 
   async execute(params: LoginParams): Promise<AppResult<UserToken>> {
-    this.logger.debug('delegate getting user to GetUserByEmailUseCase', {
-      params,
+    this.logger.debug('delegate get user credential to CredentialRepository', {
+      email: params.email,
     })
-    const userResult = await this.getUserByEmailUseCase.execute(params.email)
-    if (userResult.exception) {
-      this.logger.debug('GetUserByEmailUseCase failed', {
-        error: userResult.exception,
-      })
-      return AppResult.failed(userResult.exception)
-    }
-    const user = userResult.data!
-    this.logger.debug('user obtained', { user })
-
-    this.logger.debug('delegate get user credential to CredentialRepository')
-    const credentialResult = await this.credentialRepository.getByUserId(
-      user.id,
+    const credentialResult = await this.credentialRepository.getByEmail(
+      params.email,
     )
     if (credentialResult.exception) {
       this.logger.debug('CredentialRepository failed', {
         error: credentialResult.exception,
       })
+      if (credentialResult.exception instanceof NotFoundException) {
+        return AppResult.failed(new InvalidCredentialException())
+      }
       return AppResult.failed(credentialResult.exception)
     }
     const credential = credentialResult.data!
@@ -88,7 +81,7 @@ export class LoginUseCase implements PromiseUseCase<LoginParams, UserToken> {
     this.logger.debug('password is verified')
 
     this.logger.debug('delegate token generation to JWT')
-    const issueResult = await this.jwt.issue(user.id)
+    const issueResult = await this.jwt.issue(credential.userId)
     if (issueResult.exception) {
       this.logger.debug('token generation failed', {
         error: issueResult.exception,

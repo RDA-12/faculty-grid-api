@@ -42,7 +42,7 @@ describe('CredentialRepository', () => {
     }
   })
 
-  describe('getByUserId', () => {
+  describe('getByEmail', () => {
     let expected: UserCredential
 
     beforeEach(async () => {
@@ -53,13 +53,37 @@ describe('CredentialRepository', () => {
     })
 
     it('should return correct credential data', async () => {
-      const result = await credentialRepository.getByUserId(userDb.id)
+      const result = await credentialRepository.getByEmail(userDb.email)
 
       expect(result).toStrictEqual(AppResult.success(expected))
     })
 
-    it('should return failed with NotFoundException when not found', async () => {
-      const result = await credentialRepository.getByUserId('not-found')
+    it('should return failed with NotFoundException when email is not found', async () => {
+      const result = await credentialRepository.getByEmail(
+        'not-found@email.com',
+      )
+
+      expect(result).toStrictEqual(
+        AppResult.failed(
+          new NotFoundException('Kredensial pengguna tidak ditemukan.'),
+        ),
+      )
+    })
+
+    it('should return failed with NotFoundException when user is soft-deleted', async () => {
+      const deletedUser = new UserDBEntity()
+      deletedUser.name = 'deleted'
+      deletedUser.email = 'deleted@email.com'
+      const savedDeletedUser = await dataSource.manager.save(deletedUser)
+
+      const credsDB = new UserCredentialDBEntity()
+      credsDB.user = savedDeletedUser
+      credsDB.hashedPassword = 'hashed'
+      await dataSource.manager.save(credsDB)
+
+      await dataSource.manager.softRemove(savedDeletedUser)
+
+      const result = await credentialRepository.getByEmail(deletedUser.email)
 
       expect(result).toStrictEqual(
         AppResult.failed(
