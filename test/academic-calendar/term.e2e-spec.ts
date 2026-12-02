@@ -21,6 +21,7 @@ describe('Term', () => {
   let app: INestApplication
   let activeYear: { id: string }
   let plannedYear: { id: string }
+  let archivedYear: { id: string }
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -60,6 +61,17 @@ describe('Term', () => {
         status: 'planned',
       })
     plannedYear = plannedYearRes.body.data
+
+    const archivedYearRes = await request(app.getHttpServer())
+      .post('/academic-years')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        name: '2025/2026',
+        startDate: '2025-08-01',
+        endDate: '2026-07-31',
+        status: 'archived',
+      })
+    archivedYear = archivedYearRes.body.data
   })
 
   afterAll(async () => {
@@ -176,8 +188,8 @@ describe('Term', () => {
       expect(response.body).toMatchObject({ status: 409 })
     })
 
-    it('should return 409 when creating an active term under a planned academic year', async () => {
-      const response = await request(app.getHttpServer())
+    it('should return 409 when creating an active term under a planned or archived academic year', async () => {
+      const plannedRes = await request(app.getHttpServer())
         .post('/terms')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
@@ -188,8 +200,30 @@ describe('Term', () => {
           status: 'active',
         })
 
-      expect(response.statusCode).toBe(409)
-      expect(response.body).toMatchObject({ status: 409 })
+      expect(plannedRes.statusCode).toBe(409)
+      expect(plannedRes.body).toMatchObject({
+        status: 409,
+        detail:
+          'Tidak dapat mengaktifkan semester karena tahun akademiknya tidak aktif.',
+      })
+
+      const archivedRes = await request(app.getHttpServer())
+        .post('/terms')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          academicYearId: archivedYear.id,
+          name: '2025/2026 Odd',
+          startDate: '2025-08-01',
+          endDate: '2026-01-31',
+          status: 'active',
+        })
+
+      expect(archivedRes.statusCode).toBe(409)
+      expect(archivedRes.body).toMatchObject({
+        status: 409,
+        detail:
+          'Tidak dapat mengaktifkan semester karena tahun akademiknya tidak aktif.',
+      })
     })
 
     it('should return 409 when term dates overlap another term in the same academic year', async () => {
@@ -569,9 +603,23 @@ describe('Term', () => {
       expect(response.statusCode).toBe(409)
     })
 
-    it('should return 409 when activating term under planned academic year', async () => {
-      const response = await request(app.getHttpServer())
-        .put(`/terms/${createdTerm.id}`)
+    it('should return 409 when activating term under planned or archived academic year even when no other term is active', async () => {
+      await dataSource.query(`TRUNCATE TABLE "terms" RESTART IDENTITY CASCADE`)
+
+      const plannedYearTermRes = await request(app.getHttpServer())
+        .post('/terms')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          academicYearId: plannedYear.id,
+          name: '2027/2028 Odd',
+          startDate: '2027-08-01',
+          endDate: '2028-01-31',
+          status: 'planned',
+        })
+      const plannedYearTerm = plannedYearTermRes.body.data
+
+      const activatePlannedRes = await request(app.getHttpServer())
+        .put(`/terms/${plannedYearTerm.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           academicYearId: plannedYear.id,
@@ -581,7 +629,52 @@ describe('Term', () => {
           status: 'active',
         })
 
-      expect(response.statusCode).toBe(409)
+      expect(activatePlannedRes.statusCode).toBe(409)
+      expect(activatePlannedRes.body).toMatchObject({
+        status: 409,
+        detail:
+          'Tidak dapat mengaktifkan semester karena tahun akademiknya tidak aktif.',
+      })
+
+      const getPlannedRes = await request(app.getHttpServer())
+        .get(`/terms/${plannedYearTerm.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(getPlannedRes.body.data.status).toBe('planned')
+
+      const archivedYearTermRes = await request(app.getHttpServer())
+        .post('/terms')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          academicYearId: archivedYear.id,
+          name: '2025/2026 Odd',
+          startDate: '2025-08-01',
+          endDate: '2026-01-31',
+          status: 'planned',
+        })
+      const archivedYearTerm = archivedYearTermRes.body.data
+
+      const activateArchivedRes = await request(app.getHttpServer())
+        .put(`/terms/${archivedYearTerm.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          academicYearId: archivedYear.id,
+          name: '2025/2026 Odd',
+          startDate: '2025-08-01',
+          endDate: '2026-01-31',
+          status: 'active',
+        })
+
+      expect(activateArchivedRes.statusCode).toBe(409)
+      expect(activateArchivedRes.body).toMatchObject({
+        status: 409,
+        detail:
+          'Tidak dapat mengaktifkan semester karena tahun akademiknya tidak aktif.',
+      })
+
+      const getArchivedRes = await request(app.getHttpServer())
+        .get(`/terms/${archivedYearTerm.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(getArchivedRes.body.data.status).toBe('planned')
     })
 
     it('should return 409 when updating to overlapping dates in same academic year', async () => {
