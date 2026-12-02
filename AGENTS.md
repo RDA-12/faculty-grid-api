@@ -37,6 +37,7 @@ Follow these rules strictly on every task:
 6. **Use the simplest solution.** Choose the simplest, cleanest approach that solves the given task without unnecessary abstractions or over-engineering.
 7. **Treat `AGENTS.md` as a living document.** Propose updates to `AGENTS.md` whenever project structure, conventions, or patterns change—always ask for user approval before modifying it.
 8. **Ask for clarification when unclear.** If any part of the task is ambiguous or underspecified, ask the user before proceeding. Never make assumptions about requirements, context, or behavior outside what is explicitly stated or present in this repository.
+9. **Challenge the task when a more robust solution exists.** Do not blindly accept requirements or proposed approaches if you spot edge cases, architectural flaws, data-integrity risks, or a cleaner, more robust alternative. Before implementing, clearly explain the trade-offs, present your recommendation (keeping Rule 6's simplicity in mind), and let the user decide how to proceed.
 
 ---
 
@@ -51,7 +52,7 @@ Follow this exact sequence for every implementation task:
    - Targeted e2e tests: `npx vitest run --config ./vitest.config.e2e.ts <path-to-e2e-spec>`
    - All e2e tests: `npm run test:e2e`
 3. **Early exit on preflight failure** — If any preflight test fails, **stop immediately** and report the failure to the user. Do not proceed to planning or implementation.
-4. **Create implementation plan** — Draft a plan that follows existing codebase patterns and includes the tests (unit, repository, and/or e2e) required to verify the changes. If a new module or migration is needed, request approval with full justification.
+4. **Create implementation plan** — Draft a plan that follows existing codebase patterns and includes the tests (unit, repository, and/or e2e) required to verify the changes. If a more robust alternative or important trade-off exists, challenge the proposed approach and present a recommendation before proceeding. If a new module or migration is needed, request approval with full justification.
 5. **Revise plan when needed** — Update the plan based on user feedback until approved.
 6. **Implement when approved** — Only after explicit approval, implement the changes and tests.
 7. **Run related tests** — Run all unit and e2e tests related to the changed code.
