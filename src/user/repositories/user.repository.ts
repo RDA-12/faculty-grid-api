@@ -5,6 +5,8 @@ import type { CreateUserParams } from '../use-cases/create-user.use-case.js'
 import type { GetUsersParams } from '../use-cases/get-users.use-case.js'
 import { DataSource, QueryFailedError, type Repository } from 'typeorm'
 import { UserDBEntity } from '../../common/database/entities/user.entity.js'
+import { UserCredentialDBEntity } from '../../common/database/entities/user-credential.entity.js'
+import { RefreshTokenDBEntity } from '../../common/database/entities/refresh-token.entity.js'
 import {
   AlreadyExistsException,
   NotFoundException,
@@ -18,9 +20,9 @@ import { PaginatedResult, PaginationResult } from '../../common/pagination.js'
  */
 @Injectable()
 export class UserRepository {
-  constructor(database: DataSource) {
+  constructor(private readonly dataSource: DataSource) {
     this.logger = new Logger('UserRepository')
-    this.repository = database.getRepository(UserDBEntity)
+    this.repository = dataSource.getRepository(UserDBEntity)
   }
 
   private readonly logger: Logger
@@ -143,5 +145,34 @@ export class UserRepository {
     }
     this.logger.debug('user found', { data: result })
     return AppResult.success(result.toAuthzDomain())
+  }
+
+  async deleteById(id: string): Promise<AppResult<null>> {
+    try {
+      this.logger.debug('start deleting user', { id })
+      await this.dataSource.transaction(async (manager) => {
+        const userRepo = manager.getRepository(UserDBEntity)
+        const userDb = await userRepo.findOne({
+          where: { id },
+          relations: { roles: true },
+        })
+        if (!userDb) {
+          this.logger.debug('user not found. skip deletion', { id })
+          return
+        }
+        await userRepo.softRemove(userDb)
+        await manager.softDelete(UserCredentialDBEntity, { userId: id })
+        await manager.update(
+          RefreshTokenDBEntity,
+          { userId: id },
+          { revoked: true },
+        )
+      })
+      this.logger.debug('user deleted', { id })
+      return AppResult.success(null)
+    } catch (error) {
+      this.logger.error('failed to delete user', { error })
+      return AppResult.failed(new UnexpectedException(`${error as Error}`))
+    }
   }
 }

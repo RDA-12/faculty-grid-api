@@ -4,6 +4,7 @@ import { CreateUserUseCase } from './use-cases/create-user.use-case.js'
 import { GetUserByEmailUseCase } from './use-cases/get-user-by-email.use-case.js'
 import { GetUserByIdUseCase } from './use-cases/get-user-by-id.use-case.js'
 import { GetUsersUseCase } from './use-cases/get-users.use-case.js'
+import { DeleteUserUseCase } from './use-cases/delete-user.use-case.js'
 import { UserController } from './controllers/user.controller.js'
 
 /**
@@ -19,6 +20,7 @@ import { UserController } from './controllers/user.controller.js'
     GetUserByEmailUseCase,
     GetUserByIdUseCase,
     GetUsersUseCase,
+    DeleteUserUseCase,
   ],
   exports: [GetUserByEmailUseCase, GetUserByIdUseCase, CreateUserUseCase],
 })

@@ -18,6 +18,8 @@ import { Role, UserRole } from '../../authz/entities/role.entity.js'
 import { AuthzUser } from '../../authz/entities/authz-user.js'
 import { PaginatedResult, PaginationResult } from '../../common/pagination.js'
 import { GetUsersParams } from '../use-cases/get-users.use-case.js'
+import { UserCredentialDBEntity } from '../../common/database/entities/user-credential.entity.js'
+import { RefreshTokenDBEntity } from '../../common/database/entities/refresh-token.entity.js'
 
 describe('UserRepository', () => {
   let dataSource: DataSource
@@ -395,6 +397,115 @@ describe('UserRepository', () => {
       )
       expect(combined.data?.pagination.total).toBe(1)
       expect(combined.data?.data[0]?.id).toBe(multiRoleUser.id)
+    })
+  })
+
+  describe('deleteById', () => {
+    it('should soft-delete user, roles, and credentials and revoke refresh tokens without affecting other users', async () => {
+      const targetUser = new UserDBEntity()
+      targetUser.name = 'Target User'
+      targetUser.email = 'target@university.ac.id'
+      const savedTarget = await dataSource.manager.save(targetUser)
+
+      const otherUser = new UserDBEntity()
+      otherUser.name = 'Other User'
+      otherUser.email = 'other@university.ac.id'
+      const savedOther = await dataSource.manager.save(otherUser)
+
+      await dataSource.manager.save(UserRoleDBEntity, [
+        {
+          id: 'del-ur-1',
+          userId: savedTarget.id,
+          role: Role.admin,
+        },
+        {
+          id: 'del-ur-2',
+          userId: savedOther.id,
+          role: Role.admin,
+        },
+      ])
+
+      const targetCred = new UserCredentialDBEntity()
+      targetCred.user = savedTarget
+      targetCred.hashedPassword = 'hashed-target'
+      await dataSource.manager.save(targetCred)
+
+      const otherCred = new UserCredentialDBEntity()
+      otherCred.user = savedOther
+      otherCred.hashedPassword = 'hashed-other'
+      await dataSource.manager.save(otherCred)
+
+      const now = new Date()
+      const expiresAt = new Date(now.getTime() + 60_000)
+      await dataSource.manager.save(RefreshTokenDBEntity, [
+        {
+          id: 'rt-target',
+          familyId: 'fam-target',
+          userId: savedTarget.id,
+          createdAt: now,
+          expiresAt,
+          familyExpiresAt: expiresAt,
+          revoked: false,
+        },
+        {
+          id: 'rt-other',
+          familyId: 'fam-other',
+          userId: savedOther.id,
+          createdAt: now,
+          expiresAt,
+          familyExpiresAt: expiresAt,
+          revoked: false,
+        },
+      ])
+
+      const result = await userRespository.deleteById(savedTarget.id)
+      expect(result).toStrictEqual(AppResult.success(null))
+
+      const deletedUserRow = await dataSource
+        .getRepository(UserDBEntity)
+        .findOne({ where: { id: savedTarget.id }, withDeleted: true })
+      expect(deletedUserRow?.deletedAt).not.toBeNull()
+
+      const deletedRoleRow = await dataSource
+        .getRepository(UserRoleDBEntity)
+        .findOne({ where: { id: 'del-ur-1' }, withDeleted: true })
+      expect(deletedRoleRow?.deletedAt).not.toBeNull()
+
+      const deletedCredRow = await dataSource
+        .getRepository(UserCredentialDBEntity)
+        .findOne({ where: { userId: savedTarget.id }, withDeleted: true })
+      expect(deletedCredRow?.deletedAt).not.toBeNull()
+
+      const targetRt = await dataSource
+        .getRepository(RefreshTokenDBEntity)
+        .findOneBy({ id: 'rt-target' })
+      expect(targetRt?.revoked).toBe(true)
+
+      const otherUserRow = await dataSource
+        .getRepository(UserDBEntity)
+        .findOneBy({ id: savedOther.id })
+      expect(otherUserRow?.deletedAt).toBeNull()
+
+      const otherRoleRow = await dataSource
+        .getRepository(UserRoleDBEntity)
+        .findOneBy({ id: 'del-ur-2' })
+      expect(otherRoleRow?.deletedAt).toBeNull()
+
+      const otherCredRow = await dataSource
+        .getRepository(UserCredentialDBEntity)
+        .findOneBy({ userId: savedOther.id })
+      expect(otherCredRow?.deletedAt).toBeNull()
+
+      const otherRt = await dataSource
+        .getRepository(RefreshTokenDBEntity)
+        .findOneBy({ id: 'rt-other' })
+      expect(otherRt?.revoked).toBe(false)
+    })
+
+    it('should be idempotent when user is not found', async () => {
+      const result = await userRespository.deleteById('not-exists')
+
+      expect(result).toStrictEqual(AppResult.success(null))
     })
   })
 })

@@ -298,4 +298,146 @@ describe('User', () => {
       })
     })
   })
+
+  describe('/DELETE users/:id', () => {
+    let accessToken: string
+    let nonAdminAccessToken: string
+
+    beforeEach(async () => {
+      const result = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: USER_EMAIL,
+          password: USER_PASSWORD,
+        })
+      accessToken = result.body.data.accessToken
+
+      const nonAdminResult = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: programAdminUser.email,
+          password: nonAdminPassword,
+        })
+      nonAdminAccessToken = nonAdminResult.body.data.accessToken
+    })
+
+    it('should return 401 when auth header is missing', async () => {
+      const response = await request(app.getHttpServer())
+        .delete(`/users/${programAdminUser.id}`)
+        .send()
+
+      excpectResponseMissingAuth(response)
+    })
+
+    it('should return 401 when auth header is invalid', async () => {
+      const response = await request(app.getHttpServer())
+        .delete(`/users/${programAdminUser.id}`)
+        .set('Authorization', 'Bearer invalid')
+        .send()
+
+      excpectResponseInvalidAuth(response)
+    })
+
+    it('should return 403 when user is not global admin', async () => {
+      const response = await request(app.getHttpServer())
+        .delete(`/users/${multiRoleUser.id}`)
+        .set('Authorization', `Bearer ${nonAdminAccessToken}`)
+        .send()
+
+      expect(response.statusCode).toBe(403)
+    })
+
+    it('should return 409 when admin tries to delete own account', async () => {
+      const response = await request(app.getHttpServer())
+        .delete(`/users/${user.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send()
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body).toStrictEqual({
+        status: 409,
+        title: 'Konflik data',
+        detail: 'Tidak dapat menghapus akun sendiri.',
+      })
+    })
+
+    it('should soft-delete user, revoke tokens, hide from list, and allow email reuse', async () => {
+      const victimEmail = 'victim@university.ac.id'
+      const victimPassword = 'password1234'
+
+      const createRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Victim User',
+          email: victimEmail,
+          password: victimPassword,
+          roles: [{ role: Role.adminProgram, programId: program1.id }],
+        })
+      expect(createRes.statusCode).toBe(201)
+      const victimId = createRes.body.data.id as string
+
+      const victimLogin = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: victimEmail,
+          password: victimPassword,
+        })
+      expect(victimLogin.statusCode).toBe(200)
+      const victimAccessToken = victimLogin.body.data.accessToken as string
+      const victimRefreshToken = victimLogin.body.data.refreshToken as string
+
+      const deleteRes = await request(app.getHttpServer())
+        .delete(`/users/${victimId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send()
+      expect(deleteRes.statusCode).toBe(204)
+
+      const meAfterDelete = await request(app.getHttpServer())
+        .get('/users/me')
+        .set('Authorization', `Bearer ${victimAccessToken}`)
+        .send()
+      expect(meAfterDelete.statusCode).toBe(401)
+
+      const refreshAfterDelete = await request(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refreshToken: victimRefreshToken })
+      expect(refreshAfterDelete.statusCode).toBe(401)
+
+      const loginAfterDelete = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: victimEmail,
+          password: victimPassword,
+        })
+      expect(loginAfterDelete.statusCode).toBe(401)
+
+      const listAfterDelete = await request(app.getHttpServer())
+        .get(`/users?search=${victimEmail}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send()
+      expect(listAfterDelete.statusCode).toBe(200)
+      expect(listAfterDelete.body.data).toStrictEqual([])
+
+      const reuseRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Victim Reborn',
+          email: victimEmail,
+          password: victimPassword,
+          roles: [{ role: Role.adminProgram, programId: program2.id }],
+        })
+      expect(reuseRes.statusCode).toBe(201)
+    })
+
+    it('should return 204 idempotently when user does not exist', async () => {
+      const response = await request(app.getHttpServer())
+        .delete('/users/non-existent-id')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send()
+
+      expect(response.statusCode).toBe(204)
+    })
+  })
 })

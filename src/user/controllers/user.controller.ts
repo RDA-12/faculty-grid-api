@@ -1,27 +1,44 @@
 import { CurrentUser } from '@nestjs/authentication'
-import { Controller, Get, Logger, Query } from '@nestjs/common'
+import {
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Logger,
+  Param,
+  Query,
+} from '@nestjs/common'
 import type { User } from '../entities/user.entity.js'
 import {
   ApiFailedResponse,
   ApiInvalidRequestResponse,
   ApiSuccessResponse,
 } from '../../common/app-response.js'
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
+import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger'
 import { UserOut, UsersQuery, UserWithRolesOut } from './user.dto.js'
 import { AppResult } from '../../common/app-result.js'
 import { Can } from '@nestjs/authorization'
 import { Anyone } from '../../authz/decorators/anyone.decorator.js'
+import { RequiredPermisson } from '../../authz/decorators/required-permission.decorator.js'
 import { PaginatedResult } from '../../common/pagination.js'
 import {
   GetUsersParams,
   GetUsersUseCase,
 } from '../use-cases/get-users.use-case.js'
+import { UserPolicy } from '../policies/user.policy.js'
+import {
+  DeleteUserParams,
+  DeleteUserUseCase,
+} from '../use-cases/delete-user.use-case.js'
 
 @ApiBearerAuth()
 @ApiTags('User')
 @Controller('users')
 export class UserController {
-  constructor(private readonly getUsersUseCase: GetUsersUseCase) {
+  constructor(
+    private readonly getUsersUseCase: GetUsersUseCase,
+    private readonly deleteUserUseCase: DeleteUserUseCase,
+  ) {
     this.logger = new Logger('UserController')
   }
 
@@ -73,5 +90,28 @@ export class UserController {
       { user },
     )
     return AppResult.success(UserOut.fromUser(user))
+  }
+
+  @ApiNoContentResponse({ description: 'User successfully deleted' })
+  @ApiFailedResponse({
+    status: 409,
+    description: 'Cannot delete own account',
+  })
+  @RequiredPermisson(UserPolicy, 'delete')
+  @Delete(':id')
+  @HttpCode(204)
+  async deleteUser(@CurrentUser() user: User, @Param('id') id: string) {
+    this.logger.debug('delegating delete user to DeleteUserUseCase', {
+      id,
+      actorId: user.id,
+    })
+    const result = await this.deleteUserUseCase.execute(
+      new DeleteUserParams({ id, actorId: user.id }),
+    )
+    if (result.exception) {
+      this.logger.debug('failed to delete user', { error: result.exception })
+      return result
+    }
+    this.logger.debug('user deleted')
   }
 }

@@ -11,6 +11,10 @@ import {
   GetUsersParams,
   GetUsersUseCase,
 } from '../use-cases/get-users.use-case.js'
+import {
+  DeleteUserParams,
+  DeleteUserUseCase,
+} from '../use-cases/delete-user.use-case.js'
 
 describe('UserController', () => {
   const user = new User({
@@ -30,6 +34,7 @@ describe('UserController', () => {
   })
   const userOut = UserOut.fromUser(user)
   let getUsersUseCase: { execute: ReturnType<typeof vi.fn> }
+  let deleteUserUseCase: { execute: ReturnType<typeof vi.fn> }
   let userController: UserController
 
   beforeEach(async () => {
@@ -44,10 +49,17 @@ describe('UserController', () => {
               .mockResolvedValue(AppResult.success(paginatedAuthzUsers)),
           },
         },
+        {
+          provide: DeleteUserUseCase,
+          useValue: {
+            execute: vi.fn().mockResolvedValue(AppResult.success(null)),
+          },
+        },
       ],
     }).compile()
 
     getUsersUseCase = moduleRef.get(GetUsersUseCase)
+    deleteUserUseCase = moduleRef.get(DeleteUserUseCase)
     userController = moduleRef.get(UserController)
   })
 
@@ -100,6 +112,31 @@ describe('UserController', () => {
       const result = userController.getMe(user)
 
       expect(result).toStrictEqual(AppResult.success(userOut))
+    })
+  })
+
+  describe('deleteUser', () => {
+    it('should call DeleteUserUseCase once with id and actorId', async () => {
+      await userController.deleteUser(user, 'target-id')
+
+      expect(deleteUserUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+        new DeleteUserParams({ id: 'target-id', actorId: user.id }),
+      )
+    })
+
+    it('should return undefined on success', async () => {
+      const result = await userController.deleteUser(user, 'target-id')
+
+      expect(result).toBeUndefined()
+    })
+
+    it('should return failed when DeleteUserUseCase fails', async () => {
+      const e = AppException.test()
+      deleteUserUseCase.execute.mockResolvedValueOnce(AppResult.failed(e))
+
+      const result = await userController.deleteUser(user, 'target-id')
+
+      expect(result).toStrictEqual(AppResult.failed(e))
     })
   })
 })

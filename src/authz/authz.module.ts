@@ -19,6 +19,7 @@ import { RoomPolicy } from '../facility/policies/room.policy.js'
 import { CourseOfferingPolicy } from '../course-offering/policies/course-offering.policy.js'
 import { OrganizationModule } from '../organization/organization.module.js'
 import { AuthPolicy } from '../auth/policies/auth.policy.js'
+import { UserPolicy } from '../user/policies/user.policy.js'
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { AuthPolicy } from '../auth/policies/auth.policy.js'
     AuthorizationModule.forRoot({
       policies: [
         AuthPolicy,
+        UserPolicy,
         FacultyPolicy,
         ProgramPolicy,
         TitlePolicy,
