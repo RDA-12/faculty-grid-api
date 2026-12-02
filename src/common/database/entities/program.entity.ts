@@ -1,10 +1,18 @@
-import { Column, Entity, JoinColumn, ManyToOne, type Relation } from 'typeorm'
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+  type Relation,
+} from 'typeorm'
 import { AutoIdTimestampCreatedBy } from './common.entity.js'
 import {
   Program,
   ProgramDegreeLevel,
 } from '../../../organization/entities/program.entity.js'
 import { FacultyDBEntity } from './faculty.entity.js'
+import { UserRoleDBEntity } from './user-role.entity.js'
 import { CreateProgramParams } from '../../../organization/user-cases/create-program.use-case.js'
 
 @Entity('programs')
@@ -28,6 +36,11 @@ export class ProgramDBEntity extends AutoIdTimestampCreatedBy {
   @ManyToOne(() => FacultyDBEntity, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'faculty_id' })
   faculty: Relation<FacultyDBEntity>
+
+  @OneToMany(() => UserRoleDBEntity, (userRole) => userRole.program, {
+    cascade: ['soft-remove', 'recover'],
+  })
+  userRoles: Relation<UserRoleDBEntity[]>
 
   toDomain(): Program {
     return new Program({

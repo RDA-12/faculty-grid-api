@@ -136,9 +136,12 @@ export class ProgramRepository {
   }
 
   async deleteById(id: string): Promise<AppResult<null>> {
-    this.logger.debug('start get program', { id })
+    this.logger.debug('start get program with its user roles', { id })
     const programDb = await this.repository.findOne({
       where: { id: id },
+      relations: {
+        userRoles: true,
+      },
     })
     if (!programDb) {
       this.logger.debug('program not found. skip deletion')

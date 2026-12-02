@@ -16,10 +16,13 @@ import {
 } from '../../common/pagination.js'
 import { GetProgramsParams } from '../user-cases/get-programs.use-case.js'
 import { UpdateProgramParams } from '../user-cases/update-program.use-case.js'
+import { UserRoleDBEntity } from '../../common/database/entities/user-role.entity.js'
+import { Role } from '../../authz/entities/role.entity.js'
 
 describe('ProgramRepository', () => {
   let params: CreateProgramParams
   let userDb: UserDBEntity
+  let otherUserDb: UserDBEntity
   let facultyDb: FacultyDBEntity
   let dataSource: DataSource
   let programRepository: ProgramRepository
@@ -40,6 +43,11 @@ describe('ProgramRepository', () => {
     insertUserDb.name = 'name'
     insertUserDb.email = 'email'
     userDb = await dataSource.manager.save(insertUserDb)
+
+    const insertOtherUserDb = new UserDBEntity()
+    insertOtherUserDb.name = 'other'
+    insertOtherUserDb.email = 'other-user@email.com'
+    otherUserDb = await dataSource.manager.save(insertOtherUserDb)
 
     const insertFacultyDb = new FacultyDBEntity()
     insertFacultyDb.name = 'new faculty'
@@ -363,6 +371,7 @@ describe('ProgramRepository', () => {
 
   describe('deleteById', () => {
     let toBeDeleted: ProgramDBEntity
+    let otherProgram: ProgramDBEntity
 
     beforeEach(async () => {
       for (var i = 0; i < 5; i++) {
@@ -372,7 +381,10 @@ describe('ProgramRepository', () => {
         programInsertDB.createdBy = userDb.id
         programInsertDB.facultyId = facultyDb.id
         const programDB = await dataSource.manager.save(programInsertDB)
-        if (i === i) {
+        if (i === 0) {
+          otherProgram = programDB
+        }
+        if (i === 4) {
           toBeDeleted = programDB
         }
       }
@@ -387,6 +399,55 @@ describe('ProgramRepository', () => {
         withDeleted: true,
       })
       expect(rows.map((it) => it.id).includes(toBeDeleted.id)).toBeTruthy()
+    })
+
+    it('should soft remove program-scoped user roles without affecting unrelated roles', async () => {
+      const deletedProgramRole = await dataSource.manager.save(
+        dataSource.manager.create(UserRoleDBEntity, {
+          userId: userDb.id,
+          role: Role.adminProgram,
+          facultyId: null,
+          programId: toBeDeleted.id,
+        }),
+      )
+      const globalAdminRole = await dataSource.manager.save(
+        dataSource.manager.create(UserRoleDBEntity, {
+          userId: userDb.id,
+          role: Role.admin,
+          facultyId: null,
+          programId: null,
+        }),
+      )
+      const facultyAdminRole = await dataSource.manager.save(
+        dataSource.manager.create(UserRoleDBEntity, {
+          userId: userDb.id,
+          role: Role.adminFaculty,
+          facultyId: facultyDb.id,
+          programId: null,
+        }),
+      )
+      const otherProgramRole = await dataSource.manager.save(
+        dataSource.manager.create(UserRoleDBEntity, {
+          userId: otherUserDb.id,
+          role: Role.adminProgram,
+          facultyId: null,
+          programId: otherProgram.id,
+        }),
+      )
+
+      await programRepository.deleteById(toBeDeleted.id)
+
+      const activeRoles = await dataSource.manager.find(UserRoleDBEntity)
+      expect(activeRoles).toHaveLength(3)
+      expect(activeRoles.map((it) => it.id).sort()).toEqual(
+        [globalAdminRole.id, facultyAdminRole.id, otherProgramRole.id].sort(),
+      )
+
+      const deletedRole = await dataSource.manager.findOne(UserRoleDBEntity, {
+        where: { id: deletedProgramRole.id },
+        withDeleted: true,
+      })
+      expect(deletedRole?.deletedAt).not.toBeNull()
     })
   })
 })

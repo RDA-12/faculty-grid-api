@@ -14,6 +14,9 @@ import {
   getAccessToken,
 } from '../helper.js'
 import { DataSource } from 'typeorm'
+import { UserDBEntity } from '../../src/common/database/entities/user.entity.js'
+import { UserRoleDBEntity } from '../../src/common/database/entities/user-role.entity.js'
+import { Role } from '../../src/authz/entities/role.entity.js'
 
 describe('Program', () => {
   let faculty: { id: string }
@@ -454,6 +457,51 @@ describe('Program', () => {
 
       expect(response.statusCode).toBe(204)
       expect(response.body).toStrictEqual({})
+    })
+
+    it('should soft-delete program-scoped user_roles while keeping unrelated roles active', async () => {
+      const scopedUser = await dataSource.manager.save(
+        dataSource.manager.create(UserDBEntity, {
+          name: 'Scoped Program User',
+          email: 'scoped-program-user@email.com',
+        }),
+      )
+      await dataSource.manager.save(
+        dataSource.manager.create(UserRoleDBEntity, {
+          userId: scopedUser.id,
+          role: Role.adminProgram,
+          facultyId: null,
+          programId: toBeDeleted.id,
+        }),
+      )
+
+      const response = await request(app.getHttpServer())
+        .delete(`/programs/${toBeDeleted.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(204)
+
+      const activeScopedRoles = await dataSource.manager.findBy(
+        UserRoleDBEntity,
+        { userId: scopedUser.id },
+      )
+      expect(activeScopedRoles).toHaveLength(0)
+
+      const deletedScopedRoles = await dataSource.manager.find(
+        UserRoleDBEntity,
+        {
+          where: { userId: scopedUser.id },
+          withDeleted: true,
+        },
+      )
+      expect(deletedScopedRoles).toHaveLength(1)
+      expect(deletedScopedRoles[0].deletedAt).not.toBeNull()
+
+      const activeAdminRole = await dataSource.manager.findOneBy(
+        UserRoleDBEntity,
+        { role: Role.admin },
+      )
+      expect(activeAdminRole).not.toBeNull()
     })
 
     it('should return 204 when deleting non-existing program', async () => {
