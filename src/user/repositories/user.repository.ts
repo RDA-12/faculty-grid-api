@@ -129,9 +129,12 @@ export class UserRepository {
     return AppResult.success(result.toDomain())
   }
 
-  async getById(id: string): Promise<AppResult<User>> {
+  async getById(id: string): Promise<AppResult<AuthzUser>> {
     this.logger.debug('start get user by its id', { id })
-    const result = await this.repository.findOneBy({ id })
+    const result = await this.repository.findOne({
+      where: { id },
+      relations: { roles: true },
+    })
     if (!result) {
       this.logger.debug('failed to get user. id not found')
       return AppResult.failed(
@@ -139,6 +142,6 @@ export class UserRepository {
       )
     }
     this.logger.debug('user found', { data: result })
-    return AppResult.success(result.toDomain())
+    return AppResult.success(result.toAuthzDomain())
   }
 }

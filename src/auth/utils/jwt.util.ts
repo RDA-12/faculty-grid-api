@@ -12,14 +12,14 @@ import {
   InvalidRefreshTokenException,
   UnexpectedException,
 } from '../../common/app-exception.js'
-import { User } from '../../user/entities/user.entity.js'
+import type { AuthzUser } from '../../authz/entities/authz-user.js'
 import { GetUserByIdUseCase } from '../../user/use-cases/get-user-by-id.use-case.js'
 
 /**
  * Manage encoding and decoding jwt token
  */
 @Injectable()
-export class JWT extends JwtBearerProvider<User> {
+export class JWT extends JwtBearerProvider<AuthzUser> {
   constructor(
     private readonly nestTokenService: TokenService,
     private readonly getUserByIdUseCase: GetUserByIdUseCase,
@@ -84,7 +84,7 @@ export class JWT extends JwtBearerProvider<User> {
     }
   }
 
-  async validate(claims: JwtClaims): Promise<User | null | undefined> {
+  async validate(claims: JwtClaims): Promise<AuthzUser | null | undefined> {
     if (!claims.sub) {
       this.logger.debug('user id not found within jwt claims', { claims })
       return

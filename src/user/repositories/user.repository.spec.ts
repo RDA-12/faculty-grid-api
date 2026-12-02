@@ -117,20 +117,45 @@ describe('UserRepository', () => {
   })
 
   describe('getById', () => {
-    let user: User
+    let authzUser: AuthzUser
 
     beforeEach(async () => {
       const db = new UserDBEntity()
       db.name = 'name'
       db.email = 'email'
       const result = await dataSource.manager.save(db)
-      user = result.toDomain()
+
+      const fac = new FacultyDBEntity()
+      fac.name = 'Faculty'
+      fac.createdBy = result.id
+      const savedFac = await dataSource.manager.save(fac)
+
+      await dataSource.manager.save(UserRoleDBEntity, {
+        id: 'get-by-id-active-role',
+        userId: result.id,
+        role: Role.admin,
+      })
+      const deletedRole = dataSource.manager.create(UserRoleDBEntity, {
+        id: 'get-by-id-deleted-role',
+        userId: result.id,
+        role: Role.adminFaculty,
+        facultyId: savedFac.id,
+      })
+      await dataSource.manager.save(deletedRole)
+      await dataSource.manager.softRemove(deletedRole)
+
+      authzUser = new AuthzUser({
+        id: result.id,
+        name: result.name,
+        email: result.email,
+        roles: [new UserRole({ role: Role.admin })],
+      })
     })
 
-    it('should return correct user', async () => {
-      const result = await userRespository.getById(user.id)
+    it('should return AuthzUser with active roles and exclude soft-deleted roles', async () => {
+      const result = await userRespository.getById(authzUser.id)
 
-      expect(result).toStrictEqual(AppResult.success(user))
+      expect(result).toStrictEqual(AppResult.success(authzUser))
     })
 
     it('should return failed with NotFoundException when user not found', async () => {

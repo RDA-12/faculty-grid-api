@@ -1,15 +1,17 @@
 import { Test } from '@nestjs/testing'
-import { User } from '../entities/user.entity.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
 import { UserRepository } from '../repositories/user.repository.js'
 import { AppResult } from '../../common/app-result.js'
 import { AppException } from '../../common/app-exception.js'
 import { GetUserByIdUseCase } from './get-user-by-id.use-case.js'
 
 describe('GetUserByIdUseCase', () => {
-  const user = new User({
+  const user = new AuthzUser({
     id: 'id',
     name: 'name',
     email: 'Id@Id.com',
+    roles: [new UserRole({ role: Role.admin })],
   })
   let userRepository: UserRepository
   let getUserByIdUseCase: GetUserByIdUseCase

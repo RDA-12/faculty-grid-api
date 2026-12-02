@@ -2,9 +2,8 @@ import { Module } from '@nestjs/common'
 import { UserRoleRepository } from './repositories/user-role.repository.js'
 import { AssignRoleUseCase } from './use-cases/assign-role.use-case.js'
 import { AuthorizationModule } from '@nestjs/authorization'
-import { User } from '../user/entities/user.entity.js'
 import { GetRolesByUserIdUseCase } from './use-cases/get-roles-by-user-id.use-case.js'
-import { AuthzUser } from './entities/authz-user.js'
+import type { AuthzUser } from './entities/authz-user.js'
 import { FacultyPolicy } from '../organization/policies/faculty.policy.js'
 import { ProgramPolicy } from '../organization/policies/program.policy.js'
 import { TitlePolicy } from '../organization/policies/title.policy.js'
@@ -24,8 +23,7 @@ import { AuthPolicy } from '../auth/policies/auth.policy.js'
 @Module({
   imports: [
     OrganizationModule,
-    AuthorizationModule.forRootAsync({
-      imports: [AuthzModule],
+    AuthorizationModule.forRoot({
       policies: [
         AuthPolicy,
         FacultyPolicy,
@@ -42,26 +40,11 @@ import { AuthPolicy } from '../auth/policies/auth.policy.js'
         RoomPolicy,
         CourseOfferingPolicy,
       ],
-      useFactory: (getRolesByUserIdUseCase: GetRolesByUserIdUseCase) => {
-        return {
-          getUser: async (context) => {
-            const ctx = context.switchToHttp().getRequest()
-            const user: User | null | undefined = ctx.user
-            if (!user) return user ?? null
-
-            const rolesResult = await getRolesByUserIdUseCase.execute(user.id)
-            if (rolesResult.exception) return null
-
-            return new AuthzUser({
-              id: user.id,
-              name: user.name,
-              email: user.email,
-              roles: rolesResult.data!.roles,
-            })
-          },
-        }
+      getUser: (context) => {
+        const ctx = context.switchToHttp().getRequest()
+        const user: AuthzUser | null | undefined = ctx.user
+        return user ?? null
       },
-      inject: [GetRolesByUserIdUseCase],
     }),
   ],
   providers: [UserRoleRepository, AssignRoleUseCase, GetRolesByUserIdUseCase],

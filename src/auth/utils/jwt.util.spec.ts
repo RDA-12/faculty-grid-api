@@ -14,7 +14,8 @@ import {
   UnexpectedException,
 } from '../../common/app-exception.js'
 import { GetUserByIdUseCase } from '../../user/use-cases/get-user-by-id.use-case.js'
-import { User } from '../../user/entities/user.entity.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
 
 describe('JWT', () => {
   const issuedToken: IssuedTokens = {
@@ -23,7 +24,12 @@ describe('JWT', () => {
     expiresIn: 10,
   }
   const userToken = new UserToken(issuedToken)
-  const user = new User({ id: 'id', name: 'name', email: 'email' })
+  const user = new AuthzUser({
+    id: 'id',
+    name: 'name',
+    email: 'email',
+    roles: [new UserRole({ role: Role.admin })],
+  })
   let nestTokenService: {
     issue: ReturnType<typeof vi.fn>
     refresh: ReturnType<typeof vi.fn>

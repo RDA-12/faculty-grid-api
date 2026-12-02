@@ -1,21 +1,21 @@
 import { Injectable, Logger } from '@nestjs/common'
-import { PromiseUseCase } from '../../common/base-use-case.js'
-import { User } from '../entities/user.entity.js'
+import type { PromiseUseCase } from '../../common/base-use-case.js'
+import type { AuthzUser } from '../../authz/entities/authz-user.js'
 import { UserRepository } from '../repositories/user.repository.js'
-import { AppResult } from '../../common/app-result.js'
+import type { AppResult } from '../../common/app-result.js'
 
 /**
  * Use case to get user by their Id
  */
 @Injectable()
-export class GetUserByIdUseCase implements PromiseUseCase<string, User> {
+export class GetUserByIdUseCase implements PromiseUseCase<string, AuthzUser> {
   constructor(private readonly userRepository: UserRepository) {
     this.logger = new Logger('GetUserByIdUseCase')
   }
 
   private readonly logger: Logger
 
-  execute(params: string): Promise<AppResult<User>> {
+  execute(params: string): Promise<AppResult<AuthzUser>> {
     this.logger.debug('delegate get user by Id to UserRepository', { params })
     return this.userRepository.getById(params)
   }
