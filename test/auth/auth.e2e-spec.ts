@@ -1,7 +1,12 @@
 import request from 'supertest'
 import { INestApplication } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
-import { createTestingApp, getAccessToken } from '../helper.js'
+import {
+  createTestingApp,
+  excpectResponseInvalidAuth,
+  excpectResponseMissingAuth,
+  getAccessToken,
+} from '../helper.js'
 import { TestDatabaseModule } from '../common/database/test-database.js'
 import { AppModule } from '../../src/app.module.js'
 import { DatabaseModule } from '../../src/common/database/database.module.js'
@@ -14,10 +19,19 @@ import { ConfigService } from '@nestjs/config'
 import { TestConfig } from '../common/test-config.js'
 import { SecretConfig } from '../../src/common/config.js'
 import { UserToken } from '../../src/auth/entities/user-credential.entity.js'
+import { DataSource } from 'typeorm'
+import { FacultyDBEntity } from '../../src/common/database/entities/faculty.entity.js'
+import { ProgramDBEntity } from '../../src/common/database/entities/program.entity.js'
+import { ProgramDegreeLevel } from '../../src/organization/entities/program.entity.js'
+import { UserDBEntity } from '../../src/common/database/entities/user.entity.js'
+import { Role } from '../../src/authz/entities/role.entity.js'
 
 describe('Auth', () => {
   let userToken: UserToken
   let app: INestApplication
+  let dataSource: DataSource
+  let facultyDb: FacultyDBEntity
+  let programDb: ProgramDBEntity
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -28,7 +42,22 @@ describe('Auth', () => {
       .overrideProvider(ConfigService)
       .useClass(TestConfig)
       .compile()
-    await createUserMock(moduleRef)
+    const adminUser = await createUserMock(moduleRef)
+
+    dataSource = moduleRef.get(DataSource)
+    const fac = new FacultyDBEntity()
+    fac.name = 'Fakultas Teknik'
+    fac.createdBy = adminUser.id
+    facultyDb = await dataSource.manager.save(fac)
+
+    programDb = await dataSource.manager.save(
+      new ProgramDBEntity({
+        name: 'Teknik Informatika',
+        degreeLevel: ProgramDegreeLevel.bachelor,
+        facultyId: facultyDb.id,
+        createdBy: adminUser.id,
+      }),
+    )
 
     app = createTestingApp(moduleRef)
     await app.init()
@@ -177,6 +206,217 @@ describe('Auth', () => {
           name: 'admin',
           email: USER_EMAIL,
           password: 'failed',
+        })
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body).toStrictEqual({
+        status: 409,
+        title: 'Data sudah ada',
+        detail: `Pengguna dengan email ${USER_EMAIL} sudah terdaftar.`,
+      })
+    })
+  })
+
+  describe('/POST register', () => {
+    it('should return 401 when auth header is missing', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({})
+
+      excpectResponseMissingAuth(response)
+    })
+
+    it('should return 401 when auth header is invalid', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', 'Bearer invalid')
+        .send({})
+
+      excpectResponseInvalidAuth(response)
+    })
+
+    it('should return 403 when user is not global admin', async () => {
+      const facAdminEmail = 'fac-admin@university.ac.id'
+      const facAdminPassword = 'password1234'
+
+      const createResponse = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${userToken.accessToken}`)
+        .send({
+          name: 'Faculty Admin',
+          email: facAdminEmail,
+          password: facAdminPassword,
+          roles: [{ role: Role.adminFaculty, facultyId: facultyDb.id }],
+        })
+      expect(createResponse.statusCode).toBe(201)
+
+      const loginResponse = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: facAdminEmail,
+          password: facAdminPassword,
+        })
+      expect(loginResponse.statusCode).toBe(200)
+      const facAdminToken = loginResponse.body.data.accessToken as string
+
+      const response = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${facAdminToken}`)
+        .send({
+          name: 'Another User',
+          email: 'another@university.ac.id',
+          password: 'password1234',
+          roles: [{ role: Role.adminProgram, programId: programDb.id }],
+        })
+
+      expect(response.statusCode).toBe(403)
+    })
+
+    it('should return 422 when request body is invalid', async () => {
+      const emptyRolesRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${userToken.accessToken}`)
+        .send({
+          name: 'User',
+          email: 'invalid-body@university.ac.id',
+          password: 'password1234',
+          roles: [],
+        })
+      expect(emptyRolesRes.statusCode).toBe(422)
+
+      const invalidEnumRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${userToken.accessToken}`)
+        .send({
+          name: 'User',
+          email: 'invalid-enum@university.ac.id',
+          password: 'password1234',
+          roles: [{ role: 'super-admin' }],
+        })
+      expect(invalidEnumRes.statusCode).toBe(422)
+
+      const missingScopeRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${userToken.accessToken}`)
+        .send({
+          name: 'User',
+          email: 'missing-scope@university.ac.id',
+          password: 'password1234',
+          roles: [{ role: Role.adminFaculty }],
+        })
+      expect(missingScopeRes.statusCode).toBe(422)
+      expect(missingScopeRes.body.errors).toMatchObject([
+        { property: 'roles.0.facultyId' },
+      ])
+
+      const duplicateRoleRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${userToken.accessToken}`)
+        .send({
+          name: 'User',
+          email: 'dup-role@university.ac.id',
+          password: 'password1234',
+          roles: [
+            { role: Role.adminFaculty, facultyId: facultyDb.id },
+            { role: Role.adminFaculty, facultyId: facultyDb.id },
+          ],
+        })
+      expect(duplicateRoleRes.statusCode).toBe(422)
+    })
+
+    it('should return 404 when facultyId or programId does not exist without creating orphaned user', async () => {
+      const missingFacEmail = 'orphan-fac@university.ac.id'
+      const facRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${userToken.accessToken}`)
+        .send({
+          name: 'Orphan Fac',
+          email: missingFacEmail,
+          password: 'password1234',
+          roles: [{ role: Role.adminFaculty, facultyId: 'non-existent-fac' }],
+        })
+      expect(facRes.statusCode).toBe(404)
+      expect(
+        await dataSource.manager.findOneBy(UserDBEntity, {
+          email: missingFacEmail,
+        }),
+      ).toBeNull()
+
+      const missingProgEmail = 'orphan-prog@university.ac.id'
+      const progRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${userToken.accessToken}`)
+        .send({
+          name: 'Orphan Prog',
+          email: missingProgEmail,
+          password: 'password1234',
+          roles: [{ role: Role.adminProgram, programId: 'non-existent-prog' }],
+        })
+      expect(progRes.statusCode).toBe(404)
+      expect(
+        await dataSource.manager.findOneBy(UserDBEntity, {
+          email: missingProgEmail,
+        }),
+      ).toBeNull()
+    })
+
+    it('should return 201 with user and roles and allow the created user to login', async () => {
+      const payload = {
+        name: 'Budi Santoso',
+        email: 'budi@university.ac.id',
+        password: 'password1234',
+        roles: [
+          { role: Role.adminFaculty, facultyId: facultyDb.id },
+          { role: Role.adminProgram, programId: programDb.id },
+        ],
+      }
+
+      const response = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${userToken.accessToken}`)
+        .send(payload)
+
+      expect(response.statusCode).toBe(201)
+      expect(response.body).toMatchObject({
+        status: 201,
+        data: {
+          name: payload.name,
+          email: payload.email,
+          roles: [
+            {
+              role: Role.adminFaculty,
+              facultyId: facultyDb.id,
+              programId: null,
+            },
+            {
+              role: Role.adminProgram,
+              facultyId: null,
+              programId: programDb.id,
+            },
+          ],
+        },
+      })
+      expect(response.body.data).toHaveProperty('id')
+
+      const loginResponse = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: payload.email,
+          password: payload.password,
+        })
+      expect(loginResponse.statusCode).toBe(200)
+      expect(loginResponse.body.data).toHaveProperty('accessToken')
+    })
+
+    it('should return 409 when provided email already exists', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${userToken.accessToken}`)
+        .send({
+          name: 'Duplicate',
+          email: USER_EMAIL,
+          password: 'password1234',
+          roles: [{ role: Role.admin }],
         })
 
       expect(response.statusCode).toBe(409)

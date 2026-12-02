@@ -5,6 +5,8 @@ import {
   LoginDTO,
   RefreshTokenDTO,
   RegisterAdminDTO,
+  RegisteredUserOut,
+  RegisterUserDTO,
   UserTokenOut,
 } from './auth.dto.js'
 import { AppResult } from '../../common/app-result.js'
@@ -21,6 +23,13 @@ import {
 } from '../use-cases/register-admin.user-case.js'
 import { ApiKeyHeader } from '../../common/decorators/api-key-header.decorator.js'
 import { RefreshAccessTokenUseCase } from '../use-cases/refresh-access-token.use-case.js'
+import {
+  RegisterUserParams,
+  RegisterUserUseCase,
+} from '../use-cases/register-user.use-case.js'
+import { RequiredPermisson } from '../../authz/decorators/required-permission.decorator.js'
+import { AuthPolicy } from '../policies/auth.policy.js'
+import { UserRole } from '../../authz/entities/role.entity.js'
 
 /**
  * Manage request in and response out for auth path
@@ -32,6 +41,7 @@ export class AuthController {
     private readonly loginUseCase: LoginUseCase,
     private readonly registerAdminUseCase: RegisterAdminUseCase,
     private readonly refreshAccessTokenUseCase: RefreshAccessTokenUseCase,
+    private readonly registerUserUseCase: RegisterUserUseCase,
   ) {
     this.logger = new Logger('AuthController')
   }
@@ -102,6 +112,53 @@ export class AuthController {
       return AppResult.success(AuthUserOut.fromUser(data))
     }
     return AppResult.failed(result.exception!)
+  }
+
+  @ApiSuccessResponse({
+    status: 201,
+    description: 'Register user success',
+    model: RegisteredUserOut,
+  })
+  @ApiFailedResponse({
+    status: 404,
+    description: 'Faculty or program cannot be found',
+  })
+  @ApiFailedResponse({
+    status: 409,
+    description: 'User with provided email already exists',
+  })
+  @ApiInvalidRequestResponse({
+    description: 'There are invalid properties within the request body',
+  })
+  @RequiredPermisson(AuthPolicy, 'register')
+  @Post('register')
+  async register(
+    @Body() body: RegisterUserDTO,
+  ): Promise<AppResult<RegisteredUserOut>> {
+    this.logger.debug('delegating register user to RegisterUserUseCase', {
+      body,
+    })
+    const result = await this.registerUserUseCase.execute(
+      new RegisterUserParams({
+        name: body.name,
+        email: body.email,
+        password: body.password,
+        roles: body.roles.map(
+          (it) =>
+            new UserRole({
+              role: it.role,
+              facultyId: it.facultyId ?? null,
+              programId: it.programId ?? null,
+            }),
+        ),
+      }),
+    )
+    if (result.exception) {
+      this.logger.debug('register user failed', { error: result.exception })
+      return AppResult.failed(result.exception)
+    }
+    this.logger.debug('register user success', { data: result.data })
+    return AppResult.success(RegisteredUserOut.fromAuthzUser(result.data!))
   }
 
   @ApiSuccessResponse({

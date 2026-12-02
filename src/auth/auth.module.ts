@@ -12,6 +12,8 @@ import { SecretConfig } from '../common/config.js'
 import { RefreshTokenRepository } from './repositories/refresh-token.repository.js'
 import { AuthzModule } from '../authz/authz.module.js'
 import { RefreshAccessTokenUseCase } from './use-cases/refresh-access-token.use-case.js'
+import { OrganizationModule } from '../organization/organization.module.js'
+import { RegisterUserUseCase } from './use-cases/register-user.use-case.js'
 
 /**
  * Handle user authentication
@@ -39,6 +41,7 @@ import { RefreshAccessTokenUseCase } from './use-cases/refresh-access-token.use-
     }),
     UserModule,
     AuthzModule,
+    OrganizationModule,
   ],
   controllers: [AuthController],
   providers: [
@@ -48,6 +51,7 @@ import { RefreshAccessTokenUseCase } from './use-cases/refresh-access-token.use-
     JWT,
     LoginUseCase,
     RegisterAdminUseCase,
+    RegisterUserUseCase,
     RefreshAccessTokenUseCase,
   ],
 })

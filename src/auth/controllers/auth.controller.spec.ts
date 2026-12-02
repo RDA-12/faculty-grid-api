@@ -8,6 +8,9 @@ import {
   LoginDTO,
   RefreshTokenDTO,
   RegisterAdminDTO,
+  RegisteredUserOut,
+  RegisterUserDTO,
+  RegisterUserRoleDTO,
   UserTokenOut,
 } from './auth.dto.js'
 import { AppException } from '../../common/app-exception.js'
@@ -18,6 +21,12 @@ import {
 import { User } from '../../user/entities/user.entity.js'
 import { ConfigService } from '@nestjs/config'
 import { RefreshAccessTokenUseCase } from '../use-cases/refresh-access-token.use-case.js'
+import {
+  RegisterUserParams,
+  RegisterUserUseCase,
+} from '../use-cases/register-user.use-case.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
 
 describe('AuthController', () => {
   const userToken = new UserToken({
@@ -30,10 +39,17 @@ describe('AuthController', () => {
     name: 'name',
     email: 'email',
   })
+  const authzUser = new AuthzUser({
+    id: 'id',
+    name: 'name',
+    email: 'email',
+    roles: [new UserRole({ role: Role.adminFaculty, facultyId: 'fac-1' })],
+  })
   const userTokenOut = UserTokenOut.fromUserToken(userToken)
   let loginUseCase: { execute: ReturnType<typeof vi.fn> }
   let registerAdminUseCase: { execute: ReturnType<typeof vi.fn> }
   let refreshAccessTokenUseCase: { execute: ReturnType<typeof vi.fn> }
+  let registerUserUseCase: { execute: ReturnType<typeof vi.fn> }
   let authController: AuthController
 
   beforeAll(async () => {
@@ -59,6 +75,12 @@ describe('AuthController', () => {
           },
         },
         {
+          provide: RegisterUserUseCase,
+          useValue: {
+            execute: vi.fn().mockResolvedValue(AppResult.success(authzUser)),
+          },
+        },
+        {
           provide: ConfigService,
           useValue: {},
         },
@@ -68,6 +90,7 @@ describe('AuthController', () => {
     loginUseCase = moduleRef.get(LoginUseCase)
     registerAdminUseCase = moduleRef.get(RegisterAdminUseCase)
     refreshAccessTokenUseCase = moduleRef.get(RefreshAccessTokenUseCase)
+    registerUserUseCase = moduleRef.get(RegisterUserUseCase)
 
     authController = moduleRef.get(AuthController)
   })
@@ -149,6 +172,52 @@ describe('AuthController', () => {
         'key',
         registerAdminRequest,
       )
+
+      expect(result).toStrictEqual(AppResult.failed(e))
+    })
+  })
+
+  describe('register', () => {
+    const roleDto = new RegisterUserRoleDTO()
+    roleDto.role = Role.adminFaculty
+    roleDto.facultyId = 'fac-1'
+
+    const registerUserRequest = new RegisterUserDTO()
+    registerUserRequest.name = authzUser.name
+    registerUserRequest.email = authzUser.email
+    registerUserRequest.password = 'password'
+    registerUserRequest.roles = [roleDto]
+
+    const params = new RegisterUserParams({
+      name: registerUserRequest.name,
+      email: registerUserRequest.email,
+      password: registerUserRequest.password,
+      roles: [new UserRole({ role: Role.adminFaculty, facultyId: 'fac-1' })],
+    })
+
+    it('calls RegisterUserUseCase once', async () => {
+      await authController.register(registerUserRequest)
+
+      expect(registerUserUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+        params,
+      )
+    })
+
+    it('should return RegisteredUserOut when RegisterUserUseCase success', async () => {
+      const result = await authController.register(registerUserRequest)
+
+      expect(result).toStrictEqual(
+        AppResult.success(RegisteredUserOut.fromAuthzUser(authzUser)),
+      )
+    })
+
+    it('should return failed when RegisterUserUseCase failed', async () => {
+      const e = AppException.test()
+      vi.spyOn(registerUserUseCase, 'execute').mockResolvedValueOnce(
+        AppResult.failed(e),
+      )
+
+      const result = await authController.register(registerUserRequest)
 
       expect(result).toStrictEqual(AppResult.failed(e))
     })
