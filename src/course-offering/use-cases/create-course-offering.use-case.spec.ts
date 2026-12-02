@@ -10,10 +10,8 @@ import {
   TermStatus,
 } from '../../academic-calendar/entities/term.entity.js'
 import { Course, CourseType } from '../../course/entities/course.entity.js'
-import { Room, RoomType } from '../../facility/entities/room.entity.js'
 import { GetTermByIdUseCase } from '../../academic-calendar/use-cases/get-term-by-id.use-case.js'
 import { GetCourseByIdUseCase } from '../../course/use-cases/get-course-by-id.use-case.js'
-import { GetRoomByIdUseCase } from '../../facility/use-cases/get-room-by-id.use-case.js'
 import { CourseOffering } from '../entities/course-offering.entity.js'
 import { CourseOfferingRepository } from '../repositories/course-offering.repository.js'
 import {
@@ -25,7 +23,6 @@ describe('CreateCourseOfferingUseCase', () => {
   const params = new CreateCourseOfferingParams({
     termId: 'term-id',
     courseId: 'course-id',
-    roomId: 'room-id',
     name: 'A1',
     createdBy: 'createdBy',
   })
@@ -62,24 +59,16 @@ describe('CreateCourseOfferingUseCase', () => {
     courseType: CourseType.mandatory,
     programId: 'program-id',
   })
-  const room = new Room({
-    id: params.roomId,
-    buildingId: 'building-id',
-    name: 'Room 101',
-    type: RoomType.classroom,
-  })
   const courseOffering = new CourseOffering({
     id: 'offering-id',
     termId: params.termId,
     courseId: params.courseId,
-    roomId: params.roomId,
     name: params.name,
   })
 
   let courseOfferingRepository: { save: ReturnType<typeof vi.fn> }
   let getTermByIdUseCase: { execute: ReturnType<typeof vi.fn> }
   let getCourseByIdUseCase: { execute: ReturnType<typeof vi.fn> }
-  let getRoomByIdUseCase: { execute: ReturnType<typeof vi.fn> }
   let createCourseOfferingUseCase: CreateCourseOfferingUseCase
 
   beforeEach(async () => {
@@ -103,12 +92,6 @@ describe('CreateCourseOfferingUseCase', () => {
             execute: vi.fn().mockResolvedValue(AppResult.success(course)),
           },
         },
-        {
-          provide: GetRoomByIdUseCase,
-          useValue: {
-            execute: vi.fn().mockResolvedValue(AppResult.success(room)),
-          },
-        },
         CreateCourseOfferingUseCase,
       ],
     }).compile()
@@ -116,7 +99,6 @@ describe('CreateCourseOfferingUseCase', () => {
     courseOfferingRepository = moduleRef.get(CourseOfferingRepository)
     getTermByIdUseCase = moduleRef.get(GetTermByIdUseCase)
     getCourseByIdUseCase = moduleRef.get(GetCourseByIdUseCase)
-    getRoomByIdUseCase = moduleRef.get(GetRoomByIdUseCase)
     createCourseOfferingUseCase = moduleRef.get(CreateCourseOfferingUseCase)
   })
 
@@ -128,9 +110,6 @@ describe('CreateCourseOfferingUseCase', () => {
     )
     expect(getCourseByIdUseCase.execute).toHaveBeenCalledExactlyOnceWith(
       params.courseId,
-    )
-    expect(getRoomByIdUseCase.execute).toHaveBeenCalledExactlyOnceWith(
-      params.roomId,
     )
     expect(courseOfferingRepository.save).toHaveBeenCalledExactlyOnceWith(
       params,
@@ -188,21 +167,6 @@ describe('CreateCourseOfferingUseCase', () => {
       `course with ID ${params.courseId} is not found`,
     )
     vi.spyOn(getCourseByIdUseCase, 'execute').mockResolvedValueOnce(
-      AppResult.failed(e),
-    )
-
-    const result = await createCourseOfferingUseCase.execute(params)
-
-    expect(courseOfferingRepository.save).not.toHaveBeenCalled()
-    expect(getRoomByIdUseCase.execute).not.toHaveBeenCalled()
-    expect(result).toStrictEqual(AppResult.failed(e))
-  })
-
-  it('should propagate NotFoundException when room is not found', async () => {
-    const e = new NotFoundException(
-      `room with ID ${params.roomId} is not found`,
-    )
-    vi.spyOn(getRoomByIdUseCase, 'execute').mockResolvedValueOnce(
       AppResult.failed(e),
     )
 

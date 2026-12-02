@@ -23,12 +23,10 @@ describe('CourseOffering', () => {
   let courseTwo: { id: string }
   let plannedTerm: { id: string }
   let archivedTerm: { id: string }
-  let roomOne: { id: string }
-  let roomTwo: { id: string }
 
   const seedPrerequisites = async () => {
     await dataSource.query(
-      `TRUNCATE TABLE "course_offerings", "terms", "academic_years", "courses", "programs", "faculties", "rooms", "buildings" RESTART IDENTITY CASCADE`,
+      `TRUNCATE TABLE "course_offerings", "terms", "academic_years", "courses", "programs", "faculties" RESTART IDENTITY CASCADE`,
     )
 
     const facultyRes = await request(app.getHttpServer())
@@ -107,32 +105,6 @@ describe('CourseOffering', () => {
         status: 'archived',
       })
     archivedTerm = archivedTermRes.body.data
-
-    const buildingRes = await request(app.getHttpServer())
-      .post('/buildings')
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send({ name: 'Engineering Building A' })
-    const buildingId = buildingRes.body.data.id
-
-    const roomOneRes = await request(app.getHttpServer())
-      .post('/rooms')
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send({
-        buildingId,
-        name: 'Room 101',
-        type: 'classroom',
-      })
-    roomOne = roomOneRes.body.data
-
-    const roomTwoRes = await request(app.getHttpServer())
-      .post('/rooms')
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send({
-        buildingId,
-        name: 'Lab 201',
-        type: 'lab',
-      })
-    roomTwo = roomTwoRes.body.data
   }
 
   beforeAll(async () => {
@@ -164,7 +136,6 @@ describe('CourseOffering', () => {
       const payload1 = {
         termId: plannedTerm.id,
         courseId: courseOne.id,
-        roomId: roomOne.id,
         name: 'A1',
       }
       const res1 = await request(app.getHttpServer())
@@ -181,7 +152,6 @@ describe('CourseOffering', () => {
       const payload2 = {
         termId: plannedTerm.id,
         courseId: courseOne.id,
-        roomId: roomTwo.id,
         name: 'A2',
       }
       const res2 = await request(app.getHttpServer())
@@ -200,7 +170,6 @@ describe('CourseOffering', () => {
       const payload = {
         termId: plannedTerm.id,
         courseId: courseOne.id,
-        roomId: roomOne.id,
         name: 'A1',
       }
       await request(app.getHttpServer())
@@ -211,7 +180,7 @@ describe('CourseOffering', () => {
       const response = await request(app.getHttpServer())
         .post('/course-offerings')
         .set('Authorization', `Bearer ${accessToken}`)
-        .send({ ...payload, roomId: roomTwo.id })
+        .send(payload)
 
       expect(response.statusCode).toBe(409)
       expect(response.body).toMatchObject({ status: 409 })
@@ -221,7 +190,6 @@ describe('CourseOffering', () => {
       const payload = {
         termId: plannedTerm.id,
         courseId: courseOne.id,
-        roomId: roomOne.id,
         name: 'A1',
       }
       const createdRes = await request(app.getHttpServer())
@@ -252,7 +220,6 @@ describe('CourseOffering', () => {
         .send({
           termId: archivedTerm.id,
           courseId: courseOne.id,
-          roomId: roomOne.id,
           name: 'A1',
         })
 
@@ -260,14 +227,13 @@ describe('CourseOffering', () => {
       expect(response.body).toMatchObject({ status: 409 })
     })
 
-    it('should return 404 when term, course, or room does not exist or is soft-deleted', async () => {
+    it('should return 404 when term or course does not exist or is soft-deleted', async () => {
       const missingTerm = await request(app.getHttpServer())
         .post('/course-offerings')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           termId: 'not-found',
           courseId: courseOne.id,
-          roomId: roomOne.id,
           name: 'A1',
         })
       expect(missingTerm.statusCode).toBe(404)
@@ -278,25 +244,23 @@ describe('CourseOffering', () => {
         .send({
           termId: plannedTerm.id,
           courseId: 'not-found',
-          roomId: roomOne.id,
           name: 'A1',
         })
       expect(missingCourse.statusCode).toBe(404)
 
       await request(app.getHttpServer())
-        .delete(`/rooms/${roomOne.id}`)
+        .delete(`/courses/${courseOne.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
 
-      const deletedRoom = await request(app.getHttpServer())
+      const deletedCourse = await request(app.getHttpServer())
         .post('/course-offerings')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           termId: plannedTerm.id,
           courseId: courseOne.id,
-          roomId: roomOne.id,
           name: 'A1',
         })
-      expect(deletedRoom.statusCode).toBe(404)
+      expect(deletedCourse.statusCode).toBe(404)
     })
 
     it('should return 422 when fields are invalid or missing', async () => {
@@ -306,7 +270,6 @@ describe('CourseOffering', () => {
         .send({
           termId: '',
           courseId: '',
-          roomId: '',
           name: '',
         })
 
@@ -315,7 +278,7 @@ describe('CourseOffering', () => {
         (e: { property: string }) => e.property,
       )
       expect(props).toEqual(
-        expect.arrayContaining(['termId', 'courseId', 'roomId', 'name']),
+        expect.arrayContaining(['termId', 'courseId', 'name']),
       )
     })
 
@@ -325,7 +288,6 @@ describe('CourseOffering', () => {
         .send({
           termId: plannedTerm.id,
           courseId: courseOne.id,
-          roomId: roomOne.id,
           name: 'A1',
         })
 
@@ -339,7 +301,6 @@ describe('CourseOffering', () => {
         .send({
           termId: plannedTerm.id,
           courseId: courseOne.id,
-          roomId: roomOne.id,
           name: 'A1',
         })
 
@@ -356,19 +317,16 @@ describe('CourseOffering', () => {
         {
           termId: plannedTerm.id,
           courseId: courseOne.id,
-          roomId: roomOne.id,
           name: 'A1',
         },
         {
           termId: plannedTerm.id,
           courseId: courseOne.id,
-          roomId: roomTwo.id,
           name: 'A2',
         },
         {
           termId: plannedTerm.id,
           courseId: courseTwo.id,
-          roomId: roomTwo.id,
           name: 'B1',
         },
       ]
@@ -416,7 +374,7 @@ describe('CourseOffering', () => {
       })
     })
 
-    it('should filter by termId, courseId, roomId, and search', async () => {
+    it('should filter by termId, courseId, and search', async () => {
       const resTerm = await request(app.getHttpServer())
         .get(`/course-offerings?termId=${plannedTerm.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
@@ -426,11 +384,6 @@ describe('CourseOffering', () => {
         .get(`/course-offerings?courseId=${courseTwo.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
       expect(resCourse.body.data).toStrictEqual([created[2]])
-
-      const resRoom = await request(app.getHttpServer())
-        .get(`/course-offerings?roomId=${roomOne.id}`)
-        .set('Authorization', `Bearer ${accessToken}`)
-      expect(resRoom.body.data).toStrictEqual([created[0]])
 
       const resSearch = await request(app.getHttpServer())
         .get('/course-offerings?search=A2')
@@ -466,7 +419,6 @@ describe('CourseOffering', () => {
         .send({
           termId: plannedTerm.id,
           courseId: courseOne.id,
-          roomId: roomOne.id,
           name: 'A1',
         })
       createdOffering = res.body.data
@@ -515,14 +467,12 @@ describe('CourseOffering', () => {
       id: string
       termId: string
       courseId: string
-      roomId: string
       name: string
     }
     let secondOffering: {
       id: string
       termId: string
       courseId: string
-      roomId: string
       name: string
     }
 
@@ -534,7 +484,6 @@ describe('CourseOffering', () => {
         .send({
           termId: plannedTerm.id,
           courseId: courseOne.id,
-          roomId: roomOne.id,
           name: 'A1',
         })
       createdOffering = res1.body.data
@@ -545,7 +494,6 @@ describe('CourseOffering', () => {
         .send({
           termId: plannedTerm.id,
           courseId: courseOne.id,
-          roomId: roomTwo.id,
           name: 'A2',
         })
       secondOffering = res2.body.data
@@ -555,7 +503,6 @@ describe('CourseOffering', () => {
       const updatePayload = {
         termId: plannedTerm.id,
         courseId: courseTwo.id,
-        roomId: roomTwo.id,
         name: 'B1',
       }
 
@@ -588,8 +535,7 @@ describe('CourseOffering', () => {
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           termId: createdOffering.termId,
-          courseId: createdOffering.courseId,
-          roomId: roomTwo.id,
+          courseId: courseTwo.id,
           name: createdOffering.name,
         })
 
@@ -598,7 +544,7 @@ describe('CourseOffering', () => {
         status: 200,
         data: {
           id: createdOffering.id,
-          roomId: roomTwo.id,
+          courseId: courseTwo.id,
           name: createdOffering.name,
         },
       })
@@ -611,7 +557,6 @@ describe('CourseOffering', () => {
         .send({
           termId: secondOffering.termId,
           courseId: secondOffering.courseId,
-          roomId: roomOne.id,
           name: secondOffering.name,
         })
 
@@ -626,7 +571,6 @@ describe('CourseOffering', () => {
         .send({
           termId: archivedTerm.id,
           courseId: courseOne.id,
-          roomId: roomOne.id,
           name: 'A1',
         })
 
@@ -641,21 +585,19 @@ describe('CourseOffering', () => {
         .send({
           termId: plannedTerm.id,
           courseId: courseOne.id,
-          roomId: roomOne.id,
           name: 'A3',
         })
       expect(missingOffering.statusCode).toBe(404)
 
-      const missingRoom = await request(app.getHttpServer())
+      const missingCourse = await request(app.getHttpServer())
         .put(`/course-offerings/${createdOffering.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           termId: plannedTerm.id,
-          courseId: courseOne.id,
-          roomId: 'not-found',
+          courseId: 'not-found',
           name: 'A3',
         })
-      expect(missingRoom.statusCode).toBe(404)
+      expect(missingCourse.statusCode).toBe(404)
     })
 
     it('should return 422 when fields are invalid', async () => {
@@ -665,7 +607,6 @@ describe('CourseOffering', () => {
         .send({
           termId: '',
           courseId: '',
-          roomId: '',
           name: '',
         })
 
@@ -674,7 +615,7 @@ describe('CourseOffering', () => {
         (e: { property: string }) => e.property,
       )
       expect(props).toEqual(
-        expect.arrayContaining(['termId', 'courseId', 'roomId', 'name']),
+        expect.arrayContaining(['termId', 'courseId', 'name']),
       )
     })
 
@@ -684,7 +625,6 @@ describe('CourseOffering', () => {
         .send({
           termId: plannedTerm.id,
           courseId: courseOne.id,
-          roomId: roomOne.id,
           name: 'A3',
         })
 
@@ -698,7 +638,6 @@ describe('CourseOffering', () => {
         .send({
           termId: plannedTerm.id,
           courseId: courseOne.id,
-          roomId: roomOne.id,
           name: 'A3',
         })
 
@@ -717,7 +656,6 @@ describe('CourseOffering', () => {
         .send({
           termId: plannedTerm.id,
           courseId: courseOne.id,
-          roomId: roomOne.id,
           name: 'A1',
         })
       toBeDeleted = res.body.data

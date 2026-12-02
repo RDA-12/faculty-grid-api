@@ -37,7 +37,6 @@ describe('CourseOfferingController', () => {
     id: 'offering-id',
     termId: 'term-id',
     courseId: 'course-id',
-    roomId: 'room-id',
     name: 'A1',
   })
   const paginatedResult = new PaginatedResult({
@@ -123,13 +122,11 @@ describe('CourseOfferingController', () => {
     const createRequest = new CreateCourseOfferingDTO({
       termId: 'term-id',
       courseId: 'course-id',
-      roomId: 'room-id',
       name: 'A1',
     })
     const params = new CreateCourseOfferingParams({
       termId: createRequest.termId,
       courseId: createRequest.courseId,
-      roomId: createRequest.roomId,
       name: createRequest.name,
       createdBy: user.id,
     })
@@ -181,7 +178,6 @@ describe('CourseOfferingController', () => {
         pageSize: 5,
         termId: 'term-id',
         courseId: 'course-id',
-        roomId: 'room-id',
         search: 'A1',
       })
 
@@ -193,7 +189,6 @@ describe('CourseOfferingController', () => {
           pageSize: 5,
           termId: 'term-id',
           courseId: 'course-id',
-          roomId: 'room-id',
           search: 'A1',
         }),
       )
@@ -260,14 +255,12 @@ describe('CourseOfferingController', () => {
     const updateRequest = new UpdateCourseOfferingDTO({
       termId: 'term-id',
       courseId: 'course-id',
-      roomId: 'room-id',
       name: 'A2',
     })
     const params = new UpdateCourseOfferingParams({
       id: 'offering-id',
       termId: updateRequest.termId,
       courseId: updateRequest.courseId,
-      roomId: updateRequest.roomId,
       name: updateRequest.name,
     })
 

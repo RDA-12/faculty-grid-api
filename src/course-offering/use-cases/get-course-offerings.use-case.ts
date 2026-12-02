@@ -11,19 +11,16 @@ export class GetCourseOfferingsParams extends Pagination {
     pageSize,
     termId,
     courseId,
-    roomId,
     search,
   }: Partial<GetCourseOfferingsParams>) {
     super({ page, pageSize })
     this.termId = termId
     this.courseId = courseId
-    this.roomId = roomId
     this.search = search
   }
 
   readonly termId?: string
   readonly courseId?: string
-  readonly roomId?: string
   readonly search?: string
 }
 

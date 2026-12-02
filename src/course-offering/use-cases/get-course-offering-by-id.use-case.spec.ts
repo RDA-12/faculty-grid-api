@@ -10,7 +10,6 @@ describe('GetCourseOfferingByIdUseCase', () => {
     id: 'offering-id',
     termId: 'term-id',
     courseId: 'course-id',
-    roomId: 'room-id',
     name: 'A1',
   })
   let courseOfferingRepository: {

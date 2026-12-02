@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common'
 import { AcademicCalendarModule } from '../academic-calendar/academic-calendar.module.js'
 import { CourseModule } from '../course/course.module.js'
-import { FacilityModule } from '../facility/facility.module.js'
 import { CourseOfferingController } from './controllers/course-offering.controller.js'
 import { CourseOfferingRepository } from './repositories/course-offering.repository.js'
 import { CreateCourseOfferingUseCase } from './use-cases/create-course-offering.use-case.js'
@@ -14,7 +13,7 @@ import { DeleteCourseOfferingUseCase } from './use-cases/delete-course-offering.
  * Handle term-scoped course offerings
  */
 @Module({
-  imports: [AcademicCalendarModule, CourseModule, FacilityModule],
+  imports: [AcademicCalendarModule, CourseModule],
   controllers: [CourseOfferingController],
   providers: [
     CourseOfferingRepository,

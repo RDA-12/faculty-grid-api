@@ -66,7 +66,7 @@ export class CourseOfferingController {
   })
   @ApiFailedResponse({
     status: 404,
-    description: 'Term, course, or room cannot be found',
+    description: 'Term or course cannot be found',
   })
   @ApiFailedResponse({
     status: 409,
@@ -90,7 +90,6 @@ export class CourseOfferingController {
       new CreateCourseOfferingParams({
         termId: body.termId,
         courseId: body.courseId,
-        roomId: body.roomId,
         name: body.name,
         createdBy: user.id,
       }),
@@ -173,7 +172,7 @@ export class CourseOfferingController {
   })
   @ApiFailedResponse({
     status: 404,
-    description: 'Course offering, term, course, or room cannot be found',
+    description: 'Course offering, term, or course cannot be found',
   })
   @ApiFailedResponse({
     status: 409,
@@ -199,7 +198,6 @@ export class CourseOfferingController {
         id,
         termId: body.termId,
         courseId: body.courseId,
-        roomId: body.roomId,
         name: body.name,
       }),
     )

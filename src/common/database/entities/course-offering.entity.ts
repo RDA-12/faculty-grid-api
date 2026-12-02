@@ -10,7 +10,6 @@ import { AutoIdTimestampCreatedBy } from './common.entity.js'
 import { CourseOffering } from '../../../course-offering/entities/course-offering.entity.js'
 import { TermDBEntity } from './term.entity.js'
 import { CourseDBEntity } from './course.entity.js'
-import { RoomDBEntity } from './room.entity.js'
 import type { CreateCourseOfferingParams } from '../../../course-offering/use-cases/create-course-offering.use-case.js'
 
 @Entity('course_offerings')
@@ -44,13 +43,6 @@ export class CourseOfferingDBEntity extends AutoIdTimestampCreatedBy {
   @JoinColumn({ name: 'course_id' })
   course: Relation<CourseDBEntity>
 
-  @Column({ name: 'room_id' })
-  roomId: string
-
-  @ManyToOne(() => RoomDBEntity, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'room_id' })
-  room: Relation<RoomDBEntity>
-
   @Column()
   name: string
 
@@ -59,7 +51,6 @@ export class CourseOfferingDBEntity extends AutoIdTimestampCreatedBy {
       id: this.id,
       termId: this.termId,
       courseId: this.courseId,
-      roomId: this.roomId,
       name: this.name,
     })
   }
@@ -68,7 +59,6 @@ export class CourseOfferingDBEntity extends AutoIdTimestampCreatedBy {
     return new CourseOfferingDBEntity({
       termId: params.termId,
       courseId: params.courseId,
-      roomId: params.roomId,
       name: params.name,
       createdBy: params.createdBy,
     })

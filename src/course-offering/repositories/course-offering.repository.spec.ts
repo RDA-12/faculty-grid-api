@@ -6,14 +6,11 @@ import { ProgramDBEntity } from '../../common/database/entities/program.entity.j
 import { CourseDBEntity } from '../../common/database/entities/course.entity.js'
 import { AcademicYearDBEntity } from '../../common/database/entities/academic-year.entity.js'
 import { TermDBEntity } from '../../common/database/entities/term.entity.js'
-import { BuildingDBEntity } from '../../common/database/entities/building.entity.js'
-import { RoomDBEntity } from '../../common/database/entities/room.entity.js'
 import { CourseOfferingDBEntity } from '../../common/database/entities/course-offering.entity.js'
 import { ProgramDegreeLevel } from '../../organization/entities/program.entity.js'
 import { CourseType } from '../../course/entities/course.entity.js'
 import { AcademicYearStatus } from '../../academic-calendar/entities/academic-year.entity.js'
 import { TermStatus } from '../../academic-calendar/entities/term.entity.js'
-import { RoomType } from '../../facility/entities/room.entity.js'
 import { createTestDataSource } from '../../../test/common/database/test-database.js'
 import { CourseOfferingRepository } from './course-offering.repository.js'
 import { CourseOffering } from '../entities/course-offering.entity.js'
@@ -37,8 +34,6 @@ describe('CourseOfferingRepository', () => {
   let courseTwoDb: CourseDBEntity
   let termOneDb: TermDBEntity
   let termTwoDb: TermDBEntity
-  let roomOneDb: RoomDBEntity
-  let roomTwoDb: RoomDBEntity
   let dataSource: DataSource
   let courseOfferingRepository: CourseOfferingRepository
 
@@ -130,31 +125,6 @@ describe('CourseOfferingRepository', () => {
       }),
     )
 
-    const buildingDb = await dataSource.manager.save(
-      new BuildingDBEntity({
-        name: 'Engineering Building A',
-        createdBy: userDb.id,
-      }),
-    )
-
-    roomOneDb = await dataSource.manager.save(
-      new RoomDBEntity({
-        buildingId: buildingDb.id,
-        name: 'Room 101',
-        type: RoomType.classroom,
-        createdBy: userDb.id,
-      }),
-    )
-
-    roomTwoDb = await dataSource.manager.save(
-      new RoomDBEntity({
-        buildingId: buildingDb.id,
-        name: 'Lab 201',
-        type: RoomType.lab,
-        createdBy: userDb.id,
-      }),
-    )
-
     courseOfferingRepository = moduleRef.get(CourseOfferingRepository)
   })
 
@@ -169,7 +139,6 @@ describe('CourseOfferingRepository', () => {
       const params = new CreateCourseOfferingParams({
         termId: termOneDb.id,
         courseId: courseOneDb.id,
-        roomId: roomOneDb.id,
         name: 'A1',
         createdBy: userDb.id,
       })
@@ -180,7 +149,6 @@ describe('CourseOfferingRepository', () => {
       expect(result.data).toMatchObject({
         termId: params.termId,
         courseId: params.courseId,
-        roomId: params.roomId,
         name: params.name,
       })
 
@@ -189,7 +157,6 @@ describe('CourseOfferingRepository', () => {
       })
       expect(row?.termId).toBe(params.termId)
       expect(row?.courseId).toBe(params.courseId)
-      expect(row?.roomId).toBe(params.roomId)
       expect(row?.name).toBe(params.name)
       expect(row?.createdBy).toBe(userDb.id)
     })
@@ -199,7 +166,6 @@ describe('CourseOfferingRepository', () => {
         new CreateCourseOfferingParams({
           termId: termOneDb.id,
           courseId: courseOneDb.id,
-          roomId: roomOneDb.id,
           name: 'A1',
           createdBy: userDb.id,
         }),
@@ -209,7 +175,6 @@ describe('CourseOfferingRepository', () => {
         new CreateCourseOfferingParams({
           termId: termOneDb.id,
           courseId: courseOneDb.id,
-          roomId: roomTwoDb.id,
           name: 'A2',
           createdBy: userDb.id,
         }),
@@ -219,7 +184,6 @@ describe('CourseOfferingRepository', () => {
       expect(result.data).toMatchObject({
         termId: termOneDb.id,
         courseId: courseOneDb.id,
-        roomId: roomTwoDb.id,
         name: 'A2',
       })
     })
@@ -229,7 +193,6 @@ describe('CourseOfferingRepository', () => {
         new CreateCourseOfferingParams({
           termId: termOneDb.id,
           courseId: courseOneDb.id,
-          roomId: roomOneDb.id,
           name: 'A1',
           createdBy: userDb.id,
         }),
@@ -239,7 +202,6 @@ describe('CourseOfferingRepository', () => {
         new CreateCourseOfferingParams({
           termId: termOneDb.id,
           courseId: courseTwoDb.id,
-          roomId: roomOneDb.id,
           name: 'A1',
           createdBy: userDb.id,
         }),
@@ -250,7 +212,6 @@ describe('CourseOfferingRepository', () => {
         new CreateCourseOfferingParams({
           termId: termTwoDb.id,
           courseId: courseOneDb.id,
-          roomId: roomOneDb.id,
           name: 'A1',
           createdBy: userDb.id,
         }),
@@ -262,7 +223,6 @@ describe('CourseOfferingRepository', () => {
       const params = new CreateCourseOfferingParams({
         termId: termOneDb.id,
         courseId: courseOneDb.id,
-        roomId: roomOneDb.id,
         name: 'A1',
         createdBy: userDb.id,
       })
@@ -283,7 +243,6 @@ describe('CourseOfferingRepository', () => {
       const params = new CreateCourseOfferingParams({
         termId: termOneDb.id,
         courseId: courseOneDb.id,
-        roomId: roomOneDb.id,
         name: 'A1',
         createdBy: userDb.id,
       })
@@ -297,7 +256,6 @@ describe('CourseOfferingRepository', () => {
       expect(second.data).toMatchObject({
         termId: params.termId,
         courseId: params.courseId,
-        roomId: params.roomId,
         name: params.name,
       })
     })
@@ -306,7 +264,6 @@ describe('CourseOfferingRepository', () => {
       const params = new CreateCourseOfferingParams({
         termId: 'not-found',
         courseId: courseOneDb.id,
-        roomId: roomOneDb.id,
         name: 'A1',
         createdBy: userDb.id,
       })
@@ -316,7 +273,7 @@ describe('CourseOfferingRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(
           new NotFoundException(
-            'Semester, mata kuliah, ruangan, atau pengguna tidak ditemukan.',
+            'Semester, mata kuliah, atau pengguna tidak ditemukan.',
           ),
         ),
       )
@@ -332,19 +289,16 @@ describe('CourseOfferingRepository', () => {
         {
           termId: termOneDb.id,
           courseId: courseOneDb.id,
-          roomId: roomOneDb.id,
           name: 'A1',
         },
         {
           termId: termOneDb.id,
           courseId: courseTwoDb.id,
-          roomId: roomTwoDb.id,
           name: 'B1',
         },
         {
           termId: termTwoDb.id,
           courseId: courseOneDb.id,
-          roomId: roomOneDb.id,
           name: 'A2',
         },
       ]
@@ -397,7 +351,7 @@ describe('CourseOfferingRepository', () => {
       )
     })
 
-    it('should filter by termId, courseId, roomId, and search', async () => {
+    it('should filter by termId, courseId, and search', async () => {
       const byTerm = await courseOfferingRepository.getAll(
         new GetCourseOfferingsParams({ termId: termTwoDb.id }),
       )
@@ -407,11 +361,6 @@ describe('CourseOfferingRepository', () => {
         new GetCourseOfferingsParams({ courseId: courseTwoDb.id }),
       )
       expect(byCourse.data?.data).toStrictEqual([expected[1]])
-
-      const byRoom = await courseOfferingRepository.getAll(
-        new GetCourseOfferingsParams({ roomId: roomTwoDb.id }),
-      )
-      expect(byRoom.data?.data).toStrictEqual([expected[1]])
 
       const bySearch = await courseOfferingRepository.getAll(
         new GetCourseOfferingsParams({ search: 'A1' }),
@@ -428,7 +377,6 @@ describe('CourseOfferingRepository', () => {
         new CourseOfferingDBEntity({
           termId: termOneDb.id,
           courseId: courseOneDb.id,
-          roomId: roomOneDb.id,
           name: 'A1',
           createdBy: userDb.id,
         }),
@@ -461,7 +409,6 @@ describe('CourseOfferingRepository', () => {
         new CourseOfferingDBEntity({
           termId: termOneDb.id,
           courseId: courseOneDb.id,
-          roomId: roomOneDb.id,
           name: 'A1',
           createdBy: userDb.id,
         }),
@@ -470,7 +417,6 @@ describe('CourseOfferingRepository', () => {
         new CourseOfferingDBEntity({
           termId: termOneDb.id,
           courseId: courseOneDb.id,
-          roomId: roomTwoDb.id,
           name: 'A2',
           createdBy: userDb.id,
         }),
@@ -483,7 +429,6 @@ describe('CourseOfferingRepository', () => {
           id: savedOffering.id,
           termId: termTwoDb.id,
           courseId: courseTwoDb.id,
-          roomId: roomTwoDb.id,
           name: 'B1',
         }),
       )
@@ -494,7 +439,6 @@ describe('CourseOfferingRepository', () => {
             id: savedOffering.id,
             termId: termTwoDb.id,
             courseId: courseTwoDb.id,
-            roomId: roomTwoDb.id,
             name: 'B1',
           }),
         ),
@@ -505,7 +449,6 @@ describe('CourseOfferingRepository', () => {
       })
       expect(row?.termId).toBe(termTwoDb.id)
       expect(row?.courseId).toBe(courseTwoDb.id)
-      expect(row?.roomId).toBe(roomTwoDb.id)
       expect(row?.name).toBe('B1')
     })
 
@@ -514,8 +457,7 @@ describe('CourseOfferingRepository', () => {
         new UpdateCourseOfferingParams({
           id: savedOffering.id,
           termId: savedOffering.termId,
-          courseId: savedOffering.courseId,
-          roomId: roomTwoDb.id,
+          courseId: courseTwoDb.id,
           name: savedOffering.name,
         }),
       )
@@ -525,8 +467,7 @@ describe('CourseOfferingRepository', () => {
           new CourseOffering({
             id: savedOffering.id,
             termId: savedOffering.termId,
-            courseId: savedOffering.courseId,
-            roomId: roomTwoDb.id,
+            courseId: courseTwoDb.id,
             name: savedOffering.name,
           }),
         ),
@@ -539,7 +480,6 @@ describe('CourseOfferingRepository', () => {
           id: savedOffering.id,
           termId: otherOffering.termId,
           courseId: otherOffering.courseId,
-          roomId: roomOneDb.id,
           name: otherOffering.name,
         }),
       )
@@ -559,7 +499,6 @@ describe('CourseOfferingRepository', () => {
           id: 'not-found',
           termId: termOneDb.id,
           courseId: courseOneDb.id,
-          roomId: roomOneDb.id,
           name: 'A3',
         }),
       )
@@ -576,17 +515,14 @@ describe('CourseOfferingRepository', () => {
         new UpdateCourseOfferingParams({
           id: savedOffering.id,
           termId: termOneDb.id,
-          courseId: courseOneDb.id,
-          roomId: 'not-found',
+          courseId: 'not-found',
           name: 'A3',
         }),
       )
 
       expect(result).toStrictEqual(
         AppResult.failed(
-          new NotFoundException(
-            'Semester, mata kuliah, atau ruangan tidak ditemukan.',
-          ),
+          new NotFoundException('Semester atau mata kuliah tidak ditemukan.'),
         ),
       )
     })
@@ -600,7 +536,6 @@ describe('CourseOfferingRepository', () => {
         new CourseOfferingDBEntity({
           termId: termOneDb.id,
           courseId: courseOneDb.id,
-          roomId: roomOneDb.id,
           name: 'A1',
           createdBy: userDb.id,
         }),

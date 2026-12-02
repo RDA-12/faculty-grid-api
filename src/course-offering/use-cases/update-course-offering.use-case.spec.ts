@@ -10,10 +10,8 @@ import {
   TermStatus,
 } from '../../academic-calendar/entities/term.entity.js'
 import { Course, CourseType } from '../../course/entities/course.entity.js'
-import { Room, RoomType } from '../../facility/entities/room.entity.js'
 import { GetTermByIdUseCase } from '../../academic-calendar/use-cases/get-term-by-id.use-case.js'
 import { GetCourseByIdUseCase } from '../../course/use-cases/get-course-by-id.use-case.js'
-import { GetRoomByIdUseCase } from '../../facility/use-cases/get-room-by-id.use-case.js'
 import { CourseOffering } from '../entities/course-offering.entity.js'
 import { CourseOfferingRepository } from '../repositories/course-offering.repository.js'
 import {
@@ -26,7 +24,6 @@ describe('UpdateCourseOfferingUseCase', () => {
     id: 'offering-id',
     termId: 'term-id',
     courseId: 'course-id',
-    roomId: 'room-id',
     name: 'A2',
   })
   const activeTerm = new Term({
@@ -62,24 +59,16 @@ describe('UpdateCourseOfferingUseCase', () => {
     courseType: CourseType.mandatory,
     programId: 'program-id',
   })
-  const room = new Room({
-    id: params.roomId,
-    buildingId: 'building-id',
-    name: 'Room 101',
-    type: RoomType.classroom,
-  })
   const courseOffering = new CourseOffering({
     id: params.id,
     termId: params.termId,
     courseId: params.courseId,
-    roomId: params.roomId,
     name: params.name,
   })
 
   let courseOfferingRepository: { update: ReturnType<typeof vi.fn> }
   let getTermByIdUseCase: { execute: ReturnType<typeof vi.fn> }
   let getCourseByIdUseCase: { execute: ReturnType<typeof vi.fn> }
-  let getRoomByIdUseCase: { execute: ReturnType<typeof vi.fn> }
   let updateCourseOfferingUseCase: UpdateCourseOfferingUseCase
 
   beforeEach(async () => {
@@ -105,12 +94,6 @@ describe('UpdateCourseOfferingUseCase', () => {
             execute: vi.fn().mockResolvedValue(AppResult.success(course)),
           },
         },
-        {
-          provide: GetRoomByIdUseCase,
-          useValue: {
-            execute: vi.fn().mockResolvedValue(AppResult.success(room)),
-          },
-        },
         UpdateCourseOfferingUseCase,
       ],
     }).compile()
@@ -118,7 +101,6 @@ describe('UpdateCourseOfferingUseCase', () => {
     courseOfferingRepository = moduleRef.get(CourseOfferingRepository)
     getTermByIdUseCase = moduleRef.get(GetTermByIdUseCase)
     getCourseByIdUseCase = moduleRef.get(GetCourseByIdUseCase)
-    getRoomByIdUseCase = moduleRef.get(GetRoomByIdUseCase)
     updateCourseOfferingUseCase = moduleRef.get(UpdateCourseOfferingUseCase)
   })
 
@@ -130,9 +112,6 @@ describe('UpdateCourseOfferingUseCase', () => {
     )
     expect(getCourseByIdUseCase.execute).toHaveBeenCalledExactlyOnceWith(
       params.courseId,
-    )
-    expect(getRoomByIdUseCase.execute).toHaveBeenCalledExactlyOnceWith(
-      params.roomId,
     )
     expect(courseOfferingRepository.update).toHaveBeenCalledExactlyOnceWith(
       params,
@@ -170,7 +149,7 @@ describe('UpdateCourseOfferingUseCase', () => {
     )
   })
 
-  it('should propagate NotFoundException when term, course, or room is missing', async () => {
+  it('should propagate NotFoundException when term or course is missing', async () => {
     const notFound = new NotFoundException('missing')
     vi.spyOn(getTermByIdUseCase, 'execute').mockResolvedValueOnce(
       AppResult.failed(notFound),
@@ -180,13 +159,6 @@ describe('UpdateCourseOfferingUseCase', () => {
     )
 
     vi.spyOn(getCourseByIdUseCase, 'execute').mockResolvedValueOnce(
-      AppResult.failed(notFound),
-    )
-    expect(await updateCourseOfferingUseCase.execute(params)).toStrictEqual(
-      AppResult.failed(notFound),
-    )
-
-    vi.spyOn(getRoomByIdUseCase, 'execute').mockResolvedValueOnce(
       AppResult.failed(notFound),
     )
     expect(await updateCourseOfferingUseCase.execute(params)).toStrictEqual(

@@ -49,7 +49,7 @@ export class CourseOfferingRepository {
         if (code === '23503') {
           return AppResult.failed(
             new NotFoundException(
-              'Semester, mata kuliah, ruangan, atau pengguna tidak ditemukan.',
+              'Semester, mata kuliah, atau pengguna tidak ditemukan.',
             ),
           )
         }
@@ -75,12 +75,6 @@ export class CourseOfferingRepository {
       this.logger.debug('filter course offerings by courseId')
       query.andWhere('course_offerings.course_id = :courseId', {
         courseId: params.courseId,
-      })
-    }
-    if (params?.roomId) {
-      this.logger.debug('filter course offerings by roomId')
-      query.andWhere('course_offerings.room_id = :roomId', {
-        roomId: params.roomId,
       })
     }
     if (params?.search) {
@@ -143,7 +137,6 @@ export class CourseOfferingRepository {
       }
       courseOfferingDb.termId = params.termId
       courseOfferingDb.courseId = params.courseId
-      courseOfferingDb.roomId = params.roomId
       courseOfferingDb.name = params.name
       const updated = await this.repository.save(courseOfferingDb)
       this.logger.debug('course offering updated', { data: updated })
@@ -160,9 +153,7 @@ export class CourseOfferingRepository {
         }
         if (code === '23503') {
           return AppResult.failed(
-            new NotFoundException(
-              'Semester, mata kuliah, atau ruangan tidak ditemukan.',
-            ),
+            new NotFoundException('Semester atau mata kuliah tidak ditemukan.'),
           )
         }
       }

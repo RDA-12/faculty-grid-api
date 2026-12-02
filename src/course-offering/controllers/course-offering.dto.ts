@@ -20,11 +20,6 @@ export class CreateCourseOfferingDTO {
   @IsNotEmpty()
   courseId: string
 
-  @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
-  roomId: string
-
   @ApiProperty({ example: 'A1' })
   @IsString()
   @IsNotEmpty()
@@ -47,11 +42,6 @@ export class UpdateCourseOfferingDTO {
   @IsString()
   @IsNotEmpty()
   courseId: string
-
-  @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
-  roomId: string
 
   @ApiProperty({ example: 'A2' })
   @IsString()
@@ -77,10 +67,6 @@ export class CourseOfferingOut {
   @ApiProperty()
   @IsString()
   courseId: string
-
-  @ApiProperty()
-  @IsString()
-  roomId: string
 
   @ApiProperty({ example: 'A1' })
   @IsString()
@@ -114,14 +100,6 @@ export class CourseOfferingsQuery extends PaginationQuery {
   @IsString()
   @IsOptional()
   courseId?: string
-
-  @ApiProperty({
-    description: 'Filter course offerings by room ID',
-    required: false,
-  })
-  @IsString()
-  @IsOptional()
-  roomId?: string
 
   @ApiProperty({
     description: 'Filter course offerings by name',

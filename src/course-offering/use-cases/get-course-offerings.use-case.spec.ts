@@ -14,7 +14,6 @@ describe('GetCourseOfferingsUseCase', () => {
     id: 'offering-id',
     termId: 'term-id',
     courseId: 'course-id',
-    roomId: 'room-id',
     name: 'A1',
   })
   const paginatedResult = new PaginatedResult({
@@ -55,7 +54,6 @@ describe('GetCourseOfferingsUseCase', () => {
       pageSize: 5,
       termId: 'term-id',
       courseId: 'course-id',
-      roomId: 'room-id',
       search: 'A1',
     })
 
