@@ -1,8 +1,8 @@
-import { User, UserContructor } from '../../user/entities/user.entity.js'
-import { Role } from './role.entity.js'
+import { User, type UserContructor } from '../../user/entities/user.entity.js'
+import { Role, type UserRole } from './role.entity.js'
 
 type AuthzUserConstructor = {
-  roles: Role[]
+  roles: UserRole[]
 } & UserContructor
 
 /**
@@ -18,9 +18,25 @@ export class AuthzUser extends User {
     this.roles = roles
   }
 
-  readonly roles: Role[]
+  readonly roles: UserRole[]
 
   isA(role: Role): boolean {
-    return this.roles.includes(role)
+    return this.roles.some((it) => it.role === role)
+  }
+
+  isAdminFaculty(facultyId?: string): boolean {
+    return this.roles.some(
+      (it) =>
+        it.role === Role.adminFaculty &&
+        (facultyId === undefined || it.facultyId === facultyId),
+    )
+  }
+
+  isAdminProgram(programId?: string): boolean {
+    return this.roles.some(
+      (it) =>
+        it.role === Role.adminProgram &&
+        (programId === undefined || it.programId === programId),
+    )
   }
 }

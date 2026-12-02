@@ -1,14 +1,14 @@
 import { Test } from '@nestjs/testing'
 import { AppResult } from '../../common/app-result.js'
 import { AppException } from '../../common/app-exception.js'
-import { Role, UserRoles } from '../entities/role.entity.js'
+import { Role, UserRole, UserRoles } from '../entities/role.entity.js'
 import { UserRoleRepository } from '../repositories/user-role.repository.js'
 import { GetRolesByUserIdUseCase } from './get-roles-by-user-id.use-case.js'
 
 describe('GetRolesByUserIdUseCase', () => {
   const userRoles = new UserRoles({
     userId: 'userId',
-    roles: [Role.admin],
+    roles: [new UserRole({ role: Role.admin })],
   })
   let userRoleRepository: {
     getByUserId: ReturnType<typeof vi.fn>

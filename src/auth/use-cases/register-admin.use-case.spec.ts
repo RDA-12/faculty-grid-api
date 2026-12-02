@@ -13,7 +13,7 @@ import {
   CreateUserUseCase,
 } from '../../user/use-cases/create-user.use-case.js'
 import { AppException } from '../../common/app-exception.js'
-import { Role, UserRoles } from '../../authz/entities/role.entity.js'
+import { Role, UserRole, UserRoles } from '../../authz/entities/role.entity.js'
 import {
   AssignRoleParams,
   AssignRoleUseCase,
@@ -36,7 +36,7 @@ describe('RegisterAdminUseCase', () => {
   })
   const userRoles = new UserRoles({
     userId: user.id,
-    roles: [Role.admin],
+    roles: [new UserRole({ role: Role.admin })],
   })
   let credentialRepository = {
     save: vi.fn().mockResolvedValue(AppResult.success(creds)),

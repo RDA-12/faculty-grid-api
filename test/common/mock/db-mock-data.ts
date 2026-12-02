@@ -4,7 +4,7 @@ import { TestingModule } from '@nestjs/testing'
 import { PasswordHasher } from '@nestjs/authentication'
 import { UserCredentialDBEntity } from '../../../src/common/database/entities/user-credential.entity.js'
 import { UserRoleDBEntity } from '../../../src/common/database/entities/user-role.entity.js'
-import { Role } from '../../../src/authz/entities/role.entity.js'
+import { Role, UserRole } from '../../../src/authz/entities/role.entity.js'
 import { AuthzUser } from '../../../src/authz/entities/authz-user.js'
 
 export const USER_EMAIL = 'email@email.com'
@@ -39,6 +39,6 @@ export async function createUserMock(
     id: userDb.id,
     name: userDb.name,
     email: userDb.email,
-    roles: [Role.admin],
+    roles: [new UserRole({ role: Role.admin })],
   })
 }

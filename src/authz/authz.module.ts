@@ -18,9 +18,11 @@ import { TermPolicy } from '../academic-calendar/policies/term.policy.js'
 import { BuildingPolicy } from '../facility/policies/building.policy.js'
 import { RoomPolicy } from '../facility/policies/room.policy.js'
 import { CourseOfferingPolicy } from '../course-offering/policies/course-offering.policy.js'
+import { OrganizationModule } from '../organization/organization.module.js'
 
 @Module({
   imports: [
+    OrganizationModule,
     AuthorizationModule.forRootAsync({
       imports: [AuthzModule],
       policies: [

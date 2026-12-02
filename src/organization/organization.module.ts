@@ -46,6 +46,6 @@ import { DeleteTitleUseCase } from './user-cases/delete-title.use-case.js'
     UpdateTitleUseCase,
     DeleteTitleUseCase,
   ],
-  exports: [GetTitleByIdUseCase],
+  exports: [GetTitleByIdUseCase, GetFacultyByIdUseCase, GetProgramByIdUseCase],
 })
 export class OrganizationModule {}
