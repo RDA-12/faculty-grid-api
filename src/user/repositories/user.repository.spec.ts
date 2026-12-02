@@ -84,6 +84,23 @@ describe('UserRepository', () => {
         ),
       )
     })
+
+    it('should allow saving same email after previous user is soft-deleted', async () => {
+      const firstResult = await userRespository.save(params)
+      expect(firstResult.data).not.toBeNull()
+
+      const existing = await dataSource.manager.findOneBy(UserDBEntity, {
+        id: firstResult.data!.id,
+      })
+      await dataSource.manager.softRemove(existing!)
+
+      const secondResult = await userRespository.save(params)
+      expect(secondResult.exception).toBeNull()
+      expect(secondResult.data).toMatchObject({
+        name: params.name,
+        email: params.email,
+      })
+    })
   })
 
   describe('getByEmail', () => {
