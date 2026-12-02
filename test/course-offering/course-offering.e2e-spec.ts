@@ -25,9 +25,16 @@ describe('CourseOffering', () => {
   let archivedTerm: { id: string }
 
   const seedPrerequisites = async () => {
-    await dataSource.query(
-      `TRUNCATE TABLE "course_offerings", "terms", "academic_years", "courses", "programs", "faculties" RESTART IDENTITY CASCADE`,
-    )
+    for (const table of [
+      'course_offerings',
+      'terms',
+      'academic_years',
+      'courses',
+      'programs',
+      'faculties',
+    ]) {
+      await dataSource.query(`DELETE FROM "${table}"`)
+    }
 
     const facultyRes = await request(app.getHttpServer())
       .post('/faculties')

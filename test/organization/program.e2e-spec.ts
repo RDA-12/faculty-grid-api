@@ -122,9 +122,7 @@ describe('Program', () => {
     let expected: unknown[] = []
 
     beforeAll(async () => {
-      await dataSource.query(
-        `TRUNCATE TABLE "programs" RESTART IDENTITY CASCADE`,
-      )
+      await dataSource.query(`DELETE FROM "programs"`)
       for (var i = 0; i < 5; i++) {
         const response = await request(app.getHttpServer())
           .post('/programs')
@@ -230,9 +228,7 @@ describe('Program', () => {
     }
 
     beforeAll(async () => {
-      await dataSource.query(
-        `TRUNCATE TABLE "programs" RESTART IDENTITY CASCADE`,
-      )
+      await dataSource.query(`DELETE FROM "programs"`)
       const response = await request(app.getHttpServer())
         .post('/programs')
         .set('Authorization', `Bearer ${accessToken}`)
@@ -304,9 +300,7 @@ describe('Program', () => {
     })
 
     beforeEach(async () => {
-      await dataSource.query(
-        `TRUNCATE TABLE "programs" RESTART IDENTITY CASCADE`,
-      )
+      await dataSource.query(`DELETE FROM "programs"`)
       const response = await request(app.getHttpServer())
         .post('/programs')
         .set('Authorization', `Bearer ${accessToken}`)
@@ -434,9 +428,7 @@ describe('Program', () => {
     let toBeDeleted: { id: string }
 
     beforeAll(async () => {
-      await dataSource.query(
-        `TRUNCATE TABLE "programs" RESTART IDENTITY CASCADE`,
-      )
+      await dataSource.query(`DELETE FROM "programs"`)
     })
 
     beforeEach(async () => {
