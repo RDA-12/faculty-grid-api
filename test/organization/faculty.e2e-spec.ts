@@ -14,6 +14,10 @@ import {
   getAccessToken,
 } from '../helper.js'
 import { DataSource } from 'typeorm'
+import { UserDBEntity } from '../../src/common/database/entities/user.entity.js'
+import { UserRoleDBEntity } from '../../src/common/database/entities/user-role.entity.js'
+import { ProgramDegreeLevel } from '../../src/organization/entities/program.entity.js'
+import { Role } from '../../src/authz/entities/role.entity.js'
 
 describe('Faculty', () => {
   let accessToken: string
@@ -346,6 +350,69 @@ describe('Faculty', () => {
 
       expect(response.statusCode).toBe(204)
       expect(response.body).toStrictEqual({})
+    })
+
+    it('should soft-delete faculty-scoped and child program-scoped user_roles while keeping unrelated roles active', async () => {
+      const programRes = await request(app.getHttpServer())
+        .post('/programs')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Child Program',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: toBeDeleted.id,
+        })
+      const childProgram = programRes.body.data as { id: string }
+
+      const scopedUser = await dataSource.manager.save(
+        dataSource.manager.create(UserDBEntity, {
+          name: 'Scoped User',
+          email: 'scoped-faculty-user@email.com',
+        }),
+      )
+      await dataSource.manager.save([
+        dataSource.manager.create(UserRoleDBEntity, {
+          userId: scopedUser.id,
+          role: Role.adminFaculty,
+          facultyId: toBeDeleted.id,
+          programId: null,
+        }),
+        dataSource.manager.create(UserRoleDBEntity, {
+          userId: scopedUser.id,
+          role: Role.adminProgram,
+          facultyId: null,
+          programId: childProgram.id,
+        }),
+      ])
+
+      const response = await request(app.getHttpServer())
+        .delete(`/faculties/${toBeDeleted.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(204)
+
+      const activeScopedRoles = await dataSource.manager.findBy(
+        UserRoleDBEntity,
+        { userId: scopedUser.id },
+      )
+      expect(activeScopedRoles).toHaveLength(0)
+
+      const deletedScopedRoles = await dataSource.manager.find(
+        UserRoleDBEntity,
+        {
+          where: { userId: scopedUser.id },
+          withDeleted: true,
+        },
+      )
+      expect(deletedScopedRoles).toHaveLength(2)
+      for (const role of deletedScopedRoles) {
+        expect(role.deletedAt).not.toBeNull()
+      }
+
+      const activeAdminRole = await dataSource.manager.findOneBy(
+        UserRoleDBEntity,
+        { role: Role.admin },
+      )
+      expect(activeAdminRole).not.toBeNull()
     })
 
     it('should return 204 when deleting non-existing faculty', async () => {

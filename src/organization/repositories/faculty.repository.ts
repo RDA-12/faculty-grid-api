@@ -122,11 +122,16 @@ export class FacultyRepository {
   }
 
   async deleteById(id: string): Promise<AppResult<null>> {
-    this.logger.debug('start get faculty with its programs', { id })
+    this.logger.debug('start get faculty with its programs and user roles', {
+      id,
+    })
     const facultyDb = await this.repository.findOne({
       where: { id: id },
       relations: {
-        programs: true,
+        programs: {
+          userRoles: true,
+        },
+        userRoles: true,
       },
     })
     if (!facultyDb) {
