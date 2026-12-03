@@ -281,7 +281,7 @@ describe('User', () => {
       excpectResponseInvalidAuth(response)
     })
 
-    it('should return 200 with correct user', async () => {
+    it('should return 200 with correct user and roles', async () => {
       const response = await request(app.getHttpServer())
         .get('/users/me')
         .set('Authorization', `Bearer ${accessToken}`)
@@ -294,8 +294,47 @@ describe('User', () => {
           id: user.id,
           name: user.name,
           email: user.email,
+          roles: [
+            {
+              role: Role.admin,
+              facultyId: null,
+              programId: null,
+            },
+          ],
         },
       })
+    })
+
+    it('should return 200 with all scoped roles matching GET /users shape', async () => {
+      const loginResult = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: multiRoleUser.email,
+          password: nonAdminPassword,
+        })
+      const multiRoleToken = loginResult.body.data.accessToken
+
+      const response = await request(app.getHttpServer())
+        .get('/users/me')
+        .set('Authorization', `Bearer ${multiRoleToken}`)
+        .send()
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body).toMatchObject({
+        status: 200,
+        data: {
+          id: multiRoleUser.id,
+          name: multiRoleUser.name,
+          email: multiRoleUser.email,
+        },
+      })
+      expect(response.body.data.roles).toHaveLength(2)
+      expect(response.body.data.roles).toEqual(
+        expect.arrayContaining([
+          { role: Role.adminFaculty, facultyId: faculty1.id, programId: null },
+          { role: Role.adminProgram, facultyId: null, programId: program1.id },
+        ]),
+      )
     })
   })
 

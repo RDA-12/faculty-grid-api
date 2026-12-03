@@ -1,34 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { IsEnum, IsOptional, IsString } from 'class-validator'
-import type { User } from '../entities/user.entity.js'
 import { Role, type UserRole } from '../../authz/entities/role.entity.js'
 import type { AuthzUser } from '../../authz/entities/authz-user.js'
 import { PaginationQuery } from '../../common/pagination.js'
-
-export class UserOut {
-  constructor({ id, name, email }: Required<UserOut>) {
-    this.id = id
-    this.name = name
-    this.email = email
-  }
-
-  @ApiProperty()
-  readonly id: string
-
-  @ApiProperty()
-  readonly name: string
-
-  @ApiProperty()
-  readonly email: string
-
-  static fromUser(user: User) {
-    return new UserOut({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-    })
-  }
-}
 
 export class UserRoleOut {
   constructor({ role, facultyId, programId }: Required<UserRoleOut>) {

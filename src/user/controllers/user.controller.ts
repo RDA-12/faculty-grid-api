@@ -9,15 +9,15 @@ import {
   Query,
 } from '@nestjs/common'
 import type { User } from '../entities/user.entity.js'
+import type { AuthzUser } from '../../authz/entities/authz-user.js'
 import {
   ApiFailedResponse,
   ApiInvalidRequestResponse,
   ApiSuccessResponse,
 } from '../../common/app-response.js'
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger'
-import { UserOut, UsersQuery, UserWithRolesOut } from './user.dto.js'
+import { UsersQuery, UserWithRolesOut } from './user.dto.js'
 import { AppResult } from '../../common/app-result.js'
-import { Can } from '@nestjs/authorization'
 import { Anyone } from '../../authz/decorators/anyone.decorator.js'
 import { RequiredPermisson } from '../../authz/decorators/required-permission.decorator.js'
 import { PaginatedResult } from '../../common/pagination.js'
@@ -75,21 +75,17 @@ export class UserController {
 
   @ApiSuccessResponse({
     status: 200,
-    model: UserOut,
+    model: UserWithRolesOut,
     description: 'Successfully get current user',
   })
-  @ApiFailedResponse({
-    status: 401,
-    description: 'Token is expired/revoked/invalid',
-  })
-  @Can.Anyone()
+  @Anyone()
   @Get('me')
-  getMe(@CurrentUser() user: User) {
+  getMe(@CurrentUser() user: AuthzUser): AppResult<UserWithRolesOut> {
     this.logger.debug(
       'delegating get current user to AuthenticationModule from nestjs',
       { user },
     )
-    return AppResult.success(UserOut.fromUser(user))
+    return AppResult.success(UserWithRolesOut.fromAuthzUser(user))
   }
 
   @ApiNoContentResponse({ description: 'User successfully deleted' })

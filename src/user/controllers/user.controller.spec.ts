@@ -1,7 +1,7 @@
 import { Test } from '@nestjs/testing'
 import { User } from '../entities/user.entity.js'
 import { UserController } from './user.controller.js'
-import { UserOut, UsersQuery, UserWithRolesOut } from './user.dto.js'
+import { UsersQuery, UserWithRolesOut } from './user.dto.js'
 import { AppResult } from '../../common/app-result.js'
 import { AppException } from '../../common/app-exception.js'
 import { PaginatedResult, PaginationResult } from '../../common/pagination.js'
@@ -32,7 +32,6 @@ describe('UserController', () => {
     data: [authzUser],
     pagination: new PaginationResult({ page: 1, pageSize: 10, total: 1 }),
   })
-  const userOut = UserOut.fromUser(user)
   let getUsersUseCase: { execute: ReturnType<typeof vi.fn> }
   let deleteUserUseCase: { execute: ReturnType<typeof vi.fn> }
   let userController: UserController
@@ -108,10 +107,12 @@ describe('UserController', () => {
   })
 
   describe('getMe', () => {
-    it('should returns UserOut from provided User', () => {
-      const result = userController.getMe(user)
+    it('should return UserWithRolesOut from provided AuthzUser', () => {
+      const result = userController.getMe(authzUser)
 
-      expect(result).toStrictEqual(AppResult.success(userOut))
+      expect(result).toStrictEqual(
+        AppResult.success(UserWithRolesOut.fromAuthzUser(authzUser)),
+      )
     })
   })
 
