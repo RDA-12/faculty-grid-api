@@ -25,6 +25,7 @@ import { ProgramDBEntity } from '../../src/common/database/entities/program.enti
 import { ProgramDegreeLevel } from '../../src/organization/entities/program.entity.js'
 import { UserDBEntity } from '../../src/common/database/entities/user.entity.js'
 import { Role } from '../../src/authz/entities/role.entity.js'
+import { RefreshTokenDBEntity } from '../../src/common/database/entities/refresh-token.entity.js'
 
 describe('Auth', () => {
   let userToken: UserToken
@@ -485,6 +486,119 @@ describe('Auth', () => {
       })
       expect(response.body.accessToken).not.toBe(userToken.accessToken)
       expect(response.body.refreshToken).not.toBe(userToken.refreshToken)
+    })
+  })
+
+  describe('/POST logout', () => {
+    const targetEmail = 'logout-target@university.ac.id'
+    const otherEmail = 'logout-other@university.ac.id'
+    const password = 'password1234'
+    let targetUserId: string
+    let targetAccessToken: string
+
+    beforeAll(async () => {
+      const targetRegisterRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${userToken.accessToken}`)
+        .send({
+          name: 'Logout Target',
+          email: targetEmail,
+          password,
+          roles: [{ role: Role.adminFaculty, facultyId: facultyDb.id }],
+        })
+      expect(targetRegisterRes.statusCode).toBe(201)
+      targetUserId = targetRegisterRes.body.data.id as string
+
+      const otherRegisterRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${userToken.accessToken}`)
+        .send({
+          name: 'Logout Other',
+          email: otherEmail,
+          password,
+          roles: [{ role: Role.adminFaculty, facultyId: facultyDb.id }],
+        })
+      expect(otherRegisterRes.statusCode).toBe(201)
+    })
+
+    it('should return 401 when auth header is missing', async () => {
+      const response = await request(app.getHttpServer()).post('/auth/logout')
+
+      excpectResponseMissingAuth(response)
+    })
+
+    it('should return 401 when auth header is invalid', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/auth/logout')
+        .set('Authorization', 'Bearer invalid')
+
+      excpectResponseInvalidAuth(response)
+    })
+
+    it('should return 204 and revoke all refresh tokens of the authenticated user without affecting other users', async () => {
+      const login1 = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: targetEmail, password })
+      expect(login1.statusCode).toBe(200)
+      const session1 = login1.body.data as UserToken
+      targetAccessToken = session1.accessToken
+
+      const login2 = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: targetEmail, password })
+      expect(login2.statusCode).toBe(200)
+      const session2 = login2.body.data as UserToken
+
+      const otherLogin = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: otherEmail, password })
+      expect(otherLogin.statusCode).toBe(200)
+      const otherSession = otherLogin.body.data as UserToken
+
+      const logoutResponse = await request(app.getHttpServer())
+        .post('/auth/logout')
+        .set('Authorization', `Bearer ${session1.accessToken}`)
+
+      expect(logoutResponse.statusCode).toBe(204)
+      expect(logoutResponse.text).toBe('')
+
+      const refresh1 = await request(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refreshToken: session1.refreshToken })
+      expect(refresh1.statusCode).toBe(401)
+      expect(refresh1.body).toMatchObject({
+        status: 401,
+        title: 'Refresh token tidak valid',
+      })
+
+      const refresh2 = await request(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refreshToken: session2.refreshToken })
+      expect(refresh2.statusCode).toBe(401)
+      expect(refresh2.body).toMatchObject({
+        status: 401,
+        title: 'Refresh token tidak valid',
+      })
+
+      const targetTokens = await dataSource.manager.find(RefreshTokenDBEntity, {
+        where: { userId: targetUserId },
+      })
+      expect(targetTokens.length).toBeGreaterThanOrEqual(2)
+      expect(targetTokens.every((token) => token.revoked)).toBe(true)
+
+      const otherRefresh = await request(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refreshToken: otherSession.refreshToken })
+      expect(otherRefresh.statusCode).toBe(200)
+    })
+
+    it('should be idempotent when called again with a valid access token', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/auth/logout')
+        .set('Authorization', `Bearer ${targetAccessToken}`)
+
+      expect(response.statusCode).toBe(204)
+      expect(response.text).toBe('')
     })
   })
 })

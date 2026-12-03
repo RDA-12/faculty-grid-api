@@ -84,6 +84,24 @@ export class JWT extends JwtBearerProvider<AuthzUser> {
     }
   }
 
+  async revokeAll(userId: string): Promise<AppResult<null>> {
+    try {
+      this.logger.debug(
+        'delegate revoking all user refresh tokens to TokenService from nestjs',
+        { userId },
+      )
+      await this.nestTokenService.revokeAll(userId)
+      this.logger.debug('all user refresh tokens revoked', { userId })
+      return AppResult.success(null)
+    } catch (error) {
+      this.logger.error(
+        `failed to revoke user refresh tokens: ${error as Error}`,
+        { error },
+      )
+      return AppResult.failed(new UnexpectedException(`${error as Error}`))
+    }
+  }
+
   async validate(claims: JwtClaims): Promise<AuthzUser | null | undefined> {
     if (!claims.sub) {
       this.logger.debug('user id not found within jwt claims', { claims })

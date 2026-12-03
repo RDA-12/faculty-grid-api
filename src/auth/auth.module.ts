@@ -14,6 +14,7 @@ import { AuthzModule } from '../authz/authz.module.js'
 import { RefreshAccessTokenUseCase } from './use-cases/refresh-access-token.use-case.js'
 import { OrganizationModule } from '../organization/organization.module.js'
 import { RegisterUserUseCase } from './use-cases/register-user.use-case.js'
+import { LogoutUseCase } from './use-cases/logout.use-case.js'
 
 /**
  * Handle user authentication
@@ -53,6 +54,7 @@ import { RegisterUserUseCase } from './use-cases/register-user.use-case.js'
     RegisterAdminUseCase,
     RegisterUserUseCase,
     RefreshAccessTokenUseCase,
+    LogoutUseCase,
   ],
 })
 export class AuthModule {}

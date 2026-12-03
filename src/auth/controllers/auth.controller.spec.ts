@@ -27,6 +27,7 @@ import {
 } from '../use-cases/register-user.use-case.js'
 import { AuthzUser } from '../../authz/entities/authz-user.js'
 import { Role, UserRole } from '../../authz/entities/role.entity.js'
+import { LogoutUseCase } from '../use-cases/logout.use-case.js'
 
 describe('AuthController', () => {
   const userToken = new UserToken({
@@ -50,6 +51,7 @@ describe('AuthController', () => {
   let registerAdminUseCase: { execute: ReturnType<typeof vi.fn> }
   let refreshAccessTokenUseCase: { execute: ReturnType<typeof vi.fn> }
   let registerUserUseCase: { execute: ReturnType<typeof vi.fn> }
+  let logoutUseCase: { execute: ReturnType<typeof vi.fn> }
   let authController: AuthController
 
   beforeAll(async () => {
@@ -81,6 +83,12 @@ describe('AuthController', () => {
           },
         },
         {
+          provide: LogoutUseCase,
+          useValue: {
+            execute: vi.fn().mockResolvedValue(AppResult.success(null)),
+          },
+        },
+        {
           provide: ConfigService,
           useValue: {},
         },
@@ -91,6 +99,7 @@ describe('AuthController', () => {
     registerAdminUseCase = moduleRef.get(RegisterAdminUseCase)
     refreshAccessTokenUseCase = moduleRef.get(RefreshAccessTokenUseCase)
     registerUserUseCase = moduleRef.get(RegisterUserUseCase)
+    logoutUseCase = moduleRef.get(LogoutUseCase)
 
     authController = moduleRef.get(AuthController)
   })
@@ -252,6 +261,33 @@ describe('AuthController', () => {
       const result = await authController.refreshAccessToken(
         refreshAccessTokenRequest,
       )
+
+      expect(result).toStrictEqual(AppResult.failed(e))
+    })
+  })
+
+  describe('logout', () => {
+    it('calls LogoutUseCase once', async () => {
+      await authController.logout(authzUser)
+
+      expect(logoutUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+        authzUser.id,
+      )
+    })
+
+    it('should return undefined when LogoutUseCase success', async () => {
+      const result = await authController.logout(authzUser)
+
+      expect(result).toBeUndefined()
+    })
+
+    it('should return failed when LogoutUseCase failed', async () => {
+      const e = AppException.test()
+      vi.spyOn(logoutUseCase, 'execute').mockResolvedValueOnce(
+        AppResult.failed(e),
+      )
+
+      const result = await authController.logout(authzUser)
 
       expect(result).toStrictEqual(AppResult.failed(e))
     })

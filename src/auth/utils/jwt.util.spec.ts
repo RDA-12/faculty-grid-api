@@ -33,6 +33,7 @@ describe('JWT', () => {
   let nestTokenService: {
     issue: ReturnType<typeof vi.fn>
     refresh: ReturnType<typeof vi.fn>
+    revokeAll: ReturnType<typeof vi.fn>
   }
   let getUserByIdUseCase: { execute: ReturnType<typeof vi.fn> }
   let jwt: JWT
@@ -45,6 +46,7 @@ describe('JWT', () => {
           useValue: {
             issue: vi.fn().mockResolvedValue(issuedToken),
             refresh: vi.fn().mockResolvedValue(issuedToken),
+            revokeAll: vi.fn().mockResolvedValue(undefined),
           },
         },
         {
@@ -176,6 +178,26 @@ describe('JWT', () => {
     it('should returns failed when TokenService.refresh failed', async () => {
       nestTokenService.refresh.mockRejectedValueOnce(new Error('error'))
       const result = await jwt.refresh(userToken.refreshToken)
+
+      expect(result).toStrictEqual(
+        AppResult.failed(new UnexpectedException('Error: error')),
+      )
+    })
+  })
+
+  describe('revokeAll', () => {
+    it('should return success with null when TokenService.revokeAll success', async () => {
+      const result = await jwt.revokeAll('userId')
+
+      expect(result).toStrictEqual(AppResult.success(null))
+      expect(nestTokenService.revokeAll).toHaveBeenCalledExactlyOnceWith(
+        'userId',
+      )
+    })
+
+    it('should return failed with UnexpectedException when TokenService.revokeAll failed', async () => {
+      nestTokenService.revokeAll.mockRejectedValueOnce(new Error('error'))
+      const result = await jwt.revokeAll('userId')
 
       expect(result).toStrictEqual(
         AppResult.failed(new UnexpectedException('Error: error')),

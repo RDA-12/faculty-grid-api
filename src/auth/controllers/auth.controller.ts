@@ -10,8 +10,8 @@ import {
   UserTokenOut,
 } from './auth.dto.js'
 import { AppResult } from '../../common/app-result.js'
-import { Public } from '@nestjs/authentication'
-import { ApiTags } from '@nestjs/swagger'
+import { CurrentUser, Public } from '@nestjs/authentication'
+import { ApiNoContentResponse, ApiTags } from '@nestjs/swagger'
 import {
   ApiFailedResponse,
   ApiInvalidRequestResponse,
@@ -30,6 +30,9 @@ import {
 import { RequiredPermisson } from '../../authz/decorators/required-permission.decorator.js'
 import { AuthPolicy } from '../policies/auth.policy.js'
 import { UserRole } from '../../authz/entities/role.entity.js'
+import { Anyone } from '../../authz/decorators/anyone.decorator.js'
+import type { AuthzUser } from '../../authz/entities/authz-user.js'
+import { LogoutUseCase } from '../use-cases/logout.use-case.js'
 
 /**
  * Manage request in and response out for auth path
@@ -42,6 +45,7 @@ export class AuthController {
     private readonly registerAdminUseCase: RegisterAdminUseCase,
     private readonly refreshAccessTokenUseCase: RefreshAccessTokenUseCase,
     private readonly registerUserUseCase: RegisterUserUseCase,
+    private readonly logoutUseCase: LogoutUseCase,
   ) {
     this.logger = new Logger('AuthController')
   }
@@ -192,5 +196,21 @@ export class AuthController {
     }
     this.logger.debug('access token refreshed')
     return AppResult.success(UserTokenOut.fromUserToken(result.data!))
+  }
+
+  @ApiNoContentResponse({ description: 'Logout success' })
+  @Anyone()
+  @Post('logout')
+  @HttpCode(204)
+  async logout(@CurrentUser() user: AuthzUser) {
+    this.logger.debug('delegating logout to LogoutUseCase', {
+      userId: user.id,
+    })
+    const result = await this.logoutUseCase.execute(user.id)
+    if (result.exception) {
+      this.logger.debug('logout failed', { error: result.exception })
+      return result
+    }
+    this.logger.debug('logout success')
   }
 }
