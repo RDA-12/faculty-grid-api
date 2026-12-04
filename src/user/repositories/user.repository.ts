@@ -4,6 +4,7 @@ import { User } from '../entities/user.entity.js'
 import type { CreateUserParams } from '../use-cases/create-user.use-case.js'
 import type { GetUsersParams } from '../use-cases/get-users.use-case.js'
 import type { UpdateUserParams } from '../use-cases/update-user.use-case.js'
+import type { UpdateMeParams } from '../use-cases/update-me.use-case.js'
 import { DataSource, QueryFailedError, type Repository } from 'typeorm'
 import { UserDBEntity } from '../../common/database/entities/user.entity.js'
 import { UserRoleDBEntity } from '../../common/database/entities/user-role.entity.js'
@@ -246,6 +247,51 @@ export class UserRepository {
         }
       }
       this.logger.error('failed to update user', { error })
+      return AppResult.failed(new UnexpectedException(`${error as Error}`))
+    }
+  }
+
+  async updateProfile(params: UpdateMeParams): Promise<AppResult<AuthzUser>> {
+    try {
+      this.logger.debug('start updating user profile', { params })
+      const userDb = await this.repository.findOne({
+        where: { id: params.id },
+        relations: { roles: true },
+      })
+      if (!userDb) {
+        this.logger.debug('user not found for profile update', {
+          id: params.id,
+        })
+        return AppResult.failed(
+          new NotFoundException('Pengguna tidak ditemukan.'),
+        )
+      }
+
+      const existingRoles = (userDb.roles ?? []).map((it) => it.toDomain())
+      userDb.name = params.name
+      userDb.email = params.email
+      const savedUser = await this.repository.save(userDb)
+      const updated = new AuthzUser({
+        id: savedUser.id,
+        name: savedUser.name,
+        email: savedUser.email,
+        roles: existingRoles,
+      })
+
+      this.logger.debug('user profile updated', { data: updated })
+      return AppResult.success(updated)
+    } catch (error) {
+      if (error instanceof QueryFailedError) {
+        const driverError = error.driverError as { code?: string } | undefined
+        if (driverError?.code === '23505') {
+          return AppResult.failed(
+            new AlreadyExistsException(
+              `Pengguna dengan email ${params.email} sudah terdaftar.`,
+            ),
+          )
+        }
+      }
+      this.logger.error('failed to update user profile', { error })
       return AppResult.failed(new UnexpectedException(`${error as Error}`))
     }
   }

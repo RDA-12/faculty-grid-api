@@ -131,6 +131,17 @@ export class UpdateUserRoleDTO {
   programId?: string | null
 }
 
+export class UpdateMeDTO {
+  @ApiProperty({ example: 'Budi Santoso' })
+  @IsString()
+  @IsNotEmpty()
+  name: string
+
+  @ApiProperty({ example: 'budi@university.ac.id' })
+  @IsEmail()
+  email: string
+}
+
 export class UpdateUserDTO {
   @ApiProperty({ example: 'Budi Santoso' })
   @IsString()

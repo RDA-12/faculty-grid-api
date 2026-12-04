@@ -19,7 +19,12 @@ import {
   ApiSuccessResponse,
 } from '../../common/app-response.js'
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger'
-import { UpdateUserDTO, UsersQuery, UserWithRolesOut } from './user.dto.js'
+import {
+  UpdateMeDTO,
+  UpdateUserDTO,
+  UsersQuery,
+  UserWithRolesOut,
+} from './user.dto.js'
 import { AppResult } from '../../common/app-result.js'
 import { Anyone } from '../../authz/decorators/anyone.decorator.js'
 import { RequiredPermisson } from '../../authz/decorators/required-permission.decorator.js'
@@ -29,6 +34,10 @@ import {
   GetUsersUseCase,
 } from '../use-cases/get-users.use-case.js'
 import { UserPolicy } from '../policies/user.policy.js'
+import {
+  UpdateMeParams,
+  UpdateMeUseCase,
+} from '../use-cases/update-me.use-case.js'
 import {
   UpdateUserParams,
   UpdateUserUseCase,
@@ -44,6 +53,7 @@ import {
 export class UserController {
   constructor(
     private readonly getUsersUseCase: GetUsersUseCase,
+    private readonly updateMeUseCase: UpdateMeUseCase,
     private readonly updateUserUseCase: UpdateUserUseCase,
     private readonly deleteUserUseCase: DeleteUserUseCase,
   ) {
@@ -94,6 +104,49 @@ export class UserController {
       { user },
     )
     return AppResult.success(UserWithRolesOut.fromAuthzUser(user))
+  }
+
+  @ApiSuccessResponse({
+    status: 200,
+    description: 'Current user updated successfully',
+    model: UserWithRolesOut,
+  })
+  @ApiFailedResponse({
+    status: 404,
+    description: 'User cannot be found',
+  })
+  @ApiFailedResponse({
+    status: 409,
+    description: 'Email already exists',
+  })
+  @ApiInvalidRequestResponse({
+    description: 'There are invalid properties within the request body',
+  })
+  @Anyone()
+  @Put('me')
+  async updateMe(
+    @CurrentUser() user: AuthzUser,
+    @Body() body: UpdateMeDTO,
+  ): Promise<AppResult<UserWithRolesOut>> {
+    this.logger.debug('delegating update current user to UpdateMeUseCase', {
+      id: user.id,
+      body,
+    })
+    const result = await this.updateMeUseCase.execute(
+      new UpdateMeParams({
+        id: user.id,
+        name: body.name,
+        email: body.email,
+      }),
+    )
+    if (result.exception) {
+      this.logger.debug('failed to update current user', {
+        error: result.exception,
+      })
+      return AppResult.failed(result.exception)
+    }
+    this.logger.debug('current user updated', { data: result.data })
+    return AppResult.success(UserWithRolesOut.fromAuthzUser(result.data!))
   }
 
   @ApiSuccessResponse({

@@ -819,4 +819,232 @@ describe('User', () => {
       )
     })
   })
+
+  describe('/PUT users/me', () => {
+    let accessToken: string
+    let nonAdminAccessToken: string
+
+    beforeEach(async () => {
+      const result = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: USER_EMAIL,
+          password: USER_PASSWORD,
+        })
+      accessToken = result.body.data.accessToken
+
+      const nonAdminResult = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: programAdminUser.email,
+          password: nonAdminPassword,
+        })
+      nonAdminAccessToken = nonAdminResult.body.data.accessToken
+    })
+
+    it('should return 401 when auth header is missing', async () => {
+      const response = await request(app.getHttpServer())
+        .put('/users/me')
+        .send({
+          name: 'Updated Name',
+          email: 'updated@university.ac.id',
+        })
+
+      excpectResponseMissingAuth(response)
+    })
+
+    it('should return 401 when auth header is invalid', async () => {
+      const response = await request(app.getHttpServer())
+        .put('/users/me')
+        .set('Authorization', 'Bearer invalid')
+        .send({
+          name: 'Updated Name',
+          email: 'updated@university.ac.id',
+        })
+
+      excpectResponseInvalidAuth(response)
+    })
+
+    it('should return 422 when name or email is invalid', async () => {
+      const response = await request(app.getHttpServer())
+        .put('/users/me')
+        .set('Authorization', `Bearer ${nonAdminAccessToken}`)
+        .send({
+          name: '',
+          email: 'not-an-email',
+        })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.errors).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ property: 'name' }),
+          expect.objectContaining({ property: 'email' }),
+        ]),
+      )
+    })
+
+    it('should return 409 when email collides with another active user', async () => {
+      const response = await request(app.getHttpServer())
+        .put('/users/me')
+        .set('Authorization', `Bearer ${nonAdminAccessToken}`)
+        .send({
+          name: 'Siti Updated',
+          email: multiRoleUser.email,
+        })
+
+      expect(response.statusCode).toBe(409)
+    })
+
+    it('should keep PUT /users/:id forbidden for non-admin even on own ID', async () => {
+      const response = await request(app.getHttpServer())
+        .put(`/users/${programAdminUser.id}`)
+        .set('Authorization', `Bearer ${nonAdminAccessToken}`)
+        .send({
+          name: 'Siti Self Admin Attempt',
+          email: programAdminUser.email,
+          roles: [{ role: Role.adminProgram, programId: program2.id }],
+        })
+
+      expect(response.statusCode).toBe(403)
+    })
+
+    it('should allow non-admin to self-update name and email while preserving roles and password', async () => {
+      const originalEmail = 'self-update-nonadmin@university.ac.id'
+      const originalPassword = 'originalPassword123'
+      const ignoredPassword = 'hackedPassword999'
+
+      const createRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Self NonAdmin',
+          email: originalEmail,
+          password: originalPassword,
+          roles: [{ role: Role.adminProgram, programId: program1.id }],
+        })
+      expect(createRes.statusCode).toBe(201)
+      const targetId = createRes.body.data.id as string
+
+      const loginRes = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: originalEmail,
+          password: originalPassword,
+        })
+      expect(loginRes.statusCode).toBe(200)
+      const selfToken = loginRes.body.data.accessToken as string
+
+      const newEmail = 'self-update-nonadmin-updated@university.ac.id'
+      const updateRes = await request(app.getHttpServer())
+        .put('/users/me')
+        .set('Authorization', `Bearer ${selfToken}`)
+        .send({
+          name: 'Self NonAdmin Updated',
+          email: newEmail,
+          roles: [{ role: Role.admin }],
+          password: ignoredPassword,
+        })
+
+      expect(updateRes.statusCode).toBe(200)
+      expect(updateRes.body).toStrictEqual({
+        status: 200,
+        data: {
+          id: targetId,
+          name: 'Self NonAdmin Updated',
+          email: newEmail,
+          roles: [
+            {
+              role: Role.adminProgram,
+              facultyId: null,
+              programId: program1.id,
+            },
+          ],
+        },
+      })
+
+      const meRes = await request(app.getHttpServer())
+        .get('/users/me')
+        .set('Authorization', `Bearer ${selfToken}`)
+        .send()
+      expect(meRes.statusCode).toBe(200)
+      expect(meRes.body.data).toStrictEqual({
+        id: targetId,
+        name: 'Self NonAdmin Updated',
+        email: newEmail,
+        roles: [
+          {
+            role: Role.adminProgram,
+            facultyId: null,
+            programId: program1.id,
+          },
+        ],
+      })
+
+      const wrongPassLogin = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: newEmail,
+          password: ignoredPassword,
+        })
+      expect(wrongPassLogin.statusCode).toBe(401)
+
+      const validLogin = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: newEmail,
+          password: originalPassword,
+        })
+      expect(validLogin.statusCode).toBe(200)
+    })
+
+    it('should allow admin to self-update name and email via PUT /users/me while retaining admin role', async () => {
+      const selfEmail = 'self-me-admin@university.ac.id'
+      const selfPassword = 'password1234'
+
+      const createRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Self Me Admin',
+          email: selfEmail,
+          password: selfPassword,
+          roles: [{ role: Role.admin }],
+        })
+      expect(createRes.statusCode).toBe(201)
+      const selfId = createRes.body.data.id as string
+
+      const loginRes = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: selfEmail,
+          password: selfPassword,
+        })
+      const selfToken = loginRes.body.data.accessToken as string
+
+      const updateRes = await request(app.getHttpServer())
+        .put('/users/me')
+        .set('Authorization', `Bearer ${selfToken}`)
+        .send({
+          name: 'Self Me Admin Updated',
+          email: 'self-me-admin-updated@university.ac.id',
+        })
+
+      expect(updateRes.statusCode).toBe(200)
+      expect(updateRes.body).toStrictEqual({
+        status: 200,
+        data: {
+          id: selfId,
+          name: 'Self Me Admin Updated',
+          email: 'self-me-admin-updated@university.ac.id',
+          roles: [
+            {
+              role: Role.admin,
+              facultyId: null,
+              programId: null,
+            },
+          ],
+        },
+      })
+    })
+  })
 })

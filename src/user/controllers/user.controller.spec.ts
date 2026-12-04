@@ -1,7 +1,12 @@
 import { Test } from '@nestjs/testing'
 import { User } from '../entities/user.entity.js'
 import { UserController } from './user.controller.js'
-import { UpdateUserDTO, UsersQuery, UserWithRolesOut } from './user.dto.js'
+import {
+  UpdateMeDTO,
+  UpdateUserDTO,
+  UsersQuery,
+  UserWithRolesOut,
+} from './user.dto.js'
 import { AppResult } from '../../common/app-result.js'
 import { AppException } from '../../common/app-exception.js'
 import { PaginatedResult, PaginationResult } from '../../common/pagination.js'
@@ -11,6 +16,10 @@ import {
   GetUsersParams,
   GetUsersUseCase,
 } from '../use-cases/get-users.use-case.js'
+import {
+  UpdateMeParams,
+  UpdateMeUseCase,
+} from '../use-cases/update-me.use-case.js'
 import {
   UpdateUserParams,
   UpdateUserUseCase,
@@ -37,6 +46,7 @@ describe('UserController', () => {
     pagination: new PaginationResult({ page: 1, pageSize: 10, total: 1 }),
   })
   let getUsersUseCase: { execute: ReturnType<typeof vi.fn> }
+  let updateMeUseCase: { execute: ReturnType<typeof vi.fn> }
   let updateUserUseCase: { execute: ReturnType<typeof vi.fn> }
   let deleteUserUseCase: { execute: ReturnType<typeof vi.fn> }
   let userController: UserController
@@ -51,6 +61,12 @@ describe('UserController', () => {
             execute: vi
               .fn()
               .mockResolvedValue(AppResult.success(paginatedAuthzUsers)),
+          },
+        },
+        {
+          provide: UpdateMeUseCase,
+          useValue: {
+            execute: vi.fn().mockResolvedValue(AppResult.success(authzUser)),
           },
         },
         {
@@ -69,6 +85,7 @@ describe('UserController', () => {
     }).compile()
 
     getUsersUseCase = moduleRef.get(GetUsersUseCase)
+    updateMeUseCase = moduleRef.get(UpdateMeUseCase)
     updateUserUseCase = moduleRef.get(UpdateUserUseCase)
     deleteUserUseCase = moduleRef.get(DeleteUserUseCase)
     userController = moduleRef.get(UserController)
@@ -125,6 +142,42 @@ describe('UserController', () => {
       expect(result).toStrictEqual(
         AppResult.success(UserWithRolesOut.fromAuthzUser(authzUser)),
       )
+    })
+  })
+
+  describe('updateMe', () => {
+    const body: UpdateMeDTO = {
+      name: 'Updated Name',
+      email: 'updated@university.ac.id',
+    }
+
+    it('should call UpdateMeUseCase once with UpdateMeParams', async () => {
+      await userController.updateMe(authzUser, body)
+
+      expect(updateMeUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+        new UpdateMeParams({
+          id: authzUser.id,
+          name: body.name,
+          email: body.email,
+        }),
+      )
+    })
+
+    it('should return UserWithRolesOut on success', async () => {
+      const result = await userController.updateMe(authzUser, body)
+
+      expect(result).toStrictEqual(
+        AppResult.success(UserWithRolesOut.fromAuthzUser(authzUser)),
+      )
+    })
+
+    it('should return failed when UpdateMeUseCase fails', async () => {
+      const e = AppException.test()
+      updateMeUseCase.execute.mockResolvedValueOnce(AppResult.failed(e))
+
+      const result = await userController.updateMe(authzUser, body)
+
+      expect(result).toStrictEqual(AppResult.failed(e))
     })
   })
 
