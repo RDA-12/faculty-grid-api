@@ -1,5 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsEnum, IsOptional, IsString } from 'class-validator'
+import { Type } from 'class-transformer'
+import {
+  ArrayMinSize,
+  IsArray,
+  IsEmail,
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  ValidateNested,
+} from 'class-validator'
 import { Role, type UserRole } from '../../authz/entities/role.entity.js'
 import type { AuthzUser } from '../../authz/entities/authz-user.js'
 import { PaginationQuery } from '../../common/pagination.js'
@@ -101,4 +111,40 @@ export class UsersQuery extends PaginationQuery {
   @IsString()
   @IsOptional()
   programId?: string
+}
+
+export class UpdateUserRoleDTO {
+  @ApiProperty({ enum: Role, example: Role.adminFaculty })
+  @IsEnum(Role)
+  role: Role
+
+  @ApiProperty({ type: 'string', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  facultyId?: string | null
+
+  @ApiProperty({ type: 'string', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  programId?: string | null
+}
+
+export class UpdateUserDTO {
+  @ApiProperty({ example: 'Budi Santoso' })
+  @IsString()
+  @IsNotEmpty()
+  name: string
+
+  @ApiProperty({ example: 'budi@university.ac.id' })
+  @IsEmail()
+  email: string
+
+  @ApiProperty({ type: [UpdateUserRoleDTO] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => UpdateUserRoleDTO)
+  roles: UpdateUserRoleDTO[]
 }

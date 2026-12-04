@@ -18,6 +18,7 @@ import { Role, UserRole } from '../../authz/entities/role.entity.js'
 import { AuthzUser } from '../../authz/entities/authz-user.js'
 import { PaginatedResult, PaginationResult } from '../../common/pagination.js'
 import { GetUsersParams } from '../use-cases/get-users.use-case.js'
+import { UpdateUserParams } from '../use-cases/update-user.use-case.js'
 import { UserCredentialDBEntity } from '../../common/database/entities/user-credential.entity.js'
 import { RefreshTokenDBEntity } from '../../common/database/entities/refresh-token.entity.js'
 
@@ -506,6 +507,238 @@ describe('UserRepository', () => {
       const result = await userRespository.deleteById('not-exists')
 
       expect(result).toStrictEqual(AppResult.success(null))
+    })
+  })
+
+  describe('update', () => {
+    let adminUser: UserDBEntity
+    let targetUser: UserDBEntity
+    let otherUser: UserDBEntity
+    let faculty1: FacultyDBEntity
+    let faculty2: FacultyDBEntity
+    let program1: ProgramDBEntity
+
+    beforeEach(async () => {
+      const u1 = new UserDBEntity()
+      u1.name = 'Admin'
+      u1.email = 'admin@university.ac.id'
+      adminUser = await dataSource.manager.save(u1)
+
+      const f1 = new FacultyDBEntity()
+      f1.name = 'Fakultas Teknik'
+      f1.createdBy = adminUser.id
+      faculty1 = await dataSource.manager.save(f1)
+
+      const f2 = new FacultyDBEntity()
+      f2.name = 'Fakultas Ekonomi'
+      f2.createdBy = adminUser.id
+      faculty2 = await dataSource.manager.save(f2)
+
+      program1 = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Teknik Informatika',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: faculty1.id,
+          createdBy: adminUser.id,
+        }),
+      )
+
+      const u2 = new UserDBEntity()
+      u2.name = 'Target User'
+      u2.email = 'target@university.ac.id'
+      targetUser = await dataSource.manager.save(u2)
+
+      await dataSource.manager.save(UserRoleDBEntity, [
+        {
+          id: 'upd-ur-admin',
+          userId: targetUser.id,
+          role: Role.admin,
+        },
+        {
+          id: 'upd-ur-fac',
+          userId: targetUser.id,
+          role: Role.adminFaculty,
+          facultyId: faculty1.id,
+        },
+      ])
+
+      const u3 = new UserDBEntity()
+      u3.name = 'Other User'
+      u3.email = 'other@university.ac.id'
+      otherUser = await dataSource.manager.save(u3)
+    })
+
+    it('should update name, email, and sync roles (keep, update scope in-place, add, and soft-delete)', async () => {
+      const keptAdmin = new UserRole({ role: Role.admin })
+      const updatedFaculty = new UserRole({
+        role: Role.adminFaculty,
+        facultyId: faculty2.id,
+      })
+      const addedProgram = new UserRole({
+        role: Role.adminProgram,
+        programId: program1.id,
+      })
+
+      // First remove admin, update faculty scope, add program
+      const result = await userRespository.update(
+        new UpdateUserParams({
+          id: targetUser.id,
+          actorId: adminUser.id,
+          name: 'Target Updated',
+          email: 'target.updated@university.ac.id',
+          roles: [updatedFaculty, addedProgram],
+        }),
+      )
+
+      expect(result.exception).toBeNull()
+      expect(result.data).toStrictEqual(
+        new AuthzUser({
+          id: targetUser.id,
+          name: 'Target Updated',
+          email: 'target.updated@university.ac.id',
+          roles: [updatedFaculty, addedProgram],
+        }),
+      )
+
+      const updatedUserRow = await dataSource
+        .getRepository(UserDBEntity)
+        .findOneBy({ id: targetUser.id })
+      expect(updatedUserRow).toMatchObject({
+        name: 'Target Updated',
+        email: 'target.updated@university.ac.id',
+      })
+
+      // Admin role should be soft-deleted
+      const deletedAdminRole = await dataSource
+        .getRepository(UserRoleDBEntity)
+        .findOne({ where: { id: 'upd-ur-admin' }, withDeleted: true })
+      expect(deletedAdminRole?.deletedAt).not.toBeNull()
+
+      // Faculty role should be updated in-place (same row id)
+      const updatedFacRole = await dataSource
+        .getRepository(UserRoleDBEntity)
+        .findOneBy({ id: 'upd-ur-fac' })
+      expect(updatedFacRole).toMatchObject({
+        facultyId: faculty2.id,
+        programId: null,
+        deletedAt: null,
+      })
+
+      // Active roles check
+      const activeRoles = await dataSource
+        .getRepository(UserRoleDBEntity)
+        .findBy({ userId: targetUser.id })
+      expect(activeRoles).toHaveLength(2)
+
+      // Now keep unchanged role and re-add previously soft-deleted admin role
+      const reAddResult = await userRespository.update(
+        new UpdateUserParams({
+          id: targetUser.id,
+          actorId: adminUser.id,
+          name: 'Target Updated Again',
+          email: 'target.updated@university.ac.id',
+          roles: [keptAdmin, updatedFaculty],
+        }),
+      )
+      expect(reAddResult.exception).toBeNull()
+      expect(reAddResult.data?.roles).toEqual(
+        expect.arrayContaining([keptAdmin, updatedFaculty]),
+      )
+    })
+
+    it('should allow keeping the same email and reusing a soft-deleted user email', async () => {
+      const deletedUser = new UserDBEntity()
+      deletedUser.name = 'Deleted User'
+      deletedUser.email = 'deleted@university.ac.id'
+      const savedDeleted = await dataSource.manager.save(deletedUser)
+      await dataSource.manager.softRemove(savedDeleted)
+
+      const sameEmailRes = await userRespository.update(
+        new UpdateUserParams({
+          id: targetUser.id,
+          actorId: adminUser.id,
+          name: 'Renamed Only',
+          email: targetUser.email,
+          roles: [new UserRole({ role: Role.admin })],
+        }),
+      )
+      expect(sameEmailRes.exception).toBeNull()
+      expect(sameEmailRes.data?.name).toBe('Renamed Only')
+      expect(sameEmailRes.data?.email).toBe(targetUser.email)
+
+      const reuseDeletedEmailRes = await userRespository.update(
+        new UpdateUserParams({
+          id: targetUser.id,
+          actorId: adminUser.id,
+          name: 'Reused Email',
+          email: 'deleted@university.ac.id',
+          roles: [new UserRole({ role: Role.admin })],
+        }),
+      )
+      expect(reuseDeletedEmailRes.exception).toBeNull()
+      expect(reuseDeletedEmailRes.data?.email).toBe('deleted@university.ac.id')
+    })
+
+    it('should return NotFoundException when user does not exist or is soft-deleted', async () => {
+      const missingRes = await userRespository.update(
+        new UpdateUserParams({
+          id: 'non-existent',
+          actorId: adminUser.id,
+          name: 'Name',
+          email: 'new@university.ac.id',
+          roles: [new UserRole({ role: Role.admin })],
+        }),
+      )
+      expect(missingRes).toStrictEqual(
+        AppResult.failed(new NotFoundException('Pengguna tidak ditemukan.')),
+      )
+
+      await dataSource.manager.softRemove(targetUser)
+      const softDeletedRes = await userRespository.update(
+        new UpdateUserParams({
+          id: targetUser.id,
+          actorId: adminUser.id,
+          name: 'Name',
+          email: 'new@university.ac.id',
+          roles: [new UserRole({ role: Role.admin })],
+        }),
+      )
+      expect(softDeletedRes).toStrictEqual(
+        AppResult.failed(new NotFoundException('Pengguna tidak ditemukan.')),
+      )
+    })
+
+    it('should return AlreadyExistsException on duplicate email and roll back transaction', async () => {
+      const result = await userRespository.update(
+        new UpdateUserParams({
+          id: targetUser.id,
+          actorId: adminUser.id,
+          name: 'Should Rollback',
+          email: otherUser.email,
+          roles: [
+            new UserRole({ role: Role.adminProgram, programId: program1.id }),
+          ],
+        }),
+      )
+
+      expect(result).toStrictEqual(
+        AppResult.failed(
+          new AlreadyExistsException(
+            `Pengguna dengan email ${otherUser.email} sudah terdaftar.`,
+          ),
+        ),
+      )
+
+      const unchangedUser = await dataSource
+        .getRepository(UserDBEntity)
+        .findOneBy({ id: targetUser.id })
+      expect(unchangedUser?.name).toBe('Target User')
+      expect(unchangedUser?.email).toBe('target@university.ac.id')
+
+      const unchangedRoles = await dataSource
+        .getRepository(UserRoleDBEntity)
+        .findBy({ userId: targetUser.id })
+      expect(unchangedRoles).toHaveLength(2)
     })
   })
 })

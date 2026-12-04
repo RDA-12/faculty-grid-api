@@ -3,8 +3,10 @@ import { AppResult } from '../../common/app-result.js'
 import { User } from '../entities/user.entity.js'
 import type { CreateUserParams } from '../use-cases/create-user.use-case.js'
 import type { GetUsersParams } from '../use-cases/get-users.use-case.js'
+import type { UpdateUserParams } from '../use-cases/update-user.use-case.js'
 import { DataSource, QueryFailedError, type Repository } from 'typeorm'
 import { UserDBEntity } from '../../common/database/entities/user.entity.js'
+import { UserRoleDBEntity } from '../../common/database/entities/user-role.entity.js'
 import { UserCredentialDBEntity } from '../../common/database/entities/user-credential.entity.js'
 import { RefreshTokenDBEntity } from '../../common/database/entities/refresh-token.entity.js'
 import {
@@ -12,7 +14,8 @@ import {
   NotFoundException,
   UnexpectedException,
 } from '../../common/app-exception.js'
-import type { AuthzUser } from '../../authz/entities/authz-user.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import type { UserRole } from '../../authz/entities/role.entity.js'
 import { PaginatedResult, PaginationResult } from '../../common/pagination.js'
 
 /**
@@ -145,6 +148,106 @@ export class UserRepository {
     }
     this.logger.debug('user found', { data: result })
     return AppResult.success(result.toAuthzDomain())
+  }
+
+  async update(params: UpdateUserParams): Promise<AppResult<AuthzUser>> {
+    try {
+      this.logger.debug('start updating user', { params })
+      const updated = await this.dataSource.transaction(async (manager) => {
+        const userRepo = manager.getRepository(UserDBEntity)
+        const userRoleRepo = manager.getRepository(UserRoleDBEntity)
+
+        const userDb = await userRepo.findOne({ where: { id: params.id } })
+        if (!userDb) {
+          this.logger.debug('user not found for update', { id: params.id })
+          return null
+        }
+
+        userDb.name = params.name
+        userDb.email = params.email
+        const savedUser = await userRepo.save(userDb)
+
+        const existingRoles = await userRoleRepo.findBy({ userId: params.id })
+        const incomingByRole = new Map(params.roles.map((it) => [it.role, it]))
+        const existingByRole = new Map(existingRoles.map((it) => [it.role, it]))
+
+        const toSoftRemove = existingRoles.filter(
+          (it) => !incomingByRole.has(it.role),
+        )
+        if (toSoftRemove.length > 0) {
+          await userRoleRepo.softRemove(toSoftRemove)
+        }
+
+        const finalRoles: UserRole[] = []
+        for (const incoming of params.roles) {
+          const existing = existingByRole.get(incoming.role)
+          if (existing) {
+            if (
+              existing.facultyId !== incoming.facultyId ||
+              existing.programId !== incoming.programId
+            ) {
+              existing.facultyId = incoming.facultyId
+              existing.programId = incoming.programId
+              await userRoleRepo.save(existing)
+            }
+            finalRoles.push(existing.toDomain())
+          } else {
+            const roleDb = new UserRoleDBEntity()
+            roleDb.userId = params.id
+            roleDb.role = incoming.role
+            roleDb.facultyId = incoming.facultyId
+            roleDb.programId = incoming.programId
+            const savedRole = await userRoleRepo.save(roleDb)
+            finalRoles.push(savedRole.toDomain())
+          }
+        }
+
+        return new AuthzUser({
+          id: savedUser.id,
+          name: savedUser.name,
+          email: savedUser.email,
+          roles: finalRoles,
+        })
+      })
+
+      if (!updated) {
+        return AppResult.failed(
+          new NotFoundException('Pengguna tidak ditemukan.'),
+        )
+      }
+
+      this.logger.debug('user updated', { data: updated })
+      return AppResult.success(updated)
+    } catch (error) {
+      if (error instanceof QueryFailedError) {
+        const driverError = error.driverError as
+          { code?: string; constraint?: string } | undefined
+        const code = driverError?.code
+        if (code === '23505') {
+          if (driverError?.constraint === 'UQ_user_roles_user_role_active') {
+            return AppResult.failed(
+              new AlreadyExistsException(
+                'Pengguna sudah memiliki peran tersebut.',
+              ),
+            )
+          }
+          return AppResult.failed(
+            new AlreadyExistsException(
+              `Pengguna dengan email ${params.email} sudah terdaftar.`,
+            ),
+          )
+        }
+        if (code === '23503') {
+          return AppResult.failed(
+            new NotFoundException(
+              'Fakultas atau program studi tidak ditemukan.',
+            ),
+          )
+        }
+      }
+      this.logger.error('failed to update user', { error })
+      return AppResult.failed(new UnexpectedException(`${error as Error}`))
+    }
   }
 
   async deleteById(id: string): Promise<AppResult<null>> {

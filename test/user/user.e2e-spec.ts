@@ -479,4 +479,344 @@ describe('User', () => {
       expect(response.statusCode).toBe(204)
     })
   })
+
+  describe('/PUT users/:id', () => {
+    let accessToken: string
+    let nonAdminAccessToken: string
+
+    beforeEach(async () => {
+      const result = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: USER_EMAIL,
+          password: USER_PASSWORD,
+        })
+      accessToken = result.body.data.accessToken
+
+      const nonAdminResult = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: programAdminUser.email,
+          password: nonAdminPassword,
+        })
+      nonAdminAccessToken = nonAdminResult.body.data.accessToken
+    })
+
+    it('should return 401 when auth header is missing', async () => {
+      const response = await request(app.getHttpServer())
+        .put(`/users/${multiRoleUser.id}`)
+        .send({
+          name: 'Updated Name',
+          email: 'updated@university.ac.id',
+          roles: [{ role: Role.admin }],
+        })
+
+      excpectResponseMissingAuth(response)
+    })
+
+    it('should return 401 when auth header is invalid', async () => {
+      const response = await request(app.getHttpServer())
+        .put(`/users/${multiRoleUser.id}`)
+        .set('Authorization', 'Bearer invalid')
+        .send({
+          name: 'Updated Name',
+          email: 'updated@university.ac.id',
+          roles: [{ role: Role.admin }],
+        })
+
+      excpectResponseInvalidAuth(response)
+    })
+
+    it('should return 403 when user is not global admin', async () => {
+      const response = await request(app.getHttpServer())
+        .put(`/users/${multiRoleUser.id}`)
+        .set('Authorization', `Bearer ${nonAdminAccessToken}`)
+        .send({
+          name: 'Updated Name',
+          email: 'updated@university.ac.id',
+          roles: [{ role: Role.admin }],
+        })
+
+      expect(response.statusCode).toBe(403)
+    })
+
+    it('should return 422 when payload is invalid or role scopes are invalid', async () => {
+      const invalidBodyRes = await request(app.getHttpServer())
+        .put(`/users/${multiRoleUser.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: '',
+          email: 'not-an-email',
+          roles: [],
+        })
+      expect(invalidBodyRes.statusCode).toBe(422)
+      expect(invalidBodyRes.body.errors).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ property: 'name' }),
+          expect.objectContaining({ property: 'email' }),
+          expect.objectContaining({ property: 'roles' }),
+        ]),
+      )
+
+      const invalidEnumRes = await request(app.getHttpServer())
+        .put(`/users/${multiRoleUser.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Valid Name',
+          email: 'valid@university.ac.id',
+          roles: [{ role: 'invalid-role' }],
+        })
+      expect(invalidEnumRes.statusCode).toBe(422)
+
+      const duplicateRoleRes = await request(app.getHttpServer())
+        .put(`/users/${multiRoleUser.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Valid Name',
+          email: 'valid@university.ac.id',
+          roles: [
+            { role: Role.adminFaculty, facultyId: faculty1.id },
+            { role: Role.adminFaculty, facultyId: faculty1.id },
+          ],
+        })
+      expect(duplicateRoleRes.statusCode).toBe(422)
+      expect(duplicateRoleRes.body.errors).toMatchObject([
+        { property: 'roles' },
+      ])
+
+      const invalidScopeRes = await request(app.getHttpServer())
+        .put(`/users/${multiRoleUser.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Valid Name',
+          email: 'valid@university.ac.id',
+          roles: [{ role: Role.adminFaculty, programId: program1.id }],
+        })
+      expect(invalidScopeRes.statusCode).toBe(422)
+    })
+
+    it('should return 404 when target user, faculty, or program does not exist', async () => {
+      const missingUserRes = await request(app.getHttpServer())
+        .put('/users/non-existent-id')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Valid Name',
+          email: 'valid@university.ac.id',
+          roles: [{ role: Role.admin }],
+        })
+      expect(missingUserRes.statusCode).toBe(404)
+
+      const missingFacultyRes = await request(app.getHttpServer())
+        .put(`/users/${multiRoleUser.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Valid Name',
+          email: 'valid@university.ac.id',
+          roles: [{ role: Role.adminFaculty, facultyId: 'non-existent-fac' }],
+        })
+      expect(missingFacultyRes.statusCode).toBe(404)
+
+      const missingProgramRes = await request(app.getHttpServer())
+        .put(`/users/${multiRoleUser.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Valid Name',
+          email: 'valid@university.ac.id',
+          roles: [{ role: Role.adminProgram, programId: 'non-existent-prog' }],
+        })
+      expect(missingProgramRes.statusCode).toBe(404)
+    })
+
+    it('should return 409 when email collides with another active user or when admin removes own admin role', async () => {
+      const duplicateEmailRes = await request(app.getHttpServer())
+        .put(`/users/${multiRoleUser.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Budi Updated',
+          email: programAdminUser.email,
+          roles: [{ role: Role.adminFaculty, facultyId: faculty1.id }],
+        })
+      expect(duplicateEmailRes.statusCode).toBe(409)
+
+      const freshAdminEmail = 'self-demote-admin@university.ac.id'
+      const freshAdminRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Fresh Admin',
+          email: freshAdminEmail,
+          password: 'password1234',
+          roles: [{ role: Role.admin }],
+        })
+      expect(freshAdminRes.statusCode).toBe(201)
+      const freshAdminId = freshAdminRes.body.data.id as string
+
+      const freshAdminLogin = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: freshAdminEmail,
+          password: 'password1234',
+        })
+      const freshAdminToken = freshAdminLogin.body.data.accessToken as string
+
+      const selfDemoteRes = await request(app.getHttpServer())
+        .put(`/users/${freshAdminId}`)
+        .set('Authorization', `Bearer ${freshAdminToken}`)
+        .send({
+          name: 'Fresh Admin',
+          email: freshAdminEmail,
+          roles: [{ role: Role.adminFaculty, facultyId: faculty1.id }],
+        })
+      expect(selfDemoteRes.statusCode).toBe(409)
+      expect(selfDemoteRes.body).toStrictEqual({
+        status: 409,
+        title: 'Konflik data',
+        detail: 'Tidak dapat menghapus peran admin dari akun sendiri.',
+      })
+    })
+
+    it('should update name, email, and roles without changing password and reflect changes on existing session', async () => {
+      const originalEmail = 'edit-target@university.ac.id'
+      const originalPassword = 'originalPassword123'
+      const ignoredPassword = 'hackedPassword999'
+
+      const createRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Edit Target',
+          email: originalEmail,
+          password: originalPassword,
+          roles: [{ role: Role.adminFaculty, facultyId: faculty1.id }],
+        })
+      expect(createRes.statusCode).toBe(201)
+      const targetId = createRes.body.data.id as string
+
+      const loginRes = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: originalEmail,
+          password: originalPassword,
+        })
+      expect(loginRes.statusCode).toBe(200)
+      const targetAccessToken = loginRes.body.data.accessToken as string
+
+      const newEmail = 'edit-target-updated@university.ac.id'
+      const updateRes = await request(app.getHttpServer())
+        .put(`/users/${targetId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Edit Target Updated',
+          email: newEmail,
+          password: ignoredPassword,
+          roles: [
+            { role: Role.adminFaculty, facultyId: faculty1.id },
+            { role: Role.adminProgram, programId: program2.id },
+          ],
+        })
+
+      expect(updateRes.statusCode).toBe(200)
+      expect(updateRes.body).toMatchObject({
+        status: 200,
+        data: {
+          id: targetId,
+          name: 'Edit Target Updated',
+          email: newEmail,
+        },
+      })
+      expect(updateRes.body.data.roles).toHaveLength(2)
+      expect(updateRes.body.data.roles).toEqual(
+        expect.arrayContaining([
+          { role: Role.adminFaculty, facultyId: faculty1.id, programId: null },
+          { role: Role.adminProgram, facultyId: null, programId: program2.id },
+        ]),
+      )
+
+      // Existing access token should reflect updated profile and roles immediately
+      const meRes = await request(app.getHttpServer())
+        .get('/users/me')
+        .set('Authorization', `Bearer ${targetAccessToken}`)
+        .send()
+      expect(meRes.statusCode).toBe(200)
+      expect(meRes.body.data).toMatchObject({
+        id: targetId,
+        name: 'Edit Target Updated',
+        email: newEmail,
+      })
+      expect(meRes.body.data.roles).toEqual(
+        expect.arrayContaining([
+          { role: Role.adminFaculty, facultyId: faculty1.id, programId: null },
+          { role: Role.adminProgram, facultyId: null, programId: program2.id },
+        ]),
+      )
+
+      // Password must NOT have been changed to ignoredPassword
+      const wrongPassLogin = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: newEmail,
+          password: ignoredPassword,
+        })
+      expect(wrongPassLogin.statusCode).toBe(401)
+
+      // Original password must still work with updated email
+      const validLogin = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: newEmail,
+          password: originalPassword,
+        })
+      expect(validLogin.statusCode).toBe(200)
+    })
+
+    it('should allow admin self-update when admin role is retained', async () => {
+      const selfEmail = 'self-update-admin@university.ac.id'
+      const selfPassword = 'password1234'
+
+      const createRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Self Update Admin',
+          email: selfEmail,
+          password: selfPassword,
+          roles: [{ role: Role.admin }],
+        })
+      expect(createRes.statusCode).toBe(201)
+      const selfId = createRes.body.data.id as string
+
+      const loginRes = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: selfEmail,
+          password: selfPassword,
+        })
+      const selfToken = loginRes.body.data.accessToken as string
+
+      const updateRes = await request(app.getHttpServer())
+        .put(`/users/${selfId}`)
+        .set('Authorization', `Bearer ${selfToken}`)
+        .send({
+          name: 'Self Update Admin Renamed',
+          email: 'self-update-admin-renamed@university.ac.id',
+          roles: [
+            { role: Role.admin },
+            { role: Role.adminFaculty, facultyId: faculty1.id },
+          ],
+        })
+
+      expect(updateRes.statusCode).toBe(200)
+      expect(updateRes.body.data).toMatchObject({
+        id: selfId,
+        name: 'Self Update Admin Renamed',
+        email: 'self-update-admin-renamed@university.ac.id',
+      })
+      expect(updateRes.body.data.roles).toEqual(
+        expect.arrayContaining([
+          { role: Role.admin, facultyId: null, programId: null },
+          { role: Role.adminFaculty, facultyId: faculty1.id, programId: null },
+        ]),
+      )
+    })
+  })
 })

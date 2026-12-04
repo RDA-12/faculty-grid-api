@@ -1,22 +1,25 @@
 import { CurrentUser } from '@nestjs/authentication'
 import {
+  Body,
   Controller,
   Delete,
   Get,
   HttpCode,
   Logger,
   Param,
+  Put,
   Query,
 } from '@nestjs/common'
 import type { User } from '../entities/user.entity.js'
 import type { AuthzUser } from '../../authz/entities/authz-user.js'
+import { UserRole } from '../../authz/entities/role.entity.js'
 import {
   ApiFailedResponse,
   ApiInvalidRequestResponse,
   ApiSuccessResponse,
 } from '../../common/app-response.js'
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger'
-import { UsersQuery, UserWithRolesOut } from './user.dto.js'
+import { UpdateUserDTO, UsersQuery, UserWithRolesOut } from './user.dto.js'
 import { AppResult } from '../../common/app-result.js'
 import { Anyone } from '../../authz/decorators/anyone.decorator.js'
 import { RequiredPermisson } from '../../authz/decorators/required-permission.decorator.js'
@@ -26,6 +29,10 @@ import {
   GetUsersUseCase,
 } from '../use-cases/get-users.use-case.js'
 import { UserPolicy } from '../policies/user.policy.js'
+import {
+  UpdateUserParams,
+  UpdateUserUseCase,
+} from '../use-cases/update-user.use-case.js'
 import {
   DeleteUserParams,
   DeleteUserUseCase,
@@ -37,6 +44,7 @@ import {
 export class UserController {
   constructor(
     private readonly getUsersUseCase: GetUsersUseCase,
+    private readonly updateUserUseCase: UpdateUserUseCase,
     private readonly deleteUserUseCase: DeleteUserUseCase,
   ) {
     this.logger = new Logger('UserController')
@@ -86,6 +94,58 @@ export class UserController {
       { user },
     )
     return AppResult.success(UserWithRolesOut.fromAuthzUser(user))
+  }
+
+  @ApiSuccessResponse({
+    status: 200,
+    description: 'User updated successfully',
+    model: UserWithRolesOut,
+  })
+  @ApiFailedResponse({
+    status: 404,
+    description: 'User, faculty, or program cannot be found',
+  })
+  @ApiFailedResponse({
+    status: 409,
+    description: 'Email already exists or admin tries to remove own admin role',
+  })
+  @ApiInvalidRequestResponse({
+    description: 'There are invalid properties within the request body',
+  })
+  @RequiredPermisson(UserPolicy, 'update')
+  @Put(':id')
+  async updateUser(
+    @CurrentUser() user: AuthzUser,
+    @Param('id') id: string,
+    @Body() body: UpdateUserDTO,
+  ): Promise<AppResult<UserWithRolesOut>> {
+    this.logger.debug('delegating update user to UpdateUserUseCase', {
+      id,
+      actorId: user.id,
+      body,
+    })
+    const result = await this.updateUserUseCase.execute(
+      new UpdateUserParams({
+        id,
+        actorId: user.id,
+        name: body.name,
+        email: body.email,
+        roles: body.roles.map(
+          (it) =>
+            new UserRole({
+              role: it.role,
+              facultyId: it.facultyId ?? null,
+              programId: it.programId ?? null,
+            }),
+        ),
+      }),
+    )
+    if (result.exception) {
+      this.logger.debug('failed to update user', { error: result.exception })
+      return AppResult.failed(result.exception)
+    }
+    this.logger.debug('user updated', { data: result.data })
+    return AppResult.success(UserWithRolesOut.fromAuthzUser(result.data!))
   }
 
   @ApiNoContentResponse({ description: 'User successfully deleted' })
