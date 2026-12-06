@@ -23,7 +23,10 @@
     "typeorm": "typeorm-ts-node-esm",
     "migration:generate": "npm run typeorm -- migration:generate -p -d ./src/common/database/config.ts",
     "migration:run": "npm run typeorm -- migration:run -d ./src/common/database/config.ts",
-    "migration:revert": "npm run typeorm -- migration:revert -d ./src/common/database/config.ts"
+    "migration:revert": "npm run typeorm -- migration:revert -d ./src/common/database/config.ts",
+    "migration-prod:generate": "npm run typeorm -- migration:generate -p -d ./src/common/database/config.prod.ts",
+    "migration-prod:run": "npm run typeorm -- migration:run -d ./src/common/database/config.prod.ts",
+    "migration-prod:revert": "npm run typeorm -- migration:revert -d ./src/common/database/config.prod.ts"
   },
   "dependencies": {
     "@nestjs/authentication": "^0.1.6",

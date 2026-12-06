@@ -15,9 +15,10 @@ import { TitleDBEntity } from './entities/title.entity.js'
 import { UserCredentialDBEntity } from './entities/user-credential.entity.js'
 import { UserRoleDBEntity } from './entities/user-role.entity.js'
 import { UserDBEntity } from './entities/user.entity.js'
-import { DataSource, DataSourceOptions } from 'typeorm'
+import { DataSource } from 'typeorm'
+import type { PostgresDataSourceOptions } from 'typeorm/driver/postgres/PostgresDataSourceOptions.js'
 
-export const typeOrmConfig: DataSourceOptions = {
+export const typeOrmConfig: PostgresDataSourceOptions = {
   type: 'postgres',
   host: 'localhost',
   port: 5432,
