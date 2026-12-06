@@ -63,3 +63,7 @@ export function formatDateOnly(value: string | Date): string {
   const day = String(value.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
 }
+
+export function formatTimeOnly(value: string): string {
+  return value.slice(0, 5)
+}

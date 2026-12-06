@@ -1,0 +1,275 @@
+import { Test } from '@nestjs/testing'
+import { AppResult } from '../../common/app-result.js'
+import {
+  AppException,
+  ConflictException,
+  InvalidRequestError,
+  InvalidRequestException,
+  NotFoundException,
+} from '../../common/app-exception.js'
+import {
+  Term,
+  TermStatus,
+} from '../../academic-calendar/entities/term.entity.js'
+import { GetTermByIdUseCase } from '../../academic-calendar/use-cases/get-term-by-id.use-case.js'
+import {
+  AcademicDegree,
+  EmploymentStatus,
+  Lecturer,
+} from '../../lecturer/entities/lecturer.entity.js'
+import { GetLecturerByIdUseCase } from '../../lecturer/use-cases/get-lecturer-by-id.use-case.js'
+import { Room, RoomType } from '../../facility/entities/room.entity.js'
+import { GetRoomByIdUseCase } from '../../facility/use-cases/get-room-by-id.use-case.js'
+import { CourseOffering } from '../entities/course-offering.entity.js'
+import { CourseOfferingSchedule } from '../entities/course-offering-schedule.entity.js'
+import { CourseOfferingScheduleRepository } from '../repositories/course-offering-schedule.repository.js'
+import { GetCourseOfferingByIdUseCase } from './get-course-offering-by-id.use-case.js'
+import {
+  CreateCourseOfferingScheduleParams,
+  CreateCourseOfferingScheduleUseCase,
+} from './create-course-offering-schedule.use-case.js'
+
+describe('CreateCourseOfferingScheduleUseCase', () => {
+  const params = new CreateCourseOfferingScheduleParams({
+    courseOfferingId: 'offering-id',
+    weekNumber: 1,
+    date: '2026-09-07',
+    startTime: '08:00',
+    endTime: '10:00',
+    lecturerId: 'lecturer-id',
+    roomId: 'room-id',
+    createdBy: 'createdBy',
+  })
+
+  const offering = new CourseOffering({
+    id: params.courseOfferingId,
+    termId: 'term-id',
+    courseId: 'course-id',
+    name: 'A1',
+  })
+  const activeTerm = new Term({
+    id: offering.termId,
+    academicYearId: 'year-id',
+    name: 'Odd Semester',
+    startDate: '2026-08-15',
+    endDate: '2026-12-20',
+    status: TermStatus.active,
+  })
+  const archivedTerm = new Term({
+    id: offering.termId,
+    academicYearId: 'year-id',
+    name: 'Old Semester',
+    startDate: '2025-08-15',
+    endDate: '2025-12-20',
+    status: TermStatus.archived,
+  })
+  const lecturer = new Lecturer({
+    id: params.lecturerId,
+    name: 'Budi',
+    displayName: 'Dr. Budi',
+    programId: 'program-id',
+    employmentStatus: EmploymentStatus.asn,
+    rankId: 'rank-id',
+    functionalTitleId: null,
+    academicDegree: AcademicDegree.doctorate,
+  })
+  const room = new Room({
+    id: params.roomId!,
+    buildingId: 'building-id',
+    name: 'R101',
+    type: RoomType.classroom,
+  })
+  const schedule = new CourseOfferingSchedule({
+    id: 'schedule-id',
+    courseOfferingId: params.courseOfferingId,
+    weekNumber: params.weekNumber,
+    date: params.date,
+    startTime: params.startTime,
+    endTime: params.endTime,
+    lecturerId: params.lecturerId,
+    roomId: params.roomId,
+  })
+
+  let scheduleRepository: { save: ReturnType<typeof vi.fn> }
+  let getCourseOfferingByIdUseCase: { execute: ReturnType<typeof vi.fn> }
+  let getTermByIdUseCase: { execute: ReturnType<typeof vi.fn> }
+  let getLecturerByIdUseCase: { execute: ReturnType<typeof vi.fn> }
+  let getRoomByIdUseCase: { execute: ReturnType<typeof vi.fn> }
+  let useCase: CreateCourseOfferingScheduleUseCase
+
+  beforeEach(async () => {
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        {
+          provide: CourseOfferingScheduleRepository,
+          useValue: {
+            save: vi.fn().mockResolvedValue(AppResult.success(schedule)),
+          },
+        },
+        {
+          provide: GetCourseOfferingByIdUseCase,
+          useValue: {
+            execute: vi.fn().mockResolvedValue(AppResult.success(offering)),
+          },
+        },
+        {
+          provide: GetTermByIdUseCase,
+          useValue: {
+            execute: vi.fn().mockResolvedValue(AppResult.success(activeTerm)),
+          },
+        },
+        {
+          provide: GetLecturerByIdUseCase,
+          useValue: {
+            execute: vi.fn().mockResolvedValue(AppResult.success(lecturer)),
+          },
+        },
+        {
+          provide: GetRoomByIdUseCase,
+          useValue: {
+            execute: vi.fn().mockResolvedValue(AppResult.success(room)),
+          },
+        },
+        CreateCourseOfferingScheduleUseCase,
+      ],
+    }).compile()
+
+    scheduleRepository = moduleRef.get(CourseOfferingScheduleRepository)
+    getCourseOfferingByIdUseCase = moduleRef.get(GetCourseOfferingByIdUseCase)
+    getTermByIdUseCase = moduleRef.get(GetTermByIdUseCase)
+    getLecturerByIdUseCase = moduleRef.get(GetLecturerByIdUseCase)
+    getRoomByIdUseCase = moduleRef.get(GetRoomByIdUseCase)
+    useCase = moduleRef.get(CreateCourseOfferingScheduleUseCase)
+  })
+
+  it('should validate all references and save schedule', async () => {
+    const result = await useCase.execute(params)
+
+    expect(
+      getCourseOfferingByIdUseCase.execute,
+    ).toHaveBeenCalledExactlyOnceWith(params.courseOfferingId)
+    expect(getTermByIdUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+      offering.termId,
+    )
+    expect(getLecturerByIdUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+      params.lecturerId,
+    )
+    expect(getRoomByIdUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+      params.roomId,
+    )
+    expect(scheduleRepository.save).toHaveBeenCalledExactlyOnceWith(params)
+    expect(result).toStrictEqual(AppResult.success(schedule))
+  })
+
+  it('should skip room lookup when roomId is null', async () => {
+    const onlineParams = new CreateCourseOfferingScheduleParams({
+      courseOfferingId: params.courseOfferingId,
+      weekNumber: params.weekNumber,
+      date: params.date,
+      startTime: params.startTime,
+      endTime: params.endTime,
+      lecturerId: params.lecturerId,
+      roomId: null,
+      createdBy: params.createdBy,
+    })
+
+    await useCase.execute(onlineParams)
+
+    expect(getRoomByIdUseCase.execute).not.toHaveBeenCalled()
+    expect(scheduleRepository.save).toHaveBeenCalledExactlyOnceWith(
+      onlineParams,
+    )
+  })
+
+  it('should fail with ConflictException when term is archived', async () => {
+    vi.spyOn(getTermByIdUseCase, 'execute').mockResolvedValueOnce(
+      AppResult.success(archivedTerm),
+    )
+
+    const result = await useCase.execute(params)
+
+    expect(scheduleRepository.save).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(
+      AppResult.failed(
+        new ConflictException(
+          'Tidak dapat mengatur jadwal kelas mata kuliah pada semester yang sudah diarsipkan.',
+        ),
+      ),
+    )
+  })
+
+  it('should fail with InvalidRequestException when date is outside term range', async () => {
+    const outOfRange = new CreateCourseOfferingScheduleParams({
+      courseOfferingId: params.courseOfferingId,
+      weekNumber: params.weekNumber,
+      date: '2026-08-01',
+      startTime: params.startTime,
+      endTime: params.endTime,
+      lecturerId: params.lecturerId,
+      roomId: params.roomId,
+      createdBy: params.createdBy,
+    })
+
+    const result = await useCase.execute(outOfRange)
+
+    expect(scheduleRepository.save).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(
+      AppResult.failed(
+        new InvalidRequestException([
+          new InvalidRequestError({
+            property: 'date',
+            value: '2026-08-01',
+            constraints: [
+              `date must be within term range (${activeTerm.startDate} to ${activeTerm.endDate})`,
+            ],
+          }),
+        ]),
+      ),
+    )
+  })
+
+  it('should propagate NotFoundException when offering, term, lecturer, or room is missing', async () => {
+    const notFound = new NotFoundException('missing')
+
+    vi.spyOn(getCourseOfferingByIdUseCase, 'execute').mockResolvedValueOnce(
+      AppResult.failed(notFound),
+    )
+    expect(await useCase.execute(params)).toStrictEqual(
+      AppResult.failed(notFound),
+    )
+
+    vi.spyOn(getTermByIdUseCase, 'execute').mockResolvedValueOnce(
+      AppResult.failed(notFound),
+    )
+    expect(await useCase.execute(params)).toStrictEqual(
+      AppResult.failed(notFound),
+    )
+
+    vi.spyOn(getLecturerByIdUseCase, 'execute').mockResolvedValueOnce(
+      AppResult.failed(notFound),
+    )
+    expect(await useCase.execute(params)).toStrictEqual(
+      AppResult.failed(notFound),
+    )
+
+    vi.spyOn(getRoomByIdUseCase, 'execute').mockResolvedValueOnce(
+      AppResult.failed(notFound),
+    )
+    expect(await useCase.execute(params)).toStrictEqual(
+      AppResult.failed(notFound),
+    )
+
+    expect(scheduleRepository.save).not.toHaveBeenCalled()
+  })
+
+  it('should return failed when CourseOfferingScheduleRepository.save fails', async () => {
+    const e = AppException.test()
+    vi.spyOn(scheduleRepository, 'save').mockResolvedValueOnce(
+      AppResult.failed(e),
+    )
+
+    const result = await useCase.execute(params)
+
+    expect(result).toStrictEqual(AppResult.failed(e))
+  })
+})
