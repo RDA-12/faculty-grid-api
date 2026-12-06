@@ -13,7 +13,10 @@ import { AcademicYearStatus } from '../../academic-calendar/entities/academic-ye
 import { TermStatus } from '../../academic-calendar/entities/term.entity.js'
 import { createTestDataSource } from '../../../test/common/database/test-database.js'
 import { CourseOfferingRepository } from './course-offering.repository.js'
-import { CourseOffering } from '../entities/course-offering.entity.js'
+import {
+  CourseOffering,
+  CourseOfferingCourse,
+} from '../entities/course-offering.entity.js'
 import { CreateCourseOfferingParams } from '../use-cases/create-course-offering.use-case.js'
 import { GetCourseOfferingsParams } from '../use-cases/get-course-offerings.use-case.js'
 import { UpdateCourseOfferingParams } from '../use-cases/update-course-offering.use-case.js'
@@ -30,6 +33,7 @@ import {
 
 describe('CourseOfferingRepository', () => {
   let userDb: UserDBEntity
+  let programDb: ProgramDBEntity
   let courseOneDb: CourseDBEntity
   let courseTwoDb: CourseDBEntity
   let termOneDb: TermDBEntity
@@ -60,7 +64,7 @@ describe('CourseOfferingRepository', () => {
     facultyInsertDb.createdBy = userDb.id
     const facultyDb = await dataSource.manager.save(facultyInsertDb)
 
-    const programDb = await dataSource.manager.save(
+    programDb = await dataSource.manager.save(
       new ProgramDBEntity({
         name: 'Informatics',
         degreeLevel: ProgramDegreeLevel.bachelor,
@@ -148,7 +152,10 @@ describe('CourseOfferingRepository', () => {
       expect(result.data).not.toBeNull()
       expect(result.data).toMatchObject({
         termId: params.termId,
-        courseId: params.courseId,
+        course: {
+          id: courseOneDb.id,
+          name: courseOneDb.name,
+        },
         name: params.name,
       })
 
@@ -183,7 +190,10 @@ describe('CourseOfferingRepository', () => {
       expect(result.exception).toBeNull()
       expect(result.data).toMatchObject({
         termId: termOneDb.id,
-        courseId: courseOneDb.id,
+        course: {
+          id: courseOneDb.id,
+          name: courseOneDb.name,
+        },
         name: 'A2',
       })
     })
@@ -255,7 +265,10 @@ describe('CourseOfferingRepository', () => {
       expect(second.exception).toBeNull()
       expect(second.data).toMatchObject({
         termId: params.termId,
-        courseId: params.courseId,
+        course: {
+          id: courseOneDb.id,
+          name: courseOneDb.name,
+        },
         name: params.name,
       })
     })
@@ -288,29 +301,41 @@ describe('CourseOfferingRepository', () => {
       const configs = [
         {
           termId: termOneDb.id,
-          courseId: courseOneDb.id,
+          course: courseOneDb,
           name: 'A1',
         },
         {
           termId: termOneDb.id,
-          courseId: courseTwoDb.id,
+          course: courseTwoDb,
           name: 'B1',
         },
         {
           termId: termTwoDb.id,
-          courseId: courseOneDb.id,
+          course: courseOneDb,
           name: 'A2',
         },
       ]
       for (let i = 0; i < configs.length; i++) {
         const saved = await dataSource.manager.save(
           new CourseOfferingDBEntity({
-            ...configs[i],
+            termId: configs[i].termId,
+            courseId: configs[i].course.id,
+            name: configs[i].name,
             createdBy: userDb.id,
             createdAt: new Date(2026, 11, 1 + i),
           }),
         )
-        newData.unshift(saved.toDomain())
+        newData.unshift(
+          new CourseOffering({
+            id: saved.id,
+            termId: saved.termId,
+            course: new CourseOfferingCourse({
+              id: configs[i].course.id,
+              name: configs[i].course.name,
+            }),
+            name: saved.name,
+          }),
+        )
       }
       expected = newData
     })
@@ -366,6 +391,49 @@ describe('CourseOfferingRepository', () => {
         new GetCourseOfferingsParams({ search: 'A1' }),
       )
       expect(bySearch.data?.data).toStrictEqual([expected[2]])
+
+      const byCourseNameSearch = await courseOfferingRepository.getAll(
+        new GetCourseOfferingsParams({ search: 'Algorithms' }),
+      )
+      expect(byCourseNameSearch.data?.data).toStrictEqual([])
+    })
+
+    it('should still return offering with course name when referenced course is soft-deleted', async () => {
+      const tempCourse = await dataSource.manager.save(
+        new CourseDBEntity({
+          code: 'CS999',
+          name: 'Soft Deleted Course',
+          credits: 2,
+          semester: 3,
+          courseType: CourseType.elective,
+          programId: programDb.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const offering = await dataSource.manager.save(
+        new CourseOfferingDBEntity({
+          termId: termOneDb.id,
+          courseId: tempCourse.id,
+          name: 'Z1',
+          createdBy: userDb.id,
+        }),
+      )
+      await dataSource.manager.softRemove(tempCourse)
+
+      const listResult = await courseOfferingRepository.getAll(
+        new GetCourseOfferingsParams({ courseId: tempCourse.id }),
+      )
+      expect(listResult.data?.data).toStrictEqual([
+        new CourseOffering({
+          id: offering.id,
+          termId: termOneDb.id,
+          course: new CourseOfferingCourse({
+            id: tempCourse.id,
+            name: tempCourse.name,
+          }),
+          name: 'Z1',
+        }),
+      ])
     })
   })
 
@@ -386,7 +454,58 @@ describe('CourseOfferingRepository', () => {
     it('should return course offering when found', async () => {
       const result = await courseOfferingRepository.getById(savedOffering.id)
 
-      expect(result).toStrictEqual(AppResult.success(savedOffering.toDomain()))
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new CourseOffering({
+            id: savedOffering.id,
+            termId: savedOffering.termId,
+            course: new CourseOfferingCourse({
+              id: courseOneDb.id,
+              name: courseOneDb.name,
+            }),
+            name: savedOffering.name,
+          }),
+        ),
+      )
+    })
+
+    it('should still return course offering when referenced course is soft-deleted', async () => {
+      const tempCourse = await dataSource.manager.save(
+        new CourseDBEntity({
+          code: 'CS998',
+          name: 'Archived Offering Course',
+          credits: 2,
+          semester: 3,
+          courseType: CourseType.elective,
+          programId: programDb.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const offering = await dataSource.manager.save(
+        new CourseOfferingDBEntity({
+          termId: termOneDb.id,
+          courseId: tempCourse.id,
+          name: 'Z2',
+          createdBy: userDb.id,
+        }),
+      )
+      await dataSource.manager.softRemove(tempCourse)
+
+      const result = await courseOfferingRepository.getById(offering.id)
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new CourseOffering({
+            id: offering.id,
+            termId: termOneDb.id,
+            course: new CourseOfferingCourse({
+              id: tempCourse.id,
+              name: tempCourse.name,
+            }),
+            name: 'Z2',
+          }),
+        ),
+      )
     })
 
     it('should return NotFoundException when course offering is not found', async () => {
@@ -438,7 +557,10 @@ describe('CourseOfferingRepository', () => {
           new CourseOffering({
             id: savedOffering.id,
             termId: termTwoDb.id,
-            courseId: courseTwoDb.id,
+            course: new CourseOfferingCourse({
+              id: courseTwoDb.id,
+              name: courseTwoDb.name,
+            }),
             name: 'B1',
           }),
         ),
@@ -467,7 +589,10 @@ describe('CourseOfferingRepository', () => {
           new CourseOffering({
             id: savedOffering.id,
             termId: savedOffering.termId,
-            courseId: courseTwoDb.id,
+            course: new CourseOfferingCourse({
+              id: courseTwoDb.id,
+              name: courseTwoDb.name,
+            }),
             name: savedOffering.name,
           }),
         ),

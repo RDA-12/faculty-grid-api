@@ -7,7 +7,10 @@ import {
   type Relation,
 } from 'typeorm'
 import { AutoIdTimestampCreatedBy } from './common.entity.js'
-import { CourseOffering } from '../../../course-offering/entities/course-offering.entity.js'
+import {
+  CourseOffering,
+  CourseOfferingCourse,
+} from '../../../course-offering/entities/course-offering.entity.js'
 import { TermDBEntity } from './term.entity.js'
 import { CourseDBEntity } from './course.entity.js'
 import type { CreateCourseOfferingParams } from '../../../course-offering/use-cases/create-course-offering.use-case.js'
@@ -50,7 +53,10 @@ export class CourseOfferingDBEntity extends AutoIdTimestampCreatedBy {
     return new CourseOffering({
       id: this.id,
       termId: this.termId,
-      courseId: this.courseId,
+      course: new CourseOfferingCourse({
+        id: this.courseId,
+        name: this.course.name,
+      }),
       name: this.name,
     })
   }

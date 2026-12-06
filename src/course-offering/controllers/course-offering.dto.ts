@@ -1,6 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { IsNotEmpty, IsOptional, IsString } from 'class-validator'
-import { CourseOffering } from '../entities/course-offering.entity.js'
+import type {
+  CourseOffering,
+  CourseOfferingCourse,
+} from '../entities/course-offering.entity.js'
 import { PaginationQuery } from '../../common/pagination.js'
 
 export class CreateCourseOfferingDTO {
@@ -49,6 +52,26 @@ export class UpdateCourseOfferingDTO {
   name: string
 }
 
+export class CourseOfferingCourseOut {
+  constructor(args?: Required<CourseOfferingCourseOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty()
+  @IsString()
+  id: string
+
+  @ApiProperty({ example: 'Algorithms' })
+  @IsString()
+  name: string
+
+  static fromCourseOfferingCourse(course: CourseOfferingCourse) {
+    return new CourseOfferingCourseOut(course)
+  }
+}
+
 export class CourseOfferingOut {
   constructor(args?: Required<CourseOfferingOut>) {
     if (args) {
@@ -64,16 +87,22 @@ export class CourseOfferingOut {
   @IsString()
   termId: string
 
-  @ApiProperty()
-  @IsString()
-  courseId: string
+  @ApiProperty({ type: () => CourseOfferingCourseOut })
+  course: CourseOfferingCourseOut
 
   @ApiProperty({ example: 'A1' })
   @IsString()
   name: string
 
   static fromCourseOffering(courseOffering: CourseOffering) {
-    return new CourseOfferingOut(courseOffering)
+    return new CourseOfferingOut({
+      id: courseOffering.id,
+      termId: courseOffering.termId,
+      course: CourseOfferingCourseOut.fromCourseOfferingCourse(
+        courseOffering.course,
+      ),
+      name: courseOffering.name,
+    })
   }
 }
 

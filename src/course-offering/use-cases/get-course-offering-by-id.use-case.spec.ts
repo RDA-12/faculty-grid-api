@@ -1,6 +1,9 @@
 import { Test } from '@nestjs/testing'
 import { AppResult } from '../../common/app-result.js'
-import { CourseOffering } from '../entities/course-offering.entity.js'
+import {
+  CourseOffering,
+  CourseOfferingCourse,
+} from '../entities/course-offering.entity.js'
 import { CourseOfferingRepository } from '../repositories/course-offering.repository.js'
 import { GetCourseOfferingByIdUseCase } from './get-course-offering-by-id.use-case.js'
 import { AppException } from '../../common/app-exception.js'
@@ -9,7 +12,10 @@ describe('GetCourseOfferingByIdUseCase', () => {
   const courseOffering = new CourseOffering({
     id: 'offering-id',
     termId: 'term-id',
-    courseId: 'course-id',
+    course: new CourseOfferingCourse({
+      id: 'course-id',
+      name: 'Algorithms',
+    }),
     name: 'A1',
   })
   let courseOfferingRepository: {

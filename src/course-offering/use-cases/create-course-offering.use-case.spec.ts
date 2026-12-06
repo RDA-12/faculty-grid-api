@@ -12,7 +12,10 @@ import {
 import { Course, CourseType } from '../../course/entities/course.entity.js'
 import { GetTermByIdUseCase } from '../../academic-calendar/use-cases/get-term-by-id.use-case.js'
 import { GetCourseByIdUseCase } from '../../course/use-cases/get-course-by-id.use-case.js'
-import { CourseOffering } from '../entities/course-offering.entity.js'
+import {
+  CourseOffering,
+  CourseOfferingCourse,
+} from '../entities/course-offering.entity.js'
 import { CourseOfferingRepository } from '../repositories/course-offering.repository.js'
 import {
   CreateCourseOfferingParams,
@@ -62,7 +65,10 @@ describe('CreateCourseOfferingUseCase', () => {
   const courseOffering = new CourseOffering({
     id: 'offering-id',
     termId: params.termId,
-    courseId: params.courseId,
+    course: new CourseOfferingCourse({
+      id: params.courseId,
+      name: course.name,
+    }),
     name: params.name,
   })
 

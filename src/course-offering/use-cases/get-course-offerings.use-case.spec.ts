@@ -1,6 +1,9 @@
 import { Test } from '@nestjs/testing'
 import { AppResult } from '../../common/app-result.js'
-import { CourseOffering } from '../entities/course-offering.entity.js'
+import {
+  CourseOffering,
+  CourseOfferingCourse,
+} from '../entities/course-offering.entity.js'
 import { CourseOfferingRepository } from '../repositories/course-offering.repository.js'
 import {
   GetCourseOfferingsParams,
@@ -13,7 +16,10 @@ describe('GetCourseOfferingsUseCase', () => {
   const courseOffering = new CourseOffering({
     id: 'offering-id',
     termId: 'term-id',
-    courseId: 'course-id',
+    course: new CourseOfferingCourse({
+      id: 'course-id',
+      name: 'Algorithms',
+    }),
     name: 'A1',
   })
   const paginatedResult = new PaginatedResult({

@@ -20,7 +20,10 @@ import {
 import { GetLecturerByIdUseCase } from '../../lecturer/use-cases/get-lecturer-by-id.use-case.js'
 import { Room, RoomType } from '../../facility/entities/room.entity.js'
 import { GetRoomByIdUseCase } from '../../facility/use-cases/get-room-by-id.use-case.js'
-import { CourseOffering } from '../entities/course-offering.entity.js'
+import {
+  CourseOffering,
+  CourseOfferingCourse,
+} from '../entities/course-offering.entity.js'
 import { CourseOfferingSchedule } from '../entities/course-offering-schedule.entity.js'
 import { CourseOfferingScheduleRepository } from '../repositories/course-offering-schedule.repository.js'
 import { GetCourseOfferingByIdUseCase } from './get-course-offering-by-id.use-case.js'
@@ -44,7 +47,10 @@ describe('CreateCourseOfferingScheduleUseCase', () => {
   const offering = new CourseOffering({
     id: params.courseOfferingId,
     termId: 'term-id',
-    courseId: 'course-id',
+    course: new CourseOfferingCourse({
+      id: 'course-id',
+      name: 'Algorithms',
+    }),
     name: 'A1',
   })
   const activeTerm = new Term({

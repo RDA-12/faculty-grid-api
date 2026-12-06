@@ -19,8 +19,8 @@ describe('CourseOffering', () => {
   let dataSource: DataSource
   let accessToken: string
   let app: INestApplication
-  let courseOne: { id: string }
-  let courseTwo: { id: string }
+  let courseOne: { id: string; name: string }
+  let courseTwo: { id: string; name: string }
   let plannedTerm: { id: string }
   let archivedTerm: { id: string }
 
@@ -153,8 +153,16 @@ describe('CourseOffering', () => {
       expect(res1.statusCode).toBe(201)
       expect(res1.body).toMatchObject({
         status: 201,
-        data: payload1,
+        data: {
+          termId: plannedTerm.id,
+          course: {
+            id: courseOne.id,
+            name: courseOne.name,
+          },
+          name: 'A1',
+        },
       })
+      expect(res1.body.data).not.toHaveProperty('courseId')
 
       const payload2 = {
         termId: plannedTerm.id,
@@ -169,7 +177,14 @@ describe('CourseOffering', () => {
       expect(res2.statusCode).toBe(201)
       expect(res2.body).toMatchObject({
         status: 201,
-        data: payload2,
+        data: {
+          termId: plannedTerm.id,
+          course: {
+            id: courseOne.id,
+            name: courseOne.name,
+          },
+          name: 'A2',
+        },
       })
     })
 
@@ -216,7 +231,14 @@ describe('CourseOffering', () => {
       expect(recreateRes.statusCode).toBe(201)
       expect(recreateRes.body).toMatchObject({
         status: 201,
-        data: payload,
+        data: {
+          termId: plannedTerm.id,
+          course: {
+            id: courseOne.id,
+            name: courseOne.name,
+          },
+          name: 'A1',
+        },
       })
     })
 
@@ -396,6 +418,11 @@ describe('CourseOffering', () => {
         .get('/course-offerings?search=A2')
         .set('Authorization', `Bearer ${accessToken}`)
       expect(resSearch.body.data).toStrictEqual([created[1]])
+
+      const resCourseNameSearch = await request(app.getHttpServer())
+        .get('/course-offerings?search=Algorithms')
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(resCourseNameSearch.body.data).toStrictEqual([])
     })
 
     it('should return 401 when Auth header is missing', async () => {
@@ -473,13 +500,13 @@ describe('CourseOffering', () => {
     let createdOffering: {
       id: string
       termId: string
-      courseId: string
+      course: { id: string; name: string }
       name: string
     }
     let secondOffering: {
       id: string
       termId: string
-      courseId: string
+      course: { id: string; name: string }
       name: string
     }
 
@@ -523,16 +550,27 @@ describe('CourseOffering', () => {
         status: 200,
         data: {
           id: createdOffering.id,
-          ...updatePayload,
+          termId: plannedTerm.id,
+          course: {
+            id: courseTwo.id,
+            name: courseTwo.name,
+          },
+          name: 'B1',
         },
       })
+      expect(response.body.data).not.toHaveProperty('courseId')
 
       const getRes = await request(app.getHttpServer())
         .get(`/course-offerings/${createdOffering.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
       expect(getRes.body.data).toMatchObject({
         id: createdOffering.id,
-        ...updatePayload,
+        termId: plannedTerm.id,
+        course: {
+          id: courseTwo.id,
+          name: courseTwo.name,
+        },
+        name: 'B1',
       })
     })
 
@@ -551,7 +589,10 @@ describe('CourseOffering', () => {
         status: 200,
         data: {
           id: createdOffering.id,
-          courseId: courseTwo.id,
+          course: {
+            id: courseTwo.id,
+            name: courseTwo.name,
+          },
           name: createdOffering.name,
         },
       })
@@ -563,7 +604,7 @@ describe('CourseOffering', () => {
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           termId: secondOffering.termId,
-          courseId: secondOffering.courseId,
+          courseId: secondOffering.course.id,
           name: secondOffering.name,
         })
 

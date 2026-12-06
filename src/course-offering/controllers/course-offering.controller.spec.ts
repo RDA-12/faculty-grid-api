@@ -1,7 +1,10 @@
 import { Test } from '@nestjs/testing'
 import { ConfigService } from '@nestjs/config'
 import { User } from '../../user/entities/user.entity.js'
-import { CourseOffering } from '../entities/course-offering.entity.js'
+import {
+  CourseOffering,
+  CourseOfferingCourse,
+} from '../entities/course-offering.entity.js'
 import { CourseOfferingController } from './course-offering.controller.js'
 import {
   CourseOfferingOut,
@@ -36,7 +39,10 @@ describe('CourseOfferingController', () => {
   const courseOffering = new CourseOffering({
     id: 'offering-id',
     termId: 'term-id',
-    courseId: 'course-id',
+    course: new CourseOfferingCourse({
+      id: 'course-id',
+      name: 'Algorithms',
+    }),
     name: 'A1',
   })
   const paginatedResult = new PaginatedResult({

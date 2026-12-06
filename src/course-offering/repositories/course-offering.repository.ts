@@ -26,16 +26,33 @@ export class CourseOfferingRepository {
   private readonly repository: Repository<CourseOfferingDBEntity>
   private readonly logger: Logger
 
+  private createBaseQuery() {
+    return this.repository
+      .createQueryBuilder('course_offerings')
+      .withDeleted()
+      .innerJoinAndSelect('course_offerings.course', 'course')
+      .where('course_offerings.deleted_at IS NULL')
+  }
+
+  private findOneWithCourse(
+    id: string,
+  ): Promise<CourseOfferingDBEntity | null> {
+    return this.createBaseQuery()
+      .andWhere('course_offerings.id = :id', { id })
+      .getOne()
+  }
+
   async save(
     params: CreateCourseOfferingParams,
   ): Promise<AppResult<CourseOffering>> {
     try {
       this.logger.debug('start saving new course offering', { params })
-      const courseOfferingDb = await this.repository.save(
+      const saved = await this.repository.save(
         CourseOfferingDBEntity.fromParams(params),
       )
+      const courseOfferingDb = await this.findOneWithCourse(saved.id)
       this.logger.debug('course offering saved', { data: courseOfferingDb })
-      return AppResult.success(courseOfferingDb.toDomain())
+      return AppResult.success(courseOfferingDb!.toDomain())
     } catch (error) {
       if (error instanceof QueryFailedError) {
         const code = error.driverError?.code
@@ -64,7 +81,7 @@ export class CourseOfferingRepository {
   ): Promise<AppResult<PaginatedResult<CourseOffering>>> {
     const page = params?.page ?? 1
     const pageSize = params?.pageSize ?? 10
-    const query = this.repository.createQueryBuilder('course_offerings')
+    const query = this.createBaseQuery()
     if (params?.termId) {
       this.logger.debug('filter course offerings by termId')
       query.andWhere('course_offerings.term_id = :termId', {
@@ -106,9 +123,7 @@ export class CourseOfferingRepository {
 
   async getById(id: string): Promise<AppResult<CourseOffering>> {
     this.logger.debug('start getting course offering by id', { id })
-    const courseOfferingDb = await this.repository.findOne({
-      where: { id },
-    })
+    const courseOfferingDb = await this.findOneWithCourse(id)
     if (!courseOfferingDb) {
       this.logger.debug('course offering not found', { id })
       return AppResult.failed(
@@ -139,8 +154,9 @@ export class CourseOfferingRepository {
       courseOfferingDb.courseId = params.courseId
       courseOfferingDb.name = params.name
       const updated = await this.repository.save(courseOfferingDb)
-      this.logger.debug('course offering updated', { data: updated })
-      return AppResult.success(updated.toDomain())
+      const reloaded = await this.findOneWithCourse(updated.id)
+      this.logger.debug('course offering updated', { data: reloaded })
+      return AppResult.success(reloaded!.toDomain())
     } catch (error) {
       if (error instanceof QueryFailedError) {
         const code = error.driverError?.code
