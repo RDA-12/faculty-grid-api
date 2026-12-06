@@ -8,7 +8,7 @@ import { JWT } from './utils/jwt.util.js'
 import { AuthController } from './controllers/auth.controller.js'
 import { RegisterAdminUseCase } from './use-cases/register-admin.user-case.js'
 import { ConfigService } from '@nestjs/config'
-import { SecretConfig } from '../common/config.js'
+import { ApiConfig, SecretConfig } from '../common/config.js'
 import { RefreshTokenRepository } from './repositories/refresh-token.repository.js'
 import { AuthzModule } from '../authz/authz.module.js'
 import { RefreshAccessTokenUseCase } from './use-cases/refresh-access-token.use-case.js'
@@ -28,11 +28,12 @@ import { LogoutUseCase } from './use-cases/logout.use-case.js'
     AuthenticationModule.forRootAsync({
       useFactory: (configService: ConfigService) => {
         const secret = configService.get<SecretConfig>('secret')!
+        const api = configService.get<ApiConfig>('api')!
 
         return {
           accessToken: {
             key: secret.jwt,
-            issuer: 'http://localhost:8000',
+            issuer: api.url,
             audience: 'web',
             ttl: '15m',
           },
