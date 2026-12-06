@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm'
 import { typeOrmConfig } from './config.js'
 import { ConfigService } from '@nestjs/config'
 import { DatabaseConfig } from '../config.js'
+import type { PostgresDataSourceOptions } from 'typeorm/driver/postgres/PostgresDataSourceOptions.js'
 
 @Module({
   imports: [
@@ -16,7 +17,8 @@ import { DatabaseConfig } from '../config.js'
           host: dbConfig.host,
           username: dbConfig.username,
           password: dbConfig.password,
-        }
+          database: dbConfig.name,
+        } as PostgresDataSourceOptions
       },
       inject: [ConfigService],
     }),

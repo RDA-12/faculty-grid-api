@@ -3,6 +3,7 @@ export type DatabaseConfig = {
   host: string
   username: string
   password: string
+  name: string
 }
 
 export type SecretConfig = {
@@ -22,6 +23,7 @@ export function appConfig(): AppConfig {
       host: process.env.DB_HOST ?? 'localhost',
       username: process.env.DB_USER ?? 'postgres',
       password: process.env.DB_PASSWORD ?? 'test1234',
+      name: process.env.DB_NAME ?? 'faculty-grid-db',
     },
     secret: {
       jwt:
