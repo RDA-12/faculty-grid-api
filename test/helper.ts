@@ -3,7 +3,7 @@ import { INestApplication } from '@nestjs/common'
 import { TestingModule } from '@nestjs/testing'
 import { USER_EMAIL, USER_PASSWORD } from './common/mock/db-mock-data.js'
 import { UserToken } from '../src/auth/entities/user-credential.entity.js'
-import { configureApp } from '../src/main.js'
+import { configureApp } from '../src/configure-app.js'
 
 export function createTestingApp(moduleRef: TestingModule): INestApplication {
   const app = moduleRef.createNestApplication()

@@ -89,7 +89,8 @@ The codebase is organized into **feature-based modules** under `src/` and shared
 
 ```text
 src/
-├── main.ts                         # Bootstrap, Swagger setup, configureApp()
+├── main.ts                         # Bootstrap, Swagger setup, Vercel default Express export
+├── configure-app.ts                # Shared configureApp(app) helper for global pipes, interceptors, and filters
 ├── app.module.ts                   # Root module importing DatabaseModule, ConfigModule, and feature modules
 ├── common/                         # Shared infrastructure & cross-cutting concerns
 │   ├── app-exception.ts            # Abstract AppException + domain/HTTP exceptions
@@ -154,7 +155,7 @@ src/<feature>/
   - `AppResult.failed(exception)` -> sets `response.status(exception.status)` and returns `FailedResponse(status, title, detail)`
   - `204 No Content` -> empty body (`undefined`)
   - `StreamableFile` -> untouched
-- Global pipes/filters configured in `configureApp(app)` (`src/main.ts`):
+- Global pipes/filters configured in `configureApp(app)` (`src/configure-app.ts`):
   - `ValidationPipe({ transform: true, errorHttpStatusCode: 422, exceptionFactory: InvalidRequestException.fromValidationPipe })`
   - `LoggingInterceptor` + `ResponseTransformerIntereceptor`
   - `CatchEverythingExceptionFilter`, `InvalidRequestExceptionFilter`, `UnauthorizedExceptionFilter`

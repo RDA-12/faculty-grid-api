@@ -1,37 +1,13 @@
-import { HttpAdapterHost, NestFactory } from '@nestjs/core'
+import { NestFactory } from '@nestjs/core'
 import { AppModule } from './app.module.js'
-import { ConsoleLogger, INestApplication, ValidationPipe } from '@nestjs/common'
-import { ResponseTransformerIntereceptor } from './common/interceptors/response-transformer.interceptor.js'
+import { ConsoleLogger, type INestApplication } from '@nestjs/common'
 import { DocumentBuilder, getSchemaPath, SwaggerModule } from '@nestjs/swagger'
 import { FailedResponse, SuccessResponse } from './common/app-response.js'
-import { InvalidRequestException } from './common/app-exception.js'
-import { InvalidRequestExceptionFilter } from './common/exception-filter/invalid-request.exception-filter.js'
-import { UnauthorizedExceptionFilter } from './common/exception-filter/unauthorized.exception-filter.js'
 import { PaginationOut } from './common/pagination.js'
-import { LoggingInterceptor } from './common/interceptors/logging.interceptor.js'
-import { CatchEverythingExceptionFilter } from './common/exception-filter/catch-everything.exception-filter.js'
+import { configureApp } from './configure-app.js'
+import type { Express } from 'express'
 
-export function configureApp(app: INestApplication) {
-  app.useGlobalPipes(
-    new ValidationPipe({
-      transform: true,
-      errorHttpStatusCode: 422,
-      exceptionFactory: (errors) =>
-        InvalidRequestException.fromValidationPipe(errors),
-    }),
-  )
-  app.useGlobalInterceptors(
-    new LoggingInterceptor(),
-    new ResponseTransformerIntereceptor(),
-  )
-  app.useGlobalFilters(
-    new CatchEverythingExceptionFilter(app.get(HttpAdapterHost)),
-    new InvalidRequestExceptionFilter(app.get(HttpAdapterHost)),
-    new UnauthorizedExceptionFilter(app.get(HttpAdapterHost)),
-  )
-}
-
-async function bootstrap() {
+async function bootstrap(): Promise<INestApplication> {
   const app = await NestFactory.create(AppModule, {
     logger: new ConsoleLogger({
       prefix: 'FacultyGrid',
@@ -77,6 +53,16 @@ async function bootstrap() {
     })
   SwaggerModule.setup('docs', app, documentFactory)
 
+  return app
+}
+
+const app = await bootstrap()
+
+if (process.env.VERCEL) {
+  await app.init()
+} else {
   await app.listen(process.env.PORT ?? 8000)
 }
-await bootstrap()
+
+const server: Express = app.getHttpAdapter().getInstance()
+export default server
