@@ -31,6 +31,28 @@ export class CourseOfferingScheduleRepository {
   private readonly repository: Repository<CourseOfferingScheduleDBEntity>
   private readonly logger: Logger
 
+  private createBaseQuery(
+    repo: Repository<CourseOfferingScheduleDBEntity> = this.repository,
+  ) {
+    return repo
+      .createQueryBuilder('schedules')
+      .withDeleted()
+      .innerJoinAndSelect('schedules.courseOffering', 'course_offerings')
+      .innerJoinAndSelect('course_offerings.course', 'course')
+      .innerJoinAndSelect('schedules.lecturer', 'lecturer')
+      .leftJoinAndSelect('schedules.room', 'room')
+      .where('schedules.deleted_at IS NULL')
+  }
+
+  private findOneWithRelations(
+    id: string,
+    repo: Repository<CourseOfferingScheduleDBEntity> = this.repository,
+  ): Promise<CourseOfferingScheduleDBEntity | null> {
+    return this.createBaseQuery(repo)
+      .andWhere('schedules.id = :id', { id })
+      .getOne()
+  }
+
   private async checkAdjacentWeekOrder(
     repo: Repository<CourseOfferingScheduleDBEntity>,
     courseOfferingId: string,
@@ -171,7 +193,8 @@ export class CourseOfferingScheduleRepository {
         const saved = await repo.save(
           CourseOfferingScheduleDBEntity.fromParams(params),
         )
-        return AppResult.success(saved.toDomain())
+        const reloaded = await this.findOneWithRelations(saved.id, repo)
+        return AppResult.success(reloaded!.toDomain())
       })
       this.logger.debug('course offering schedule save finished', { result })
       return result
@@ -203,14 +226,12 @@ export class CourseOfferingScheduleRepository {
   ): Promise<AppResult<PaginatedResult<CourseOfferingSchedule>>> {
     const page = params?.page ?? 1
     const pageSize = params?.pageSize ?? 10
-    const query = this.repository.createQueryBuilder('schedules')
+    const query = this.createBaseQuery()
     if (params?.termId) {
       this.logger.debug('filter schedules by termId')
-      query
-        .innerJoin('schedules.courseOffering', 'course_offerings')
-        .andWhere('course_offerings.term_id = :termId', {
-          termId: params.termId,
-        })
+      query.andWhere('course_offerings.term_id = :termId', {
+        termId: params.termId,
+      })
     }
     if (params?.courseOfferingId) {
       this.logger.debug('filter schedules by courseOfferingId')
@@ -269,9 +290,7 @@ export class CourseOfferingScheduleRepository {
 
   async getById(id: string): Promise<AppResult<CourseOfferingSchedule>> {
     this.logger.debug('start getting course offering schedule by id', { id })
-    const scheduleDb = await this.repository.findOne({
-      where: { id },
-    })
+    const scheduleDb = await this.findOneWithRelations(id)
     if (!scheduleDb) {
       this.logger.debug('course offering schedule not found', { id })
       return AppResult.failed(
@@ -328,7 +347,8 @@ export class CourseOfferingScheduleRepository {
         existing.lecturerId = params.lecturerId
         existing.roomId = params.roomId
         const updated = await repo.save(existing)
-        return AppResult.success(updated.toDomain())
+        const reloaded = await this.findOneWithRelations(updated.id, repo)
+        return AppResult.success(reloaded!.toDomain())
       })
       this.logger.debug('course offering schedule update finished', { result })
       return result
@@ -348,9 +368,7 @@ export class CourseOfferingScheduleRepository {
 
   async deleteById(id: string): Promise<AppResult<null>> {
     this.logger.debug('start get course offering schedule', { id })
-    const scheduleDb = await this.repository.findOne({
-      where: { id },
-    })
+    const scheduleDb = await this.findOneWithRelations(id)
     if (!scheduleDb) {
       this.logger.debug('course offering schedule not found. skip deletion')
       return AppResult.success(null)

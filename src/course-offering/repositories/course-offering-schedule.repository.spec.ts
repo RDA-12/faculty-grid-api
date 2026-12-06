@@ -22,7 +22,12 @@ import {
 import { RoomType } from '../../facility/entities/room.entity.js'
 import { createTestDataSource } from '../../../test/common/database/test-database.js'
 import { CourseOfferingScheduleRepository } from './course-offering-schedule.repository.js'
-import { CourseOfferingSchedule } from '../entities/course-offering-schedule.entity.js'
+import {
+  CourseOfferingSchedule,
+  CourseOfferingScheduleLecturer,
+  CourseOfferingScheduleOffering,
+  CourseOfferingScheduleRoom,
+} from '../entities/course-offering-schedule.entity.js'
 import { CreateCourseOfferingScheduleParams } from '../use-cases/create-course-offering-schedule.use-case.js'
 import { GetCourseOfferingSchedulesParams } from '../use-cases/get-course-offering-schedules.use-case.js'
 import { UpdateCourseOfferingScheduleParams } from '../use-cases/update-course-offering-schedule.use-case.js'
@@ -40,12 +45,15 @@ import {
 
 describe('CourseOfferingScheduleRepository', () => {
   let userDb: UserDBEntity
+  let programDb: ProgramDBEntity
+  let courseDb: CourseDBEntity
   let termOneDb: TermDBEntity
   let termTwoDb: TermDBEntity
   let offeringOneDb: CourseOfferingDBEntity
   let offeringTwoDb: CourseOfferingDBEntity
   let lecturerOneDb: LecturerDBEntity
   let lecturerTwoDb: LecturerDBEntity
+  let buildingDb: BuildingDBEntity
   let roomOneDb: RoomDBEntity
   let roomTwoDb: RoomDBEntity
   let dataSource: DataSource
@@ -74,7 +82,7 @@ describe('CourseOfferingScheduleRepository', () => {
     facultyInsertDb.createdBy = userDb.id
     const facultyDb = await dataSource.manager.save(facultyInsertDb)
 
-    const programDb = await dataSource.manager.save(
+    programDb = await dataSource.manager.save(
       new ProgramDBEntity({
         name: 'Informatics',
         degreeLevel: ProgramDegreeLevel.bachelor,
@@ -83,7 +91,7 @@ describe('CourseOfferingScheduleRepository', () => {
       }),
     )
 
-    const courseDb = await dataSource.manager.save(
+    courseDb = await dataSource.manager.save(
       new CourseDBEntity({
         code: 'CS101',
         name: 'Algorithms',
@@ -171,7 +179,7 @@ describe('CourseOfferingScheduleRepository', () => {
       }),
     )
 
-    const buildingDb = await dataSource.manager.save(
+    buildingDb = await dataSource.manager.save(
       new BuildingDBEntity({
         name: 'Main Building',
         createdBy: userDb.id,
@@ -228,13 +236,24 @@ describe('CourseOfferingScheduleRepository', () => {
       expect(resultOne.data).toStrictEqual(
         new CourseOfferingSchedule({
           id: resultOne.data!.id,
-          courseOfferingId: offeringOneDb.id,
+          courseOffering: new CourseOfferingScheduleOffering({
+            id: offeringOneDb.id,
+            name: offeringOneDb.name,
+            courseId: courseDb.id,
+            courseName: courseDb.name,
+          }),
           weekNumber: 1,
           date: '2026-09-07',
           startTime: '08:00',
           endTime: '10:00',
-          lecturerId: lecturerOneDb.id,
-          roomId: roomOneDb.id,
+          lecturer: new CourseOfferingScheduleLecturer({
+            id: lecturerOneDb.id,
+            displayName: lecturerOneDb.displayName,
+          }),
+          room: new CourseOfferingScheduleRoom({
+            id: roomOneDb.id,
+            name: roomOneDb.name,
+          }),
         }),
       )
 
@@ -252,7 +271,26 @@ describe('CourseOfferingScheduleRepository', () => {
       )
 
       expect(resultTwo.exception).toBeNull()
-      expect(resultTwo.data?.roomId).toBeNull()
+      expect(resultTwo.data).toStrictEqual(
+        new CourseOfferingSchedule({
+          id: resultTwo.data!.id,
+          courseOffering: new CourseOfferingScheduleOffering({
+            id: offeringOneDb.id,
+            name: offeringOneDb.name,
+            courseId: courseDb.id,
+            courseName: courseDb.name,
+          }),
+          weekNumber: 2,
+          date: '2026-09-14',
+          startTime: '08:00',
+          endTime: '10:00',
+          lecturer: new CourseOfferingScheduleLecturer({
+            id: lecturerTwoDb.id,
+            displayName: lecturerTwoDb.displayName,
+          }),
+          room: null,
+        }),
+      )
     })
 
     it('should fail with AlreadyExistsException when saving duplicate (courseOfferingId, weekNumber)', async () => {
@@ -320,7 +358,12 @@ describe('CourseOfferingScheduleRepository', () => {
       )
 
       expect(recreated.exception).toBeNull()
-      expect(recreated.data?.lecturerId).toBe(lecturerTwoDb.id)
+      expect(recreated.data?.lecturer).toStrictEqual(
+        new CourseOfferingScheduleLecturer({
+          id: lecturerTwoDb.id,
+          displayName: lecturerTwoDb.displayName,
+        }),
+      )
     })
 
     it('should enforce adjacent week date ordering on save', async () => {
@@ -661,6 +704,83 @@ describe('CourseOfferingScheduleRepository', () => {
         ),
       )
     })
+
+    it('should still return active schedules even if referenced course, lecturer, or room is soft-deleted', async () => {
+      const tempCourse = await dataSource.manager.save(
+        new CourseDBEntity({
+          code: 'CS999',
+          name: 'Legacy Course',
+          credits: 2,
+          semester: 1,
+          courseType: CourseType.elective,
+          programId: programDb.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const tempOffering = await dataSource.manager.save(
+        new CourseOfferingDBEntity({
+          termId: termOneDb.id,
+          courseId: tempCourse.id,
+          name: 'Z1',
+          createdBy: userDb.id,
+        }),
+      )
+      const tempLecturer = await dataSource.manager.save(
+        new LecturerDBEntity({
+          name: 'Temp Lecturer',
+          displayName: 'Dr. Temp Lecturer',
+          programId: programDb.id,
+          employmentStatus: EmploymentStatus.contract,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.doctorate,
+          createdBy: userDb.id,
+        }),
+      )
+      const tempRoom = await dataSource.manager.save(
+        new RoomDBEntity({
+          buildingId: buildingDb.id,
+          name: 'R999',
+          type: RoomType.classroom,
+          createdBy: userDb.id,
+        }),
+      )
+      const created = (
+        await scheduleRepository.save(
+          new CreateCourseOfferingScheduleParams({
+            courseOfferingId: tempOffering.id,
+            weekNumber: 1,
+            date: '2026-09-07',
+            startTime: '08:00',
+            endTime: '10:00',
+            lecturerId: tempLecturer.id,
+            roomId: tempRoom.id,
+            createdBy: userDb.id,
+          }),
+        )
+      ).data!
+
+      await dataSource.manager.softRemove([tempCourse, tempLecturer, tempRoom])
+
+      const result = await scheduleRepository.getAll(
+        new GetCourseOfferingSchedulesParams({
+          courseOfferingId: tempOffering.id,
+        }),
+      )
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new PaginatedResult({
+            data: [created],
+            pagination: new PaginationResult({
+              page: 1,
+              pageSize: 10,
+              total: 1,
+            }),
+          }),
+        ),
+      )
+    })
   })
 
   describe('getById', () => {
@@ -687,6 +807,68 @@ describe('CourseOfferingScheduleRepository', () => {
         AppResult.failed(
           new NotFoundException('Jadwal kelas mata kuliah tidak ditemukan.'),
         ),
+      )
+    })
+
+    it('should still return active schedule when referenced course, lecturer, or room is soft-deleted', async () => {
+      const tempCourse = await dataSource.manager.save(
+        new CourseDBEntity({
+          code: 'CS998',
+          name: 'Legacy Course 2',
+          credits: 2,
+          semester: 1,
+          courseType: CourseType.elective,
+          programId: programDb.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const tempOffering = await dataSource.manager.save(
+        new CourseOfferingDBEntity({
+          termId: termOneDb.id,
+          courseId: tempCourse.id,
+          name: 'Z2',
+          createdBy: userDb.id,
+        }),
+      )
+      const tempLecturer = await dataSource.manager.save(
+        new LecturerDBEntity({
+          name: 'Temp Lecturer 2',
+          displayName: 'Dr. Temp Lecturer 2',
+          programId: programDb.id,
+          employmentStatus: EmploymentStatus.contract,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.doctorate,
+          createdBy: userDb.id,
+        }),
+      )
+      const tempRoom = await dataSource.manager.save(
+        new RoomDBEntity({
+          buildingId: buildingDb.id,
+          name: 'R998',
+          type: RoomType.classroom,
+          createdBy: userDb.id,
+        }),
+      )
+      const created = (
+        await scheduleRepository.save(
+          new CreateCourseOfferingScheduleParams({
+            courseOfferingId: tempOffering.id,
+            weekNumber: 1,
+            date: '2026-09-07',
+            startTime: '08:00',
+            endTime: '10:00',
+            lecturerId: tempLecturer.id,
+            roomId: tempRoom.id,
+            createdBy: userDb.id,
+          }),
+        )
+      ).data!
+
+      await dataSource.manager.softRemove([tempCourse, tempLecturer, tempRoom])
+
+      expect(await scheduleRepository.getById(created.id)).toStrictEqual(
+        AppResult.success(created),
       )
     })
   })
@@ -751,13 +933,21 @@ describe('CourseOfferingScheduleRepository', () => {
       expect(pushed.data).toStrictEqual(
         new CourseOfferingSchedule({
           id: w4.id,
-          courseOfferingId: offeringOneDb.id,
+          courseOffering: new CourseOfferingScheduleOffering({
+            id: offeringOneDb.id,
+            name: offeringOneDb.name,
+            courseId: courseDb.id,
+            courseName: courseDb.name,
+          }),
           weekNumber: 4,
           date: '2026-09-23',
           startTime: '09:00',
           endTime: '11:00',
-          lecturerId: lecturerTwoDb.id,
-          roomId: null,
+          lecturer: new CourseOfferingScheduleLecturer({
+            id: lecturerTwoDb.id,
+            displayName: lecturerTwoDb.displayName,
+          }),
+          room: null,
         }),
       )
 
@@ -773,6 +963,29 @@ describe('CourseOfferingScheduleRepository', () => {
         }),
       )
       expect(delayed.exception).toBeNull()
+      expect(delayed.data).toStrictEqual(
+        new CourseOfferingSchedule({
+          id: w4.id,
+          courseOffering: new CourseOfferingScheduleOffering({
+            id: offeringOneDb.id,
+            name: offeringOneDb.name,
+            courseId: courseDb.id,
+            courseName: courseDb.name,
+          }),
+          weekNumber: 4,
+          date: '2026-10-02',
+          startTime: '08:00',
+          endTime: '10:00',
+          lecturer: new CourseOfferingScheduleLecturer({
+            id: lecturerOneDb.id,
+            displayName: lecturerOneDb.displayName,
+          }),
+          room: new CourseOfferingScheduleRoom({
+            id: roomTwoDb.id,
+            name: roomTwoDb.name,
+          }),
+        }),
+      )
 
       // Pushing week 4 on or before week 3 fails
       const pushTooFar = await scheduleRepository.update(

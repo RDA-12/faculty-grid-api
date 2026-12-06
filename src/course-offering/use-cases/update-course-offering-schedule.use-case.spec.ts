@@ -24,7 +24,12 @@ import {
   CourseOffering,
   CourseOfferingCourse,
 } from '../entities/course-offering.entity.js'
-import { CourseOfferingSchedule } from '../entities/course-offering-schedule.entity.js'
+import {
+  CourseOfferingSchedule,
+  CourseOfferingScheduleLecturer,
+  CourseOfferingScheduleOffering,
+  CourseOfferingScheduleRoom,
+} from '../entities/course-offering-schedule.entity.js'
 import { CourseOfferingScheduleRepository } from '../repositories/course-offering-schedule.repository.js'
 import { GetCourseOfferingByIdUseCase } from './get-course-offering-by-id.use-case.js'
 import {
@@ -44,16 +49,27 @@ describe('UpdateCourseOfferingScheduleUseCase', () => {
 
   const existing = new CourseOfferingSchedule({
     id: params.id,
-    courseOfferingId: 'offering-id',
+    courseOffering: new CourseOfferingScheduleOffering({
+      id: 'offering-id',
+      name: 'A1',
+      courseId: 'course-id',
+      courseName: 'Algorithms',
+    }),
     weekNumber: 2,
     date: '2026-09-14',
     startTime: '08:00',
     endTime: '10:00',
-    lecturerId: 'lecturer-id',
-    roomId: 'room-id',
+    lecturer: new CourseOfferingScheduleLecturer({
+      id: 'lecturer-id',
+      displayName: 'Dr. Budi',
+    }),
+    room: new CourseOfferingScheduleRoom({
+      id: 'room-id',
+      name: 'R101',
+    }),
   })
   const offering = new CourseOffering({
-    id: existing.courseOfferingId,
+    id: existing.courseOffering.id,
     termId: 'term-id',
     course: new CourseOfferingCourse({
       id: 'course-id',
@@ -158,7 +174,7 @@ describe('UpdateCourseOfferingScheduleUseCase', () => {
     )
     expect(
       getCourseOfferingByIdUseCase.execute,
-    ).toHaveBeenCalledExactlyOnceWith(existing.courseOfferingId)
+    ).toHaveBeenCalledExactlyOnceWith(existing.courseOffering.id)
     expect(getTermByIdUseCase.execute).toHaveBeenCalledExactlyOnceWith(
       offering.termId,
     )

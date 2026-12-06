@@ -2,7 +2,12 @@ import { Test } from '@nestjs/testing'
 import { AppResult } from '../../common/app-result.js'
 import { AppException } from '../../common/app-exception.js'
 import { PaginatedResult, PaginationResult } from '../../common/pagination.js'
-import { CourseOfferingSchedule } from '../entities/course-offering-schedule.entity.js'
+import {
+  CourseOfferingSchedule,
+  CourseOfferingScheduleLecturer,
+  CourseOfferingScheduleOffering,
+  CourseOfferingScheduleRoom,
+} from '../entities/course-offering-schedule.entity.js'
 import { CourseOfferingScheduleRepository } from '../repositories/course-offering-schedule.repository.js'
 import {
   GetCourseOfferingSchedulesParams,
@@ -13,13 +18,24 @@ describe('GetCourseOfferingSchedulesUseCase', () => {
   const schedules = [
     new CourseOfferingSchedule({
       id: 'schedule-id',
-      courseOfferingId: 'offering-id',
+      courseOffering: new CourseOfferingScheduleOffering({
+        id: 'offering-id',
+        name: 'A1',
+        courseId: 'course-id',
+        courseName: 'Algorithms',
+      }),
       weekNumber: 1,
       date: '2026-09-07',
       startTime: '08:00',
       endTime: '10:00',
-      lecturerId: 'lecturer-id',
-      roomId: 'room-id',
+      lecturer: new CourseOfferingScheduleLecturer({
+        id: 'lecturer-id',
+        displayName: 'Dr. Budi Santoso',
+      }),
+      room: new CourseOfferingScheduleRoom({
+        id: 'room-id',
+        name: 'R101',
+      }),
     }),
   ]
   const paginatedResult = new PaginatedResult({

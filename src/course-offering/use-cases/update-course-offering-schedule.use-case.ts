@@ -84,7 +84,7 @@ export class UpdateCourseOfferingScheduleUseCase implements PromiseUseCase<
     })
     const validation = await validateCourseOfferingScheduleReferences(
       {
-        courseOfferingId: existingResult.data!.courseOfferingId,
+        courseOfferingId: existingResult.data!.courseOffering.id,
         date: params.date,
         lecturerId: params.lecturerId,
         roomId: params.roomId,

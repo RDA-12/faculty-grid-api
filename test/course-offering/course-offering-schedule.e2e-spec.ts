@@ -21,13 +21,17 @@ describe('CourseOfferingSchedule', () => {
   let app: INestApplication
   let activeTerm: { id: string }
   let archivedTerm: { id: string }
-  let offeringOne: { id: string }
+  let offeringOne: {
+    id: string
+    name: string
+    course: { id: string; name: string }
+  }
   let offeringTwo: { id: string }
   let archivedOffering: { id: string }
-  let lecturerOne: { id: string }
-  let lecturerTwo: { id: string }
-  let roomOne: { id: string }
-  let roomTwo: { id: string }
+  let lecturerOne: { id: string; displayName: string }
+  let lecturerTwo: { id: string; displayName: string }
+  let roomOne: { id: string; name: string }
+  let roomTwo: { id: string; name: string }
 
   const seedPrerequisites = async () => {
     for (const table of [
@@ -246,7 +250,26 @@ describe('CourseOfferingSchedule', () => {
       expect(res1.statusCode).toBe(201)
       expect(res1.body).toMatchObject({
         status: 201,
-        data: week1,
+        data: {
+          courseOffering: {
+            id: offeringOne.id,
+            name: offeringOne.name,
+            courseId: offeringOne.course.id,
+            courseName: offeringOne.course.name,
+          },
+          weekNumber: week1.weekNumber,
+          date: week1.date,
+          startTime: week1.startTime,
+          endTime: week1.endTime,
+          lecturer: {
+            id: lecturerOne.id,
+            displayName: lecturerOne.displayName,
+          },
+          room: {
+            id: roomOne.id,
+            name: roomOne.name,
+          },
+        },
       })
 
       const week2 = {
@@ -266,7 +289,23 @@ describe('CourseOfferingSchedule', () => {
       expect(res2.statusCode).toBe(201)
       expect(res2.body).toMatchObject({
         status: 201,
-        data: week2,
+        data: {
+          courseOffering: {
+            id: offeringOne.id,
+            name: offeringOne.name,
+            courseId: offeringOne.course.id,
+            courseName: offeringOne.course.name,
+          },
+          weekNumber: week2.weekNumber,
+          date: week2.date,
+          startTime: week2.startTime,
+          endTime: week2.endTime,
+          lecturer: {
+            id: lecturerTwo.id,
+            displayName: lecturerTwo.displayName,
+          },
+          room: null,
+        },
       })
     })
 
@@ -686,12 +725,21 @@ describe('CourseOfferingSchedule', () => {
       expect(pushed.statusCode).toBe(200)
       expect(pushed.body.data).toMatchObject({
         id: w4Id,
+        courseOffering: {
+          id: offeringOne.id,
+          name: offeringOne.name,
+          courseId: offeringOne.course.id,
+          courseName: offeringOne.course.name,
+        },
         weekNumber: 4,
         date: '2026-09-24',
         startTime: '13:00',
         endTime: '15:00',
-        lecturerId: lecturerTwo.id,
-        roomId: null,
+        lecturer: {
+          id: lecturerTwo.id,
+          displayName: lecturerTwo.displayName,
+        },
+        room: null,
       })
 
       // Delay week 4 after its original date (still < week 5)
@@ -706,6 +754,27 @@ describe('CourseOfferingSchedule', () => {
           roomId: roomTwo.id,
         })
       expect(delayed.statusCode).toBe(200)
+      expect(delayed.body.data).toMatchObject({
+        id: w4Id,
+        courseOffering: {
+          id: offeringOne.id,
+          name: offeringOne.name,
+          courseId: offeringOne.course.id,
+          courseName: offeringOne.course.name,
+        },
+        weekNumber: 4,
+        date: '2026-10-02',
+        startTime: '08:00',
+        endTime: '10:00',
+        lecturer: {
+          id: lecturerOne.id,
+          displayName: lecturerOne.displayName,
+        },
+        room: {
+          id: roomTwo.id,
+          name: roomTwo.name,
+        },
+      })
 
       // Cannot push week 4 before week 3
       const pushBeforeW3 = await request(app.getHttpServer())

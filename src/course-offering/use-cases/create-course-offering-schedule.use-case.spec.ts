@@ -24,7 +24,12 @@ import {
   CourseOffering,
   CourseOfferingCourse,
 } from '../entities/course-offering.entity.js'
-import { CourseOfferingSchedule } from '../entities/course-offering-schedule.entity.js'
+import {
+  CourseOfferingSchedule,
+  CourseOfferingScheduleLecturer,
+  CourseOfferingScheduleOffering,
+  CourseOfferingScheduleRoom,
+} from '../entities/course-offering-schedule.entity.js'
 import { CourseOfferingScheduleRepository } from '../repositories/course-offering-schedule.repository.js'
 import { GetCourseOfferingByIdUseCase } from './get-course-offering-by-id.use-case.js'
 import {
@@ -87,13 +92,24 @@ describe('CreateCourseOfferingScheduleUseCase', () => {
   })
   const schedule = new CourseOfferingSchedule({
     id: 'schedule-id',
-    courseOfferingId: params.courseOfferingId,
+    courseOffering: new CourseOfferingScheduleOffering({
+      id: params.courseOfferingId,
+      name: offering.name,
+      courseId: offering.course.id,
+      courseName: offering.course.name,
+    }),
     weekNumber: params.weekNumber,
     date: params.date,
     startTime: params.startTime,
     endTime: params.endTime,
-    lecturerId: params.lecturerId,
-    roomId: params.roomId,
+    lecturer: new CourseOfferingScheduleLecturer({
+      id: params.lecturerId,
+      displayName: lecturer.displayName,
+    }),
+    room: new CourseOfferingScheduleRoom({
+      id: params.roomId!,
+      name: room.name,
+    }),
   })
 
   let scheduleRepository: { save: ReturnType<typeof vi.fn> }

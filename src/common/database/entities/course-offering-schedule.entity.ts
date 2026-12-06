@@ -11,7 +11,12 @@ import {
   formatDateOnly,
   formatTimeOnly,
 } from './common.entity.js'
-import { CourseOfferingSchedule } from '../../../course-offering/entities/course-offering-schedule.entity.js'
+import {
+  CourseOfferingSchedule,
+  CourseOfferingScheduleLecturer,
+  CourseOfferingScheduleOffering,
+  CourseOfferingScheduleRoom,
+} from '../../../course-offering/entities/course-offering-schedule.entity.js'
 import { CourseOfferingDBEntity } from './course-offering.entity.js'
 import { LecturerDBEntity } from './lecturer.entity.js'
 import { RoomDBEntity } from './room.entity.js'
@@ -72,13 +77,26 @@ export class CourseOfferingScheduleDBEntity extends AutoIdTimestampCreatedBy {
   toDomain(): CourseOfferingSchedule {
     return new CourseOfferingSchedule({
       id: this.id,
-      courseOfferingId: this.courseOfferingId,
+      courseOffering: new CourseOfferingScheduleOffering({
+        id: this.courseOfferingId,
+        name: this.courseOffering.name,
+        courseId: this.courseOffering.courseId,
+        courseName: this.courseOffering.course.name,
+      }),
       weekNumber: this.weekNumber,
       date: formatDateOnly(this.date),
       startTime: formatTimeOnly(this.startTime),
       endTime: formatTimeOnly(this.endTime),
-      lecturerId: this.lecturerId,
-      roomId: this.roomId ?? null,
+      lecturer: new CourseOfferingScheduleLecturer({
+        id: this.lecturerId,
+        displayName: this.lecturer.displayName,
+      }),
+      room: this.room
+        ? new CourseOfferingScheduleRoom({
+            id: this.room.id,
+            name: this.room.name,
+          })
+        : null,
     })
   }
 

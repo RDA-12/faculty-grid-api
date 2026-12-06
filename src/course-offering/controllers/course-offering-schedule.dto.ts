@@ -8,7 +8,12 @@ import {
   Matches,
   Min,
 } from 'class-validator'
-import { CourseOfferingSchedule } from '../entities/course-offering-schedule.entity.js'
+import type {
+  CourseOfferingSchedule,
+  CourseOfferingScheduleLecturer,
+  CourseOfferingScheduleOffering,
+  CourseOfferingScheduleRoom,
+} from '../entities/course-offering-schedule.entity.js'
 import { PaginationQuery } from '../../common/pagination.js'
 import { IsTimeAfter } from '../../common/decorators/is-time-after.decorator.js'
 
@@ -115,6 +120,78 @@ export class UpdateCourseOfferingScheduleDTO {
   roomId?: string | null
 }
 
+export class CourseOfferingScheduleOfferingOut {
+  constructor(args?: Required<CourseOfferingScheduleOfferingOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty()
+  @IsString()
+  id: string
+
+  @ApiProperty({ example: 'A1' })
+  @IsString()
+  name: string
+
+  @ApiProperty()
+  @IsString()
+  courseId: string
+
+  @ApiProperty({ example: 'Algorithms' })
+  @IsString()
+  courseName: string
+
+  static fromCourseOfferingScheduleOffering(
+    courseOffering: CourseOfferingScheduleOffering,
+  ) {
+    return new CourseOfferingScheduleOfferingOut(courseOffering)
+  }
+}
+
+export class CourseOfferingScheduleLecturerOut {
+  constructor(args?: Required<CourseOfferingScheduleLecturerOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty()
+  @IsString()
+  id: string
+
+  @ApiProperty({ example: 'Dr. Budi Santoso' })
+  @IsString()
+  displayName: string
+
+  static fromCourseOfferingScheduleLecturer(
+    lecturer: CourseOfferingScheduleLecturer,
+  ) {
+    return new CourseOfferingScheduleLecturerOut(lecturer)
+  }
+}
+
+export class CourseOfferingScheduleRoomOut {
+  constructor(args?: Required<CourseOfferingScheduleRoomOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty()
+  @IsString()
+  id: string
+
+  @ApiProperty({ example: 'R101' })
+  @IsString()
+  name: string
+
+  static fromCourseOfferingScheduleRoom(room: CourseOfferingScheduleRoom) {
+    return new CourseOfferingScheduleRoomOut(room)
+  }
+}
+
 export class CourseOfferingScheduleOut {
   constructor(args?: Required<CourseOfferingScheduleOut>) {
     if (args) {
@@ -126,9 +203,8 @@ export class CourseOfferingScheduleOut {
   @IsString()
   id: string
 
-  @ApiProperty()
-  @IsString()
-  courseOfferingId: string
+  @ApiProperty({ type: () => CourseOfferingScheduleOfferingOut })
+  courseOffering: CourseOfferingScheduleOfferingOut
 
   @ApiProperty({ example: 1 })
   @IsInt()
@@ -146,15 +222,33 @@ export class CourseOfferingScheduleOut {
   @IsString()
   endTime: string
 
-  @ApiProperty()
-  @IsString()
-  lecturerId: string
+  @ApiProperty({ type: () => CourseOfferingScheduleLecturerOut })
+  lecturer: CourseOfferingScheduleLecturerOut
 
-  @ApiProperty({ type: 'string', nullable: true })
-  roomId: string | null
+  @ApiProperty({ type: () => CourseOfferingScheduleRoomOut, nullable: true })
+  room: CourseOfferingScheduleRoomOut | null
 
   static fromCourseOfferingSchedule(schedule: CourseOfferingSchedule) {
-    return new CourseOfferingScheduleOut(schedule)
+    return new CourseOfferingScheduleOut({
+      id: schedule.id,
+      courseOffering:
+        CourseOfferingScheduleOfferingOut.fromCourseOfferingScheduleOffering(
+          schedule.courseOffering,
+        ),
+      weekNumber: schedule.weekNumber,
+      date: schedule.date,
+      startTime: schedule.startTime,
+      endTime: schedule.endTime,
+      lecturer:
+        CourseOfferingScheduleLecturerOut.fromCourseOfferingScheduleLecturer(
+          schedule.lecturer,
+        ),
+      room: schedule.room
+        ? CourseOfferingScheduleRoomOut.fromCourseOfferingScheduleRoom(
+            schedule.room,
+          )
+        : null,
+    })
   }
 }
 

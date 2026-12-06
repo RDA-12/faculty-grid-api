@@ -1,7 +1,12 @@
 import { Test } from '@nestjs/testing'
 import { ConfigService } from '@nestjs/config'
 import { User } from '../../user/entities/user.entity.js'
-import { CourseOfferingSchedule } from '../entities/course-offering-schedule.entity.js'
+import {
+  CourseOfferingSchedule,
+  CourseOfferingScheduleLecturer,
+  CourseOfferingScheduleOffering,
+  CourseOfferingScheduleRoom,
+} from '../entities/course-offering-schedule.entity.js'
 import { CourseOfferingScheduleController } from './course-offering-schedule.controller.js'
 import {
   CourseOfferingScheduleOut,
@@ -35,13 +40,24 @@ describe('CourseOfferingScheduleController', () => {
   })
   const schedule = new CourseOfferingSchedule({
     id: 'schedule-id',
-    courseOfferingId: 'offering-id',
+    courseOffering: new CourseOfferingScheduleOffering({
+      id: 'offering-id',
+      name: 'A1',
+      courseId: 'course-id',
+      courseName: 'Algorithms',
+    }),
     weekNumber: 1,
     date: '2026-09-07',
     startTime: '08:00',
     endTime: '10:00',
-    lecturerId: 'lecturer-id',
-    roomId: 'room-id',
+    lecturer: new CourseOfferingScheduleLecturer({
+      id: 'lecturer-id',
+      displayName: 'Dr. Budi Santoso',
+    }),
+    room: new CourseOfferingScheduleRoom({
+      id: 'room-id',
+      name: 'R101',
+    }),
   })
   const paginatedResult = new PaginatedResult({
     data: [schedule],
@@ -120,13 +136,13 @@ describe('CourseOfferingScheduleController', () => {
   describe('createCourseOfferingSchedule', () => {
     it('should return CourseOfferingScheduleOut when created successfully', async () => {
       const body = new CreateCourseOfferingScheduleDTO({
-        courseOfferingId: schedule.courseOfferingId,
+        courseOfferingId: schedule.courseOffering.id,
         weekNumber: schedule.weekNumber,
         date: schedule.date,
         startTime: schedule.startTime,
         endTime: schedule.endTime,
-        lecturerId: schedule.lecturerId,
-        roomId: schedule.roomId,
+        lecturerId: schedule.lecturer.id,
+        roomId: schedule.room!.id,
       })
 
       const result = await controller.createCourseOfferingSchedule(user, body)
@@ -149,24 +165,24 @@ describe('CourseOfferingScheduleController', () => {
     it('should normalize undefined roomId to null', async () => {
       const onlineSchedule = new CourseOfferingSchedule({
         id: schedule.id,
-        courseOfferingId: schedule.courseOfferingId,
+        courseOffering: schedule.courseOffering,
         weekNumber: schedule.weekNumber,
         date: schedule.date,
         startTime: schedule.startTime,
         endTime: schedule.endTime,
-        lecturerId: schedule.lecturerId,
-        roomId: null,
+        lecturer: schedule.lecturer,
+        room: null,
       })
       vi.spyOn(createUseCase, 'execute').mockResolvedValueOnce(
         AppResult.success(onlineSchedule),
       )
       const body = new CreateCourseOfferingScheduleDTO({
-        courseOfferingId: schedule.courseOfferingId,
+        courseOfferingId: schedule.courseOffering.id,
         weekNumber: schedule.weekNumber,
         date: schedule.date,
         startTime: schedule.startTime,
         endTime: schedule.endTime,
-        lecturerId: schedule.lecturerId,
+        lecturerId: schedule.lecturer.id,
       })
 
       const result = await controller.createCourseOfferingSchedule(user, body)
@@ -199,12 +215,12 @@ describe('CourseOfferingScheduleController', () => {
       const result = await controller.createCourseOfferingSchedule(
         user,
         new CreateCourseOfferingScheduleDTO({
-          courseOfferingId: schedule.courseOfferingId,
+          courseOfferingId: schedule.courseOffering.id,
           weekNumber: schedule.weekNumber,
           date: schedule.date,
           startTime: schedule.startTime,
           endTime: schedule.endTime,
-          lecturerId: schedule.lecturerId,
+          lecturerId: schedule.lecturer.id,
         }),
       )
 
@@ -217,7 +233,7 @@ describe('CourseOfferingScheduleController', () => {
       const query = new CourseOfferingSchedulesQuery({
         page: 1,
         pageSize: 10,
-        courseOfferingId: schedule.courseOfferingId,
+        courseOfferingId: schedule.courseOffering.id,
       })
 
       const result = await controller.getCourseOfferingSchedules(user, query)
