@@ -234,6 +234,7 @@ describe('CourseOfferingScheduleController', () => {
         page: 1,
         pageSize: 10,
         courseOfferingId: schedule.courseOffering.id,
+        search: 'Algorithms',
       })
 
       const result = await controller.getCourseOfferingSchedules(user, query)

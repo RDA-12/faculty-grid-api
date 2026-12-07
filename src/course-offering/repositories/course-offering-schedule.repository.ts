@@ -263,6 +263,17 @@ export class CourseOfferingScheduleRepository {
         dateTo: params.dateTo,
       })
     }
+    if (params?.search) {
+      this.logger.debug(
+        'filter schedules by course, course offering, lecturer, or room',
+      )
+      query.andWhere(
+        '(course.code ILIKE :search OR course.name ILIKE :search OR course_offerings.name ILIKE :search OR lecturer.name ILIKE :search OR lecturer.display_name ILIKE :search OR room.name ILIKE :search)',
+        {
+          search: `%${params.search}%`,
+        },
+      )
+    }
     this.logger.debug('start getting all course offering schedules', {
       params,
     })

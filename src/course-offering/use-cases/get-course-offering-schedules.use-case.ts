@@ -15,6 +15,7 @@ export class GetCourseOfferingSchedulesParams extends Pagination {
     roomId,
     dateFrom,
     dateTo,
+    search,
   }: Partial<GetCourseOfferingSchedulesParams>) {
     super({ page, pageSize })
     this.courseOfferingId = courseOfferingId
@@ -23,6 +24,7 @@ export class GetCourseOfferingSchedulesParams extends Pagination {
     this.roomId = roomId
     this.dateFrom = dateFrom
     this.dateTo = dateTo
+    this.search = search
   }
 
   readonly courseOfferingId?: string
@@ -31,6 +33,7 @@ export class GetCourseOfferingSchedulesParams extends Pagination {
   readonly roomId?: string
   readonly dateFrom?: string
   readonly dateTo?: string
+  readonly search?: string
 }
 
 /**

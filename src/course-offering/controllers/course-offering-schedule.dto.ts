@@ -315,4 +315,14 @@ export class CourseOfferingSchedulesQuery extends PaginationQuery {
   })
   @IsDateString({ strict: true })
   dateTo?: string
+
+  @ApiProperty({
+    description:
+      'Search schedules by course code/name, course offering name, lecturer name, or room name',
+    required: false,
+    example: 'Algorithms',
+  })
+  @IsString()
+  @IsOptional()
+  search?: string
 }

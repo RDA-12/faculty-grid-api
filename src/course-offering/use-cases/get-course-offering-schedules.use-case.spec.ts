@@ -72,6 +72,7 @@ describe('GetCourseOfferingSchedulesUseCase', () => {
   it('should return paginated schedules', async () => {
     const params = new GetCourseOfferingSchedulesParams({
       courseOfferingId: 'offering-id',
+      search: 'Algorithms',
     })
     const result = await useCase.execute(params)
 

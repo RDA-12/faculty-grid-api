@@ -47,10 +47,12 @@ describe('CourseOfferingScheduleRepository', () => {
   let userDb: UserDBEntity
   let programDb: ProgramDBEntity
   let courseDb: CourseDBEntity
+  let courseTwoDb: CourseDBEntity
   let termOneDb: TermDBEntity
   let termTwoDb: TermDBEntity
   let offeringOneDb: CourseOfferingDBEntity
   let offeringTwoDb: CourseOfferingDBEntity
+  let offeringThreeDb: CourseOfferingDBEntity
   let lecturerOneDb: LecturerDBEntity
   let lecturerTwoDb: LecturerDBEntity
   let buildingDb: BuildingDBEntity
@@ -103,6 +105,18 @@ describe('CourseOfferingScheduleRepository', () => {
       }),
     )
 
+    courseTwoDb = await dataSource.manager.save(
+      new CourseDBEntity({
+        code: 'CS202',
+        name: 'Database Systems',
+        credits: 3,
+        semester: 2,
+        courseType: CourseType.mandatory,
+        programId: programDb.id,
+        createdBy: userDb.id,
+      }),
+    )
+
     const academicYearDb = await dataSource.manager.save(
       new AcademicYearDBEntity({
         name: '2026/2027',
@@ -149,6 +163,15 @@ describe('CourseOfferingScheduleRepository', () => {
         termId: termTwoDb.id,
         courseId: courseDb.id,
         name: 'B1',
+        createdBy: userDb.id,
+      }),
+    )
+
+    offeringThreeDb = await dataSource.manager.save(
+      new CourseOfferingDBEntity({
+        termId: termOneDb.id,
+        courseId: courseTwoDb.id,
+        name: 'C1',
         createdBy: userDb.id,
       }),
     )
@@ -687,6 +710,135 @@ describe('CourseOfferingScheduleRepository', () => {
         }),
       )
       expect(byDateRange.data?.data).toStrictEqual([s3, s2])
+    })
+
+    it('should filter schedules by search across course, offering, lecturer, and room case-insensitively', async () => {
+      const sAlgo = (
+        await scheduleRepository.save(
+          new CreateCourseOfferingScheduleParams({
+            courseOfferingId: offeringOneDb.id,
+            weekNumber: 1,
+            date: '2026-09-07',
+            startTime: '08:00',
+            endTime: '10:00',
+            lecturerId: lecturerOneDb.id,
+            roomId: roomOneDb.id,
+            createdBy: userDb.id,
+          }),
+        )
+      ).data!
+      const sAlgoEven = (
+        await scheduleRepository.save(
+          new CreateCourseOfferingScheduleParams({
+            courseOfferingId: offeringTwoDb.id,
+            weekNumber: 1,
+            date: '2026-09-14',
+            startTime: '08:00',
+            endTime: '10:00',
+            lecturerId: lecturerOneDb.id,
+            roomId: roomOneDb.id,
+            createdBy: userDb.id,
+          }),
+        )
+      ).data!
+      const sDbOnline = (
+        await scheduleRepository.save(
+          new CreateCourseOfferingScheduleParams({
+            courseOfferingId: offeringThreeDb.id,
+            weekNumber: 1,
+            date: '2026-09-08',
+            startTime: '10:00',
+            endTime: '12:00',
+            lecturerId: lecturerTwoDb.id,
+            roomId: null,
+            createdBy: userDb.id,
+          }),
+        )
+      ).data!
+      const sDbInRoomTwo = (
+        await scheduleRepository.save(
+          new CreateCourseOfferingScheduleParams({
+            courseOfferingId: offeringThreeDb.id,
+            weekNumber: 2,
+            date: '2026-09-15',
+            startTime: '10:00',
+            endTime: '12:00',
+            lecturerId: lecturerTwoDb.id,
+            roomId: roomTwoDb.id,
+            createdBy: userDb.id,
+          }),
+        )
+      ).data!
+
+      // Match by course.code (case-insensitive)
+      const byCourseCode = await scheduleRepository.getAll(
+        new GetCourseOfferingSchedulesParams({ search: 'cs202' }),
+      )
+      expect(byCourseCode.data?.data).toStrictEqual([sDbOnline, sDbInRoomTwo])
+
+      // Match by course.name (case-insensitive)
+      const byCourseName = await scheduleRepository.getAll(
+        new GetCourseOfferingSchedulesParams({ search: 'database' }),
+      )
+      expect(byCourseName.data?.data).toStrictEqual([sDbOnline, sDbInRoomTwo])
+
+      // Match by course_offerings.name (case-insensitive)
+      const byOfferingName = await scheduleRepository.getAll(
+        new GetCourseOfferingSchedulesParams({ search: 'c1' }),
+      )
+      expect(byOfferingName.data?.data).toStrictEqual([sDbOnline, sDbInRoomTwo])
+
+      // Match by lecturer.name and lecturer.display_name (case-insensitive)
+      const byLecturerName = await scheduleRepository.getAll(
+        new GetCourseOfferingSchedulesParams({ search: 'siti' }),
+      )
+      expect(byLecturerName.data?.data).toStrictEqual([sDbOnline, sDbInRoomTwo])
+
+      const byLecturerDisplayName = await scheduleRepository.getAll(
+        new GetCourseOfferingSchedulesParams({ search: 'm.t.' }),
+      )
+      expect(byLecturerDisplayName.data?.data).toStrictEqual([
+        sDbOnline,
+        sDbInRoomTwo,
+      ])
+
+      // Match by room.name (case-insensitive); online schedule (roomId: null) is excluded
+      const byRoomName = await scheduleRepository.getAll(
+        new GetCourseOfferingSchedulesParams({ search: 'r102' }),
+      )
+      expect(byRoomName.data?.data).toStrictEqual([sDbInRoomTwo])
+
+      // Combine search with another filter (termId)
+      const bySearchAndTerm = await scheduleRepository.getAll(
+        new GetCourseOfferingSchedulesParams({
+          search: 'algorithms',
+          termId: termTwoDb.id,
+        }),
+      )
+      expect(bySearchAndTerm.data?.data).toStrictEqual([sAlgoEven])
+
+      // Verify sAlgo is returned when searching its room/offering without extra term filter
+      const byOfferingA1 = await scheduleRepository.getAll(
+        new GetCourseOfferingSchedulesParams({ search: 'a1' }),
+      )
+      expect(byOfferingA1.data?.data).toStrictEqual([sAlgo])
+
+      // Unmatched search returns empty paginated result
+      const unmatched = await scheduleRepository.getAll(
+        new GetCourseOfferingSchedulesParams({ search: 'nonexistent-query' }),
+      )
+      expect(unmatched).toStrictEqual(
+        AppResult.success(
+          new PaginatedResult({
+            data: [],
+            pagination: new PaginationResult({
+              page: 1,
+              pageSize: 10,
+              total: 0,
+            }),
+          }),
+        ),
+      )
     })
 
     it('should return empty result when no schedules exist', async () => {

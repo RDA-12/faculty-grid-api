@@ -614,6 +614,98 @@ describe('CourseOfferingSchedule', () => {
       ])
     })
 
+    it('should return 200 and filter schedules by search query across course, offering, lecturer, and room', async () => {
+      const resW2 = await request(app.getHttpServer())
+        .post('/course-offering-schedules')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          courseOfferingId: offeringOne.id,
+          weekNumber: 2,
+          date: '2026-09-14',
+          startTime: '10:00',
+          endTime: '12:00',
+          lecturerId: lecturerTwo.id,
+          roomId: roomTwo.id,
+        })
+      const resW1 = await request(app.getHttpServer())
+        .post('/course-offering-schedules')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          courseOfferingId: offeringOne.id,
+          weekNumber: 1,
+          date: '2026-09-07',
+          startTime: '08:00',
+          endTime: '10:00',
+          lecturerId: lecturerOne.id,
+          roomId: roomOne.id,
+        })
+      const resOther = await request(app.getHttpServer())
+        .post('/course-offering-schedules')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          courseOfferingId: offeringTwo.id,
+          weekNumber: 1,
+          date: '2026-09-14',
+          startTime: '08:00',
+          endTime: '10:00',
+          lecturerId: lecturerOne.id,
+          roomId: roomOne.id,
+        })
+
+      const byCourseCode = await request(app.getHttpServer())
+        .get('/course-offering-schedules')
+        .query({ search: 'cs101' })
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(byCourseCode.statusCode).toBe(200)
+      expect(byCourseCode.body.data).toStrictEqual([
+        resW1.body.data,
+        resOther.body.data,
+        resW2.body.data,
+      ])
+
+      const byCourseName = await request(app.getHttpServer())
+        .get('/course-offering-schedules')
+        .query({ search: 'algo' })
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(byCourseName.statusCode).toBe(200)
+      expect(byCourseName.body.data).toStrictEqual([
+        resW1.body.data,
+        resOther.body.data,
+        resW2.body.data,
+      ])
+
+      const byOfferingName = await request(app.getHttpServer())
+        .get('/course-offering-schedules')
+        .query({ search: 'a2' })
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(byOfferingName.statusCode).toBe(200)
+      expect(byOfferingName.body.data).toStrictEqual([resOther.body.data])
+
+      const byLecturer = await request(app.getHttpServer())
+        .get('/course-offering-schedules')
+        .query({ search: 'siti' })
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(byLecturer.statusCode).toBe(200)
+      expect(byLecturer.body.data).toStrictEqual([resW2.body.data])
+
+      const byRoom = await request(app.getHttpServer())
+        .get('/course-offering-schedules')
+        .query({ search: 'r102' })
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(byRoom.statusCode).toBe(200)
+      expect(byRoom.body.data).toStrictEqual([resW2.body.data])
+
+      const unmatched = await request(app.getHttpServer())
+        .get('/course-offering-schedules')
+        .query({ search: 'nonexistent-query' })
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(unmatched.statusCode).toBe(200)
+      expect(unmatched.body.data).toStrictEqual([])
+      expect(unmatched.body.pagination).toMatchObject({
+        total: 0,
+      })
+    })
+
     it('should return 401 when Auth header is missing or invalid', async () => {
       const missingRes = await request(app.getHttpServer()).get(
         '/course-offering-schedules',
