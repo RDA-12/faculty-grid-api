@@ -16,6 +16,7 @@ import { AcademicYearPolicy } from '../academic-calendar/policies/academic-year.
 import { TermPolicy } from '../academic-calendar/policies/term.policy.js'
 import { BuildingPolicy } from '../facility/policies/building.policy.js'
 import { RoomPolicy } from '../facility/policies/room.policy.js'
+import { CohortPolicy } from '../cohort/policies/cohort.policy.js'
 import { CourseOfferingPolicy } from '../course-offering/policies/course-offering.policy.js'
 import { CourseOfferingSchedulePolicy } from '../course-offering/policies/course-offering-schedule.policy.js'
 import { OrganizationModule } from '../organization/organization.module.js'
@@ -41,6 +42,7 @@ import { UserPolicy } from '../user/policies/user.policy.js'
         TermPolicy,
         BuildingPolicy,
         RoomPolicy,
+        CohortPolicy,
         CourseOfferingPolicy,
         CourseOfferingSchedulePolicy,
       ],

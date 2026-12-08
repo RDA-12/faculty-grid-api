@@ -11,6 +11,7 @@ import { TitleAppointmentModule } from './title-appointment/title-appointment.mo
 import { CourseModule } from './course/course.module.js'
 import { AcademicCalendarModule } from './academic-calendar/academic-calendar.module.js'
 import { FacilityModule } from './facility/facility.module.js'
+import { CohortModule } from './cohort/cohort.module.js'
 import { CourseOfferingModule } from './course-offering/course-offering.module.js'
 
 @Module({
@@ -30,6 +31,7 @@ import { CourseOfferingModule } from './course-offering/course-offering.module.j
     CourseModule,
     AcademicCalendarModule,
     FacilityModule,
+    CohortModule,
     CourseOfferingModule,
   ],
 })

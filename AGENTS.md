@@ -117,6 +117,7 @@ src/
 ├── course/                         # Single-entity module managing courses offered by a program per semester
 ├── academic-calendar/              # Multi-entity module managing academic calendar data (academic year & terms)
 ├── facility/                       # Multi-entity module managing facility master data (campus buildings & rooms)
+├── cohort/                         # Single-entity module managing university-wide student cohorts
 └── course-offering/                # Multi-entity module managing term-scoped course offerings and weekly schedules
 
 test/

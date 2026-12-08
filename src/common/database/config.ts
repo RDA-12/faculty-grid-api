@@ -1,5 +1,6 @@
 import { AcademicYearDBEntity } from './entities/academic-year.entity.js'
 import { BuildingDBEntity } from './entities/building.entity.js'
+import { CohortDBEntity } from './entities/cohort.entity.js'
 import { CourseOfferingDBEntity } from './entities/course-offering.entity.js'
 import { CourseOfferingScheduleDBEntity } from './entities/course-offering-schedule.entity.js'
 import { CourseDBEntity } from './entities/course.entity.js'
@@ -43,6 +44,7 @@ export const typeOrmConfig: PostgresDataSourceOptions = {
     TermDBEntity,
     BuildingDBEntity,
     RoomDBEntity,
+    CohortDBEntity,
     CourseOfferingDBEntity,
     CourseOfferingScheduleDBEntity,
   ],
