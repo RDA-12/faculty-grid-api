@@ -21,6 +21,13 @@ import {
 import { RankType } from '../../employment/entities/rank.entity.js'
 import { LecturerType } from '../../lecturer/entities/lecturer.entity.js'
 import { ProgramDegreeLevel } from '../../organization/entities/program.entity.js'
+import {
+  CourseReport,
+  CoursesByCourseType,
+  CoursesByDeliveryType,
+  FacultyCourseUsageItem,
+  ProgramCourseUsageItem,
+} from '../entities/course-report.entity.js'
 import { FacultyReport } from '../entities/faculty-report.entity.js'
 import {
   FunctionalTitleReport,
@@ -1842,6 +1849,358 @@ describe('ReportRepository', () => {
               master: 1,
               doctorate: 2,
             }),
+          }),
+        ),
+      )
+    })
+  })
+
+  describe('getCourseReport', () => {
+    it('should return zeros and empty top lists when tables are empty', async () => {
+      const result = await reportRepository.getCourseReport()
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new CourseReport({
+            totalCourses: 0,
+            byCourseType: new CoursesByCourseType({
+              mandatory: 0,
+              elective: 0,
+            }),
+            byDeliveryType: new CoursesByDeliveryType({
+              theory: 0,
+              labwork: 0,
+            }),
+            topFaculties: [],
+            topPrograms: [],
+          }),
+        ),
+      )
+    })
+
+    it('should count courses by courseType and deliveryType, and return top 3 faculties and programs omitting 0-count units', async () => {
+      const fac1 = new FacultyDBEntity()
+      fac1.name = 'Engineering'
+      fac1.createdBy = userDb.id
+      await dataSource.manager.save(fac1)
+
+      const fac2 = new FacultyDBEntity()
+      fac2.name = 'Science'
+      fac2.createdBy = userDb.id
+      await dataSource.manager.save(fac2)
+
+      const fac3 = new FacultyDBEntity()
+      fac3.name = 'Arts'
+      fac3.createdBy = userDb.id
+      await dataSource.manager.save(fac3)
+
+      const fac4 = new FacultyDBEntity()
+      fac4.name = 'Medicine'
+      fac4.createdBy = userDb.id
+      await dataSource.manager.save(fac4)
+
+      const facUnused = new FacultyDBEntity()
+      facUnused.name = 'Law'
+      facUnused.createdBy = userDb.id
+      await dataSource.manager.save(facUnused)
+
+      const prog1 = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Informatics',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: fac1.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const prog2 = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Mathematics',
+          degreeLevel: ProgramDegreeLevel.master,
+          facultyId: fac2.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const prog3 = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Design',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: fac3.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const prog4 = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Nursing',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: fac4.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const progUnused = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Civil Law',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: facUnused.id,
+          createdBy: userDb.id,
+        }),
+      )
+      expect(progUnused.id).toBeDefined()
+
+      // fac1/prog1: 3 courses (mandatory/theory x2, elective/labwork x1)
+      // fac2/prog2: 2 courses (mandatory/theory x1, mandatory/labwork x1)
+      // fac3/prog3: 1 course (elective/theory x1)
+      // fac4/prog4: 1 course (mandatory/labwork x1) -> Arts/Design beats Medicine/Nursing alphabetically
+      await dataSource.manager.save([
+        new CourseDBEntity({
+          code: 'C1',
+          name: 'C1',
+          credits: 3,
+          semester: 1,
+          courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.theory,
+          programId: prog1.id,
+          createdBy: userDb.id,
+        }),
+        new CourseDBEntity({
+          code: 'C2',
+          name: 'C2',
+          credits: 3,
+          semester: 2,
+          courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.theory,
+          programId: prog1.id,
+          createdBy: userDb.id,
+        }),
+        new CourseDBEntity({
+          code: 'C3',
+          name: 'C3',
+          credits: 2,
+          semester: 3,
+          courseType: CourseType.elective,
+          deliveryType: CourseDeliveryType.labwork,
+          programId: prog1.id,
+          createdBy: userDb.id,
+        }),
+        new CourseDBEntity({
+          code: 'C4',
+          name: 'C4',
+          credits: 3,
+          semester: 1,
+          courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.theory,
+          programId: prog2.id,
+          createdBy: userDb.id,
+        }),
+        new CourseDBEntity({
+          code: 'C5',
+          name: 'C5',
+          credits: 3,
+          semester: 2,
+          courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.labwork,
+          programId: prog2.id,
+          createdBy: userDb.id,
+        }),
+        new CourseDBEntity({
+          code: 'C6',
+          name: 'C6',
+          credits: 2,
+          semester: 1,
+          courseType: CourseType.elective,
+          deliveryType: CourseDeliveryType.theory,
+          programId: prog3.id,
+          createdBy: userDb.id,
+        }),
+        new CourseDBEntity({
+          code: 'C7',
+          name: 'C7',
+          credits: 2,
+          semester: 1,
+          courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.labwork,
+          programId: prog4.id,
+          createdBy: userDb.id,
+        }),
+      ])
+
+      const result = await reportRepository.getCourseReport()
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new CourseReport({
+            totalCourses: 7,
+            byCourseType: new CoursesByCourseType({
+              mandatory: 5,
+              elective: 2,
+            }),
+            byDeliveryType: new CoursesByDeliveryType({
+              theory: 4,
+              labwork: 3,
+            }),
+            topFaculties: [
+              new FacultyCourseUsageItem({
+                id: fac1.id,
+                name: fac1.name,
+                count: 3,
+              }),
+              new FacultyCourseUsageItem({
+                id: fac2.id,
+                name: fac2.name,
+                count: 2,
+              }),
+              new FacultyCourseUsageItem({
+                id: fac3.id,
+                name: fac3.name,
+                count: 1,
+              }),
+            ],
+            topPrograms: [
+              new ProgramCourseUsageItem({
+                id: prog1.id,
+                name: prog1.name,
+                degreeLevel: prog1.degreeLevel,
+                count: 3,
+              }),
+              new ProgramCourseUsageItem({
+                id: prog2.id,
+                name: prog2.name,
+                degreeLevel: prog2.degreeLevel,
+                count: 2,
+              }),
+              new ProgramCourseUsageItem({
+                id: prog3.id,
+                name: prog3.name,
+                degreeLevel: prog3.degreeLevel,
+                count: 1,
+              }),
+            ],
+          }),
+        ),
+      )
+    })
+
+    it('should exclude soft-deleted courses, programs, and faculties', async () => {
+      const facKeep = new FacultyDBEntity()
+      facKeep.name = 'Engineering'
+      facKeep.createdBy = userDb.id
+      await dataSource.manager.save(facKeep)
+
+      const facDelete = new FacultyDBEntity()
+      facDelete.name = 'Deleted Faculty'
+      facDelete.createdBy = userDb.id
+      await dataSource.manager.save(facDelete)
+
+      const progKeep = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Informatics',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: facKeep.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const progDelete = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Deleted Program',
+          degreeLevel: ProgramDegreeLevel.master,
+          facultyId: facKeep.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const progUnderDeletedFac = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Under Deleted Faculty',
+          degreeLevel: ProgramDegreeLevel.doctorate,
+          facultyId: facDelete.id,
+          createdBy: userDb.id,
+        }),
+      )
+
+      await dataSource.manager.save(
+        new CourseDBEntity({
+          code: 'KEEP1',
+          name: 'Keep 1',
+          credits: 3,
+          semester: 1,
+          courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.theory,
+          programId: progKeep.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const courseDelete = await dataSource.manager.save(
+        new CourseDBEntity({
+          code: 'DEL1',
+          name: 'Delete Me',
+          credits: 3,
+          semester: 1,
+          courseType: CourseType.elective,
+          deliveryType: CourseDeliveryType.labwork,
+          programId: progKeep.id,
+          createdBy: userDb.id,
+        }),
+      )
+      await dataSource.manager.save([
+        new CourseDBEntity({
+          code: 'DELPROG',
+          name: 'Under Deleted Prog',
+          credits: 2,
+          semester: 1,
+          courseType: CourseType.elective,
+          deliveryType: CourseDeliveryType.labwork,
+          programId: progDelete.id,
+          createdBy: userDb.id,
+        }),
+        new CourseDBEntity({
+          code: 'DELFAC',
+          name: 'Under Deleted Fac',
+          credits: 2,
+          semester: 1,
+          courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.labwork,
+          programId: progUnderDeletedFac.id,
+          createdBy: userDb.id,
+        }),
+      ])
+
+      await dataSource.manager.softRemove(courseDelete)
+      await dataSource.manager.softRemove(progDelete)
+      await dataSource.manager.softRemove(facDelete)
+
+      const result = await reportRepository.getCourseReport()
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new CourseReport({
+            totalCourses: 3,
+            byCourseType: new CoursesByCourseType({
+              mandatory: 2,
+              elective: 1,
+            }),
+            byDeliveryType: new CoursesByDeliveryType({
+              theory: 1,
+              labwork: 2,
+            }),
+            topFaculties: [
+              new FacultyCourseUsageItem({
+                id: facKeep.id,
+                name: facKeep.name,
+                count: 1,
+              }),
+            ],
+            topPrograms: [
+              new ProgramCourseUsageItem({
+                id: progKeep.id,
+                name: progKeep.name,
+                degreeLevel: progKeep.degreeLevel,
+                count: 1,
+              }),
+              new ProgramCourseUsageItem({
+                id: progUnderDeletedFac.id,
+                name: progUnderDeletedFac.name,
+                degreeLevel: progUnderDeletedFac.degreeLevel,
+                count: 1,
+              }),
+            ],
           }),
         ),
       )

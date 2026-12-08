@@ -3,12 +3,23 @@ import { DataSource } from 'typeorm'
 import { UnexpectedException } from '../../common/app-exception.js'
 import { AppResult } from '../../common/app-result.js'
 import {
+  CourseDeliveryType,
+  CourseType,
+} from '../../course/entities/course.entity.js'
+import {
   AcademicDegree,
   EmploymentStatus,
 } from '../../employment/entities/employment.entity.js'
 import { RankType } from '../../employment/entities/rank.entity.js'
 import { LecturerType } from '../../lecturer/entities/lecturer.entity.js'
 import { ProgramDegreeLevel } from '../../organization/entities/program.entity.js'
+import {
+  CourseReport,
+  CoursesByCourseType,
+  CoursesByDeliveryType,
+  FacultyCourseUsageItem,
+  ProgramCourseUsageItem,
+} from '../entities/course-report.entity.js'
 import {
   FacultyLecturerUsageItem,
   GuestLecturerReport,
@@ -109,6 +120,29 @@ type GuestLecturerReportRow = {
   doctorateCount: number
 }
 
+type FacultyCourseUsageRow = {
+  id: string
+  name: string
+  count: number
+}
+
+type ProgramCourseUsageRow = {
+  id: string
+  name: string
+  degreeLevel: ProgramDegreeLevel
+  count: number
+}
+
+type CourseReportRow = {
+  totalCourses: number
+  mandatoryCount: number
+  electiveCount: number
+  theoryCount: number
+  labworkCount: number
+  topFaculties: FacultyCourseUsageRow[] | string
+  topPrograms: ProgramCourseUsageRow[] | string
+}
+
 function parseJsonArray<T>(raw: T[] | string | null | undefined): T[] {
   return typeof raw === 'string' ? (JSON.parse(raw) as T[]) : (raw ?? [])
 }
@@ -149,6 +183,33 @@ function parseFacultyLecturerUsageRows(
       new FacultyLecturerUsageItem({
         id: item.id,
         name: item.name,
+        count: Number(item.count),
+      }),
+  )
+}
+
+function parseFacultyCourseUsageRows(
+  raw: FacultyCourseUsageRow[] | string | null | undefined,
+): FacultyCourseUsageItem[] {
+  return parseJsonArray(raw).map(
+    (item) =>
+      new FacultyCourseUsageItem({
+        id: item.id,
+        name: item.name,
+        count: Number(item.count),
+      }),
+  )
+}
+
+function parseProgramCourseUsageRows(
+  raw: ProgramCourseUsageRow[] | string | null | undefined,
+): ProgramCourseUsageItem[] {
+  return parseJsonArray(raw).map(
+    (item) =>
+      new ProgramCourseUsageItem({
+        id: item.id,
+        name: item.name,
+        degreeLevel: item.degreeLevel,
         count: Number(item.count),
       }),
   )
@@ -534,6 +595,96 @@ export class ReportRepository {
       return AppResult.success(report)
     } catch (error) {
       this.logger.error('failed to get guest lecturer report', { error })
+      return AppResult.failed(new UnexpectedException(`${error as Error}`))
+    }
+  }
+
+  async getCourseReport(): Promise<AppResult<CourseReport>> {
+    try {
+      this.logger.debug('start getting course report')
+      const rows = await this.dataSource.query<CourseReportRow[]>(
+        `SELECT
+          c."totalCourses",
+          c."mandatoryCount",
+          c."electiveCount",
+          c."theoryCount",
+          c."labworkCount",
+          COALESCE(
+            (
+              SELECT json_agg(t ORDER BY t."count" DESC, t."name" ASC)
+              FROM (
+                SELECT
+                  f."id",
+                  f."name",
+                  COUNT(crs."id")::int AS "count"
+                FROM "faculties" f
+                INNER JOIN "programs" p
+                  ON p."faculty_id" = f."id" AND p."deleted_at" IS NULL
+                INNER JOIN "courses" crs
+                  ON crs."program_id" = p."id" AND crs."deleted_at" IS NULL
+                WHERE f."deleted_at" IS NULL
+                GROUP BY f."id", f."name"
+                ORDER BY COUNT(crs."id") DESC, f."name" ASC
+                LIMIT 3
+              ) t
+            ),
+            '[]'::json
+          ) AS "topFaculties",
+          COALESCE(
+            (
+              SELECT json_agg(t ORDER BY t."count" DESC, t."name" ASC, t."degreeLevel" ASC)
+              FROM (
+                SELECT
+                  p."id",
+                  p."name",
+                  p."degree_level" AS "degreeLevel",
+                  COUNT(crs."id")::int AS "count"
+                FROM "programs" p
+                INNER JOIN "courses" crs
+                  ON crs."program_id" = p."id" AND crs."deleted_at" IS NULL
+                WHERE p."deleted_at" IS NULL
+                GROUP BY p."id", p."name", p."degree_level"
+                ORDER BY COUNT(crs."id") DESC, p."name" ASC, p."degree_level" ASC
+                LIMIT 3
+              ) t
+            ),
+            '[]'::json
+          ) AS "topPrograms"
+        FROM (
+          SELECT
+            COUNT(*)::int AS "totalCourses",
+            COUNT(*) FILTER (WHERE "course_type" = $1)::int AS "mandatoryCount",
+            COUNT(*) FILTER (WHERE "course_type" = $2)::int AS "electiveCount",
+            COUNT(*) FILTER (WHERE "delivery_type" = $3)::int AS "theoryCount",
+            COUNT(*) FILTER (WHERE "delivery_type" = $4)::int AS "labworkCount"
+          FROM "courses"
+          WHERE "deleted_at" IS NULL
+        ) c`,
+        [
+          CourseType.mandatory,
+          CourseType.elective,
+          CourseDeliveryType.theory,
+          CourseDeliveryType.labwork,
+        ],
+      )
+      const row = rows[0]
+      const report = new CourseReport({
+        totalCourses: Number(row?.totalCourses ?? 0),
+        byCourseType: new CoursesByCourseType({
+          mandatory: Number(row?.mandatoryCount ?? 0),
+          elective: Number(row?.electiveCount ?? 0),
+        }),
+        byDeliveryType: new CoursesByDeliveryType({
+          theory: Number(row?.theoryCount ?? 0),
+          labwork: Number(row?.labworkCount ?? 0),
+        }),
+        topFaculties: parseFacultyCourseUsageRows(row?.topFaculties),
+        topPrograms: parseProgramCourseUsageRows(row?.topPrograms),
+      })
+      this.logger.debug('course report obtained', { data: report })
+      return AppResult.success(report)
+    } catch (error) {
+      this.logger.error('failed to get course report', { error })
       return AppResult.failed(new UnexpectedException(`${error as Error}`))
     }
   }

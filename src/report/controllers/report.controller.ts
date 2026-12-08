@@ -4,6 +4,7 @@ import { Anyone } from '../../authz/decorators/anyone.decorator.js'
 import { ApiSuccessResponse } from '../../common/app-response.js'
 import { AppResult } from '../../common/app-result.js'
 import { User } from '../../user/entities/user.entity.js'
+import { GetCourseReportUseCase } from '../use-cases/get-course-report.use-case.js'
 import { GetFacultyReportUseCase } from '../use-cases/get-faculty-report.use-case.js'
 import { GetFunctionalTitleReportUseCase } from '../use-cases/get-functional-title-report.use-case.js'
 import { GetGuestLecturerReportUseCase } from '../use-cases/get-guest-lecturer-report.use-case.js'
@@ -11,6 +12,7 @@ import { GetInternalLecturerReportUseCase } from '../use-cases/get-internal-lect
 import { GetProgramReportUseCase } from '../use-cases/get-program-report.use-case.js'
 import { GetRankReportUseCase } from '../use-cases/get-rank-report.use-case.js'
 import {
+  CourseReportOut,
   FacultyReportOut,
   FunctionalTitleReportOut,
   GuestLecturerReportOut,
@@ -28,6 +30,7 @@ export class ReportController {
     private readonly getFunctionalTitleReportUseCase: GetFunctionalTitleReportUseCase,
     private readonly getInternalLecturerReportUseCase: GetInternalLecturerReportUseCase,
     private readonly getGuestLecturerReportUseCase: GetGuestLecturerReportUseCase,
+    private readonly getCourseReportUseCase: GetCourseReportUseCase,
   ) {
     this.logger = new Logger('ReportController')
   }
@@ -182,5 +185,27 @@ export class ReportController {
     return AppResult.success(
       GuestLecturerReportOut.fromGuestLecturerReport(result.data!),
     )
+  }
+
+  @ApiSuccessResponse({
+    status: 200,
+    description: 'Course report obtained successfully',
+    model: CourseReportOut,
+  })
+  @Anyone()
+  @Get('courses')
+  async getCourseReport(
+    @CurrentUser() _user: User,
+  ): Promise<AppResult<CourseReportOut>> {
+    this.logger.debug('delegating get course report to GetCourseReportUseCase')
+    const result = await this.getCourseReportUseCase.execute()
+    if (result.exception) {
+      this.logger.debug('failed to get course report', {
+        error: result.exception,
+      })
+      return AppResult.failed(result.exception)
+    }
+    this.logger.debug('course report obtained', { data: result.data })
+    return AppResult.success(CourseReportOut.fromCourseReport(result.data!))
   }
 }

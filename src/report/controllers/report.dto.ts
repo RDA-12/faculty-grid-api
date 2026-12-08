@@ -3,6 +3,13 @@ import { IsEnum, IsInt, IsString } from 'class-validator'
 import { RankType } from '../../employment/entities/rank.entity.js'
 import { ProgramDegreeLevel } from '../../organization/entities/program.entity.js'
 import type {
+  CourseReport,
+  CoursesByCourseType,
+  CoursesByDeliveryType,
+  FacultyCourseUsageItem,
+  ProgramCourseUsageItem,
+} from '../entities/course-report.entity.js'
+import type {
   FunctionalTitleReport,
   FunctionalTitleUsageItem,
 } from '../entities/functional-title-report.entity.js'
@@ -426,6 +433,143 @@ export class GuestLecturerReportOut {
         LecturersByAcademicDegreeOut.fromLecturersByAcademicDegree(
           report.byAcademicDegree,
         ),
+    })
+  }
+}
+
+export class CoursesByCourseTypeOut {
+  constructor(args?: Required<CoursesByCourseTypeOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty({ example: 130 })
+  @IsInt()
+  mandatory: number
+
+  @ApiProperty({ example: 50 })
+  @IsInt()
+  elective: number
+
+  static fromCoursesByCourseType(courseTypes: CoursesByCourseType) {
+    return new CoursesByCourseTypeOut(courseTypes)
+  }
+}
+
+export class CoursesByDeliveryTypeOut {
+  constructor(args?: Required<CoursesByDeliveryTypeOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty({ example: 140 })
+  @IsInt()
+  theory: number
+
+  @ApiProperty({ example: 40 })
+  @IsInt()
+  labwork: number
+
+  static fromCoursesByDeliveryType(deliveryTypes: CoursesByDeliveryType) {
+    return new CoursesByDeliveryTypeOut(deliveryTypes)
+  }
+}
+
+export class FacultyCourseUsageItemOut {
+  constructor(args?: Required<FacultyCourseUsageItemOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty()
+  @IsString()
+  id: string
+
+  @ApiProperty({ example: 'Engineering' })
+  @IsString()
+  name: string
+
+  @ApiProperty({ example: 80 })
+  @IsInt()
+  count: number
+
+  static fromFacultyCourseUsageItem(item: FacultyCourseUsageItem) {
+    return new FacultyCourseUsageItemOut(item)
+  }
+}
+
+export class ProgramCourseUsageItemOut {
+  constructor(args?: Required<ProgramCourseUsageItemOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty()
+  @IsString()
+  id: string
+
+  @ApiProperty({ example: 'Informatics' })
+  @IsString()
+  name: string
+
+  @ApiProperty({
+    enum: ProgramDegreeLevel,
+    example: ProgramDegreeLevel.bachelor,
+  })
+  @IsEnum(ProgramDegreeLevel)
+  degreeLevel: ProgramDegreeLevel
+
+  @ApiProperty({ example: 45 })
+  @IsInt()
+  count: number
+
+  static fromProgramCourseUsageItem(item: ProgramCourseUsageItem) {
+    return new ProgramCourseUsageItemOut(item)
+  }
+}
+
+export class CourseReportOut {
+  constructor(args?: Required<CourseReportOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty({ example: 180 })
+  @IsInt()
+  totalCourses: number
+
+  @ApiProperty({ type: CoursesByCourseTypeOut })
+  byCourseType: CoursesByCourseTypeOut
+
+  @ApiProperty({ type: CoursesByDeliveryTypeOut })
+  byDeliveryType: CoursesByDeliveryTypeOut
+
+  @ApiProperty({ type: FacultyCourseUsageItemOut, isArray: true })
+  topFaculties: FacultyCourseUsageItemOut[]
+
+  @ApiProperty({ type: ProgramCourseUsageItemOut, isArray: true })
+  topPrograms: ProgramCourseUsageItemOut[]
+
+  static fromCourseReport(report: CourseReport) {
+    return new CourseReportOut({
+      totalCourses: report.totalCourses,
+      byCourseType: CoursesByCourseTypeOut.fromCoursesByCourseType(
+        report.byCourseType,
+      ),
+      byDeliveryType: CoursesByDeliveryTypeOut.fromCoursesByDeliveryType(
+        report.byDeliveryType,
+      ),
+      topFaculties: report.topFaculties.map((it) =>
+        FacultyCourseUsageItemOut.fromFacultyCourseUsageItem(it),
+      ),
+      topPrograms: report.topPrograms.map((it) =>
+        ProgramCourseUsageItemOut.fromProgramCourseUsageItem(it),
+      ),
     })
   }
 }
