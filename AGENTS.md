@@ -120,7 +120,8 @@ src/
 ├── academic-calendar/              # Multi-entity module managing academic calendar data (academic year & terms)
 ├── facility/                       # Multi-entity module managing facility master data (campus buildings & rooms)
 ├── cohort/                         # Single-entity module managing university-wide student cohorts
-└── course-offering/                # Multi-entity module managing term-scoped course offerings and weekly schedules
+├── course-offering/                # Multi-entity module managing term-scoped course offerings and weekly schedules
+└── report/                         # Read-only reporting module aggregating cross-domain summaries
 
 test/
 ├── helper.ts                       # createTestingApp(), getAccessToken(), auth error assertions
@@ -183,6 +184,7 @@ src/<feature>/
 - Return `Promise<AppResult<T>>`. Map `QueryFailedError` Postgres error codes (e.g., `23503` foreign key violation -> `NotFoundException`, `23505` unique violation -> `AlreadyExistsException`) and wrap unknown errors in `UnexpectedException`.
 - Use `createQueryBuilder` with `.skip((page - 1) * pageSize).take(pageSize)` and `.getManyAndCount()` to return `PaginatedResult` + `PaginationResult`.
 - Deletions use `this.repository.softRemove(...)` (soft delete; idempotent when record is not found).
+- Read-only reporting repositories in `report` may execute cross-table SQL queries directly via `DataSource` without importing other modules' repositories.
 
 ### 5. Use Cases (`src/<module>/use-cases/`)
 - `@Injectable()` classes implementing `PromiseUseCase<P, R>` (`execute(params: P): Promise<AppResult<R>>`).

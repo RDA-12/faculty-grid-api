@@ -15,6 +15,7 @@ import { FacilityModule } from './facility/facility.module.js'
 import { CohortModule } from './cohort/cohort.module.js'
 import { CourseOfferingModule } from './course-offering/course-offering.module.js'
 import { StaffModule } from './staff/staff.module.js'
+import { ReportModule } from './report/report.module.js'
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { StaffModule } from './staff/staff.module.js'
     CohortModule,
     CourseOfferingModule,
     StaffModule,
+    ReportModule,
   ],
 })
 export class AppModule {}
