@@ -59,7 +59,7 @@ export class FacultyRepository {
     this.logger.debug('start getting all faculties', { params })
     let query = this.repository.createQueryBuilder('faculties')
     if (params?.search) {
-      query = query.andWhere('faculties.name LIKE :search', {
+      query = query.andWhere('faculties.name ILIKE :search', {
         search: `%${params.search}%`,
       })
     }

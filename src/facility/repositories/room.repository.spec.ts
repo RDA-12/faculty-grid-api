@@ -281,9 +281,9 @@ describe('RoomRepository', () => {
       )
     })
 
-    it('should return correct filtered rooms by search matching name', async () => {
+    it('should return correct filtered rooms by search matching name case-insensitively', async () => {
       const result = await roomRepository.getAll(
-        new GetRoomsParams({ search: 'Room 0' }),
+        new GetRoomsParams({ search: 'room 0' }),
       )
 
       expect(result).toStrictEqual(

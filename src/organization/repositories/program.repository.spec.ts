@@ -203,9 +203,9 @@ describe('ProgramRepository', () => {
       )
     })
 
-    it('should return correct filtered programs by search', async () => {
+    it('should return correct filtered programs by search case-insensitively', async () => {
       const result = await programRepository.getAll(
-        new GetProgramsParams({ search: '0' }),
+        new GetProgramsParams({ search: 'PROGRAM 0' }),
       )
 
       expect(result).toStrictEqual(

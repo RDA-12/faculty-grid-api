@@ -73,9 +73,12 @@ export class UserRepository {
       .leftJoinAndSelect('users.roles', 'user_roles')
 
     if (params?.search) {
-      query.andWhere('(users.name LIKE :search OR users.email LIKE :search)', {
-        search: `%${params.search}%`,
-      })
+      query.andWhere(
+        '(users.name ILIKE :search OR users.email ILIKE :search)',
+        {
+          search: `%${params.search}%`,
+        },
+      )
     }
 
     if (params?.role || params?.facultyId || params?.programId) {

@@ -405,6 +405,34 @@ describe('AcademicYearRepository', () => {
         ),
       )
     })
+
+    it('should filter academic years by search case-insensitively', async () => {
+      const saved = await dataSource.manager.save(
+        new AcademicYearDBEntity({
+          name: 'TA 2028/2029',
+          startDate: '2028-08-01',
+          endDate: '2029-07-31',
+          status: AcademicYearStatus.planned,
+          createdBy: userDb.id,
+        }),
+      )
+      const result = await academicYearRepository.getAll(
+        new GetAcademicYearsParams({ search: 'ta 2028' }),
+      )
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new PaginatedResult({
+            data: [saved.toDomain()],
+            pagination: new PaginationResult({
+              page: 1,
+              pageSize: 10,
+              total: 1,
+            }),
+          }),
+        ),
+      )
+    })
   })
 
   describe('getById', () => {

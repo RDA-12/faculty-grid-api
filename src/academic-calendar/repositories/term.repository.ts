@@ -121,7 +121,7 @@ export class TermRepository {
     }
     if (params?.search) {
       this.logger.debug('filter terms by name')
-      query.andWhere('terms.name LIKE :search', {
+      query.andWhere('terms.name ILIKE :search', {
         search: `%${params.search}%`,
       })
     }

@@ -343,17 +343,17 @@ describe('LecturerRepository', () => {
       expect(result.data?.data).toStrictEqual([expected[0]])
     })
 
-    it('should filter lecturers by search matching name', async () => {
+    it('should filter lecturers by search matching name case-insensitively', async () => {
       const result = await lecturerRepository.getAll(
-        new GetLecturersParams({ search: 'Lecturer 0' }),
+        new GetLecturersParams({ search: 'lecturer 0' }),
       )
 
       expect(result.data?.data).toStrictEqual([expected[2]])
     })
 
-    it('should filter lecturers by search matching displayName', async () => {
+    it('should filter lecturers by search matching displayName case-insensitively', async () => {
       const result = await lecturerRepository.getAll(
-        new GetLecturersParams({ search: 'Mayor' }),
+        new GetLecturersParams({ search: 'mayor' }),
       )
 
       expect(result.data?.data).toStrictEqual([expected[1]])

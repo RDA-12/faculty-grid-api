@@ -71,7 +71,7 @@ export class RankRepository {
     if (params?.search) {
       this.logger.debug('filter ranks by name or shortName')
       query.andWhere(
-        '(ranks.name LIKE :search OR ranks.short_name LIKE :search)',
+        '(ranks.name ILIKE :search OR ranks.short_name ILIKE :search)',
         {
           search: `%${params.search}%`,
         },

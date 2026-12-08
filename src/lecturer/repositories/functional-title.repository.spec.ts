@@ -170,9 +170,9 @@ describe('FunctionalTitleRepository', () => {
       )
     })
 
-    it('should return correct filtered functional titles by search', async () => {
+    it('should return correct filtered functional titles by search case-insensitively', async () => {
       const result = await functionalTitleRepository.getAll(
-        new GetFunctionalTitlesParams({ search: '0' }),
+        new GetFunctionalTitlesParams({ search: 'functional title 0' }),
       )
 
       expect(result).toStrictEqual(

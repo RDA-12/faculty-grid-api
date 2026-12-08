@@ -216,9 +216,9 @@ describe('RankRepository', () => {
       )
     })
 
-    it('should return correct filtered ranks by search matching name', async () => {
+    it('should return correct filtered ranks by search matching name case-insensitively', async () => {
       const result = await rankRepository.getAll(
-        new GetRanksParams({ search: 'Rank 0' }),
+        new GetRanksParams({ search: 'rank 0' }),
       )
 
       expect(result).toStrictEqual(
@@ -235,9 +235,9 @@ describe('RankRepository', () => {
       )
     })
 
-    it('should return correct filtered ranks by search matching shortName', async () => {
+    it('should return correct filtered ranks by search matching shortName case-insensitively', async () => {
       const result = await rankRepository.getAll(
-        new GetRanksParams({ search: 'Short 0' }),
+        new GetRanksParams({ search: 'short 0' }),
       )
 
       expect(result).toStrictEqual(

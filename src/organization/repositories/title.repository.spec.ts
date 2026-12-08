@@ -165,9 +165,9 @@ describe('TitleRepository', () => {
       )
     })
 
-    it('should return correct filtered titles by search', async () => {
+    it('should return correct filtered titles by search case-insensitively', async () => {
       const result = await titleRepository.getAll(
-        new GetTitlesParams({ search: '0' }),
+        new GetTitlesParams({ search: 'TITLE 0' }),
       )
 
       expect(result).toStrictEqual(

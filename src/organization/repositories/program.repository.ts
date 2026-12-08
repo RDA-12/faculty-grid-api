@@ -62,7 +62,7 @@ export class ProgramRepository {
     }
     if (params?.search) {
       this.logger.debug('filter programs by its name')
-      query.andWhere('programs.name LIKE :search', {
+      query.andWhere('programs.name ILIKE :search', {
         search: `%${params.search}%`,
       })
     }

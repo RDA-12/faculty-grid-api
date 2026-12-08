@@ -96,7 +96,7 @@ export class CourseOfferingRepository {
     }
     if (params?.search) {
       this.logger.debug('filter course offerings by name')
-      query.andWhere('course_offerings.name LIKE :search', {
+      query.andWhere('course_offerings.name ILIKE :search', {
         search: `%${params.search}%`,
       })
     }

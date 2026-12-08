@@ -73,7 +73,7 @@ export class RoomRepository {
     }
     if (params?.search) {
       this.logger.debug('filter rooms by name')
-      query.andWhere('rooms.name LIKE :search', {
+      query.andWhere('rooms.name ILIKE :search', {
         search: `%${params.search}%`,
       })
     }

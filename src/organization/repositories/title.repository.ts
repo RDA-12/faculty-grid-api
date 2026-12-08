@@ -62,7 +62,7 @@ export class TitleRepository {
     }
     if (params?.search) {
       this.logger.debug('filter titles by name')
-      query.andWhere('titles.name LIKE :search', {
+      query.andWhere('titles.name ILIKE :search', {
         search: `%${params.search}%`,
       })
     }

@@ -63,7 +63,7 @@ export class BuildingRepository {
     const query = this.repository.createQueryBuilder('buildings')
     if (params?.search) {
       this.logger.debug('filter buildings by name')
-      query.andWhere('buildings.name LIKE :search', {
+      query.andWhere('buildings.name ILIKE :search', {
         search: `%${params.search}%`,
       })
     }

@@ -170,9 +170,9 @@ describe('BuildingRepository', () => {
       )
     })
 
-    it('should return correct filtered buildings by search matching name', async () => {
+    it('should return correct filtered buildings by search matching name case-insensitively', async () => {
       const result = await buildingRepository.getAll(
-        new GetBuildingsParams({ search: 'Building 0' }),
+        new GetBuildingsParams({ search: 'building 0' }),
       )
 
       expect(result).toStrictEqual(

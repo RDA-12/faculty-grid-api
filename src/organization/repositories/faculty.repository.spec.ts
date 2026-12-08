@@ -136,9 +136,9 @@ describe('FacultyRepository', () => {
       )
     })
 
-    it('should return correct searched faculties', async () => {
+    it('should return correct searched faculties case-insensitively', async () => {
       const result = await facultyRepository.getAll(
-        new GetFacultiesParams({ search: '4' }),
+        new GetFacultiesParams({ search: 'FACULTY 4' }),
       )
 
       expect(result).toStrictEqual(

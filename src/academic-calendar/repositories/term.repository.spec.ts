@@ -497,7 +497,7 @@ describe('TermRepository', () => {
       )
 
       const bySearch = await termRepository.getAll(
-        new GetTermsParams({ search: 'Even' }),
+        new GetTermsParams({ search: 'even' }),
       )
       expect(bySearch).toStrictEqual(
         AppResult.success(

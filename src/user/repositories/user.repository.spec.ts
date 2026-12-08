@@ -342,15 +342,15 @@ describe('UserRepository', () => {
       )
     })
 
-    it('should filter by search matching name or email', async () => {
+    it('should filter by search matching name or email case-insensitively', async () => {
       const byName = await userRespository.getAll(
-        new GetUsersParams({ search: 'Budi' }),
+        new GetUsersParams({ search: 'budi' }),
       )
       expect(byName.data?.pagination.total).toBe(1)
       expect(byName.data?.data[0]?.id).toBe(multiRoleUser.id)
 
       const byEmail = await userRespository.getAll(
-        new GetUsersParams({ search: 'siti@' }),
+        new GetUsersParams({ search: 'SITI@' }),
       )
       expect(byEmail.data?.pagination.total).toBe(1)
       expect(byEmail.data?.data[0]?.id).toBe(programAdminUser.id)

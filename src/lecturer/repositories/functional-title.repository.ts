@@ -65,7 +65,7 @@ export class FunctionalTitleRepository {
     const query = this.repository.createQueryBuilder('functional_titles')
     if (params?.search) {
       this.logger.debug('filter functional titles by name')
-      query.andWhere('functional_titles.name LIKE :search', {
+      query.andWhere('functional_titles.name ILIKE :search', {
         search: `%${params.search}%`,
       })
     }

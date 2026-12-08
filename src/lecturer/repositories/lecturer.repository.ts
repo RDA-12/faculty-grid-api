@@ -88,7 +88,7 @@ export class LecturerRepository {
     if (params?.search) {
       this.logger.debug('filter lecturers by name or displayName')
       query.andWhere(
-        '(lecturers.name LIKE :search OR lecturers.display_name LIKE :search)',
+        '(lecturers.name ILIKE :search OR lecturers.display_name ILIKE :search)',
         {
           search: `%${params.search}%`,
         },

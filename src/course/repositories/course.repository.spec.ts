@@ -395,9 +395,9 @@ describe('CourseRepository', () => {
       )
     })
 
-    it('should filter courses by search matching code or name', async () => {
+    it('should filter courses by search matching code or name case-insensitively', async () => {
       const byCode = await courseRepository.getAll(
-        new GetCoursesParams({ search: 'CS301' }),
+        new GetCoursesParams({ search: 'cs301' }),
       )
       expect(byCode).toStrictEqual(
         AppResult.success(
@@ -413,7 +413,7 @@ describe('CourseRepository', () => {
       )
 
       const byName = await courseRepository.getAll(
-        new GetCoursesParams({ search: 'Data Structures' }),
+        new GetCoursesParams({ search: 'data structures' }),
       )
       expect(byName).toStrictEqual(
         AppResult.success(

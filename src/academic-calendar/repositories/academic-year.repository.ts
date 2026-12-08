@@ -119,7 +119,7 @@ export class AcademicYearRepository {
     }
     if (params?.search) {
       this.logger.debug('filter academic years by name')
-      query.andWhere('academic_years.name LIKE :search', {
+      query.andWhere('academic_years.name ILIKE :search', {
         search: `%${params.search}%`,
       })
     }

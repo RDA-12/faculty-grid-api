@@ -393,7 +393,7 @@ describe('CourseOfferingRepository', () => {
       expect(byCourse.data?.data).toStrictEqual([expected[1]])
 
       const bySearch = await courseOfferingRepository.getAll(
-        new GetCourseOfferingsParams({ search: 'A1' }),
+        new GetCourseOfferingsParams({ search: 'a1' }),
       )
       expect(bySearch.data?.data).toStrictEqual([expected[2]])
 
