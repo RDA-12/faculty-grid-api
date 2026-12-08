@@ -114,6 +114,7 @@ src/
 ├── organization/                   # Multi-entity module managing organization master data (faculty, program & structural title)
 ├── employment/                     # Multi-entity module managing shared employment master data (rank, functional title & employment enums)
 ├── lecturer/                       # Single-entity module managing lecturer profiles
+├── staff/                          # Single-entity module managing staff profiles (university, faculty, or program scoped)
 ├── title-appointment/              # Single-entity module managing rotatable structural title assignments (lecturer_title)
 ├── course/                         # Single-entity module managing courses offered by a program per semester
 ├── academic-calendar/              # Multi-entity module managing academic calendar data (academic year & terms)

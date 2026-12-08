@@ -21,6 +21,7 @@ import { CourseOfferingPolicy } from '../course-offering/policies/course-offerin
 import { CourseOfferingSchedulePolicy } from '../course-offering/policies/course-offering-schedule.policy.js'
 import { OrganizationModule } from '../organization/organization.module.js'
 import { AuthPolicy } from '../auth/policies/auth.policy.js'
+import { StaffPolicy } from '../staff/policies/staff.policy.js'
 import { UserPolicy } from '../user/policies/user.policy.js'
 
 @Module({
@@ -45,6 +46,7 @@ import { UserPolicy } from '../user/policies/user.policy.js'
         CohortPolicy,
         CourseOfferingPolicy,
         CourseOfferingSchedulePolicy,
+        StaffPolicy,
       ],
       getUser: (context) => {
         const ctx = context.switchToHttp().getRequest()
