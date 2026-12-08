@@ -5,6 +5,10 @@ import { AppResult } from '../../common/app-result.js'
 import { RankType } from '../../employment/entities/rank.entity.js'
 import { LecturerType } from '../../lecturer/entities/lecturer.entity.js'
 import { ProgramDegreeLevel } from '../../organization/entities/program.entity.js'
+import {
+  FunctionalTitleReport,
+  FunctionalTitleUsageItem,
+} from '../entities/functional-title-report.entity.js'
 import { FacultyReport } from '../entities/faculty-report.entity.js'
 import {
   ProgramReport,
@@ -49,18 +53,45 @@ type RankReportRow = {
   topStaffRanks: RankUsageRow[] | string
 }
 
+type FunctionalTitleUsageRow = {
+  id: string
+  name: string
+  count: number
+}
+
+type FunctionalTitleReportRow = {
+  totalFunctionalTitles: number
+  topLecturerFunctionalTitles: FunctionalTitleUsageRow[] | string
+  topStaffFunctionalTitles: FunctionalTitleUsageRow[] | string
+}
+
+function parseJsonArray<T>(raw: T[] | string | null | undefined): T[] {
+  return typeof raw === 'string' ? (JSON.parse(raw) as T[]) : (raw ?? [])
+}
+
 function parseRankUsageRows(
   raw: RankUsageRow[] | string | null | undefined,
 ): RankUsageItem[] {
-  const parsed: RankUsageRow[] =
-    typeof raw === 'string' ? (JSON.parse(raw) as RankUsageRow[]) : (raw ?? [])
-  return parsed.map(
+  return parseJsonArray(raw).map(
     (item) =>
       new RankUsageItem({
         id: item.id,
         name: item.name,
         shortName: item.shortName,
         type: item.type,
+        count: Number(item.count),
+      }),
+  )
+}
+
+function parseFunctionalTitleUsageRows(
+  raw: FunctionalTitleUsageRow[] | string | null | undefined,
+): FunctionalTitleUsageItem[] {
+  return parseJsonArray(raw).map(
+    (item) =>
+      new FunctionalTitleUsageItem({
+        id: item.id,
+        name: item.name,
         count: Number(item.count),
       }),
   )
@@ -225,6 +256,73 @@ export class ReportRepository {
       return AppResult.success(report)
     } catch (error) {
       this.logger.error('failed to get rank report', { error })
+      return AppResult.failed(new UnexpectedException(`${error as Error}`))
+    }
+  }
+
+  async getFunctionalTitleReport(): Promise<AppResult<FunctionalTitleReport>> {
+    try {
+      this.logger.debug('start getting functional title report')
+      const rows = await this.dataSource.query<FunctionalTitleReportRow[]>(
+        `SELECT
+          (SELECT COUNT(*)::int FROM "functional_titles" WHERE "deleted_at" IS NULL) AS "totalFunctionalTitles",
+          COALESCE(
+            (
+              SELECT json_agg(t ORDER BY t."count" DESC, t."name" ASC)
+              FROM (
+                SELECT
+                  ft."id",
+                  ft."name",
+                  COUNT(l."id")::int AS "count"
+                FROM "functional_titles" ft
+                INNER JOIN "lecturers" l
+                  ON l."functional_title_id" = ft."id"
+                  AND l."deleted_at" IS NULL
+                  AND l."type" = $1
+                WHERE ft."deleted_at" IS NULL
+                GROUP BY ft."id", ft."name"
+                ORDER BY COUNT(l."id") DESC, ft."name" ASC
+                LIMIT 3
+              ) t
+            ),
+            '[]'::json
+          ) AS "topLecturerFunctionalTitles",
+          COALESCE(
+            (
+              SELECT json_agg(t ORDER BY t."count" DESC, t."name" ASC)
+              FROM (
+                SELECT
+                  ft."id",
+                  ft."name",
+                  COUNT(s."id")::int AS "count"
+                FROM "functional_titles" ft
+                INNER JOIN "staff" s
+                  ON s."functional_title_id" = ft."id"
+                  AND s."deleted_at" IS NULL
+                WHERE ft."deleted_at" IS NULL
+                GROUP BY ft."id", ft."name"
+                ORDER BY COUNT(s."id") DESC, ft."name" ASC
+                LIMIT 3
+              ) t
+            ),
+            '[]'::json
+          ) AS "topStaffFunctionalTitles"`,
+        [LecturerType.internal],
+      )
+      const row = rows[0]
+      const report = new FunctionalTitleReport({
+        totalFunctionalTitles: Number(row?.totalFunctionalTitles ?? 0),
+        topLecturerFunctionalTitles: parseFunctionalTitleUsageRows(
+          row?.topLecturerFunctionalTitles,
+        ),
+        topStaffFunctionalTitles: parseFunctionalTitleUsageRows(
+          row?.topStaffFunctionalTitles,
+        ),
+      })
+      this.logger.debug('functional title report obtained', { data: report })
+      return AppResult.success(report)
+    } catch (error) {
+      this.logger.error('failed to get functional title report', { error })
       return AppResult.failed(new UnexpectedException(`${error as Error}`))
     }
   }

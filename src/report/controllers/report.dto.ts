@@ -1,6 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { IsEnum, IsInt, IsString } from 'class-validator'
 import { RankType } from '../../employment/entities/rank.entity.js'
+import type {
+  FunctionalTitleReport,
+  FunctionalTitleUsageItem,
+} from '../entities/functional-title-report.entity.js'
 import type { FacultyReport } from '../entities/faculty-report.entity.js'
 import type {
   ProgramReport,
@@ -184,6 +188,60 @@ export class RankReportOut {
       ),
       topStaffRanks: report.topStaffRanks.map((it) =>
         RankUsageItemOut.fromRankUsageItem(it),
+      ),
+    })
+  }
+}
+
+export class FunctionalTitleUsageItemOut {
+  constructor(args?: Required<FunctionalTitleUsageItemOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty()
+  @IsString()
+  id: string
+
+  @ApiProperty({ example: 'Lektor' })
+  @IsString()
+  name: string
+
+  @ApiProperty({ example: 15 })
+  @IsInt()
+  count: number
+
+  static fromFunctionalTitleUsageItem(item: FunctionalTitleUsageItem) {
+    return new FunctionalTitleUsageItemOut(item)
+  }
+}
+
+export class FunctionalTitleReportOut {
+  constructor(args?: Required<FunctionalTitleReportOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty({ example: 6 })
+  @IsInt()
+  totalFunctionalTitles: number
+
+  @ApiProperty({ type: FunctionalTitleUsageItemOut, isArray: true })
+  topLecturerFunctionalTitles: FunctionalTitleUsageItemOut[]
+
+  @ApiProperty({ type: FunctionalTitleUsageItemOut, isArray: true })
+  topStaffFunctionalTitles: FunctionalTitleUsageItemOut[]
+
+  static fromFunctionalTitleReport(report: FunctionalTitleReport) {
+    return new FunctionalTitleReportOut({
+      totalFunctionalTitles: report.totalFunctionalTitles,
+      topLecturerFunctionalTitles: report.topLecturerFunctionalTitles.map(
+        (it) => FunctionalTitleUsageItemOut.fromFunctionalTitleUsageItem(it),
+      ),
+      topStaffFunctionalTitles: report.topStaffFunctionalTitles.map((it) =>
+        FunctionalTitleUsageItemOut.fromFunctionalTitleUsageItem(it),
       ),
     })
   }

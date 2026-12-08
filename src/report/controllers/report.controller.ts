@@ -5,10 +5,12 @@ import { ApiSuccessResponse } from '../../common/app-response.js'
 import { AppResult } from '../../common/app-result.js'
 import { User } from '../../user/entities/user.entity.js'
 import { GetFacultyReportUseCase } from '../use-cases/get-faculty-report.use-case.js'
+import { GetFunctionalTitleReportUseCase } from '../use-cases/get-functional-title-report.use-case.js'
 import { GetProgramReportUseCase } from '../use-cases/get-program-report.use-case.js'
 import { GetRankReportUseCase } from '../use-cases/get-rank-report.use-case.js'
 import {
   FacultyReportOut,
+  FunctionalTitleReportOut,
   ProgramReportOut,
   RankReportOut,
 } from './report.dto.js'
@@ -19,6 +21,7 @@ export class ReportController {
     private readonly getFacultyReportUseCase: GetFacultyReportUseCase,
     private readonly getProgramReportUseCase: GetProgramReportUseCase,
     private readonly getRankReportUseCase: GetRankReportUseCase,
+    private readonly getFunctionalTitleReportUseCase: GetFunctionalTitleReportUseCase,
   ) {
     this.logger = new Logger('ReportController')
   }
@@ -93,5 +96,31 @@ export class ReportController {
     }
     this.logger.debug('rank report obtained', { data: result.data })
     return AppResult.success(RankReportOut.fromRankReport(result.data!))
+  }
+
+  @ApiSuccessResponse({
+    status: 200,
+    description: 'Functional title report obtained successfully',
+    model: FunctionalTitleReportOut,
+  })
+  @Anyone()
+  @Get('functional-titles')
+  async getFunctionalTitleReport(
+    @CurrentUser() _user: User,
+  ): Promise<AppResult<FunctionalTitleReportOut>> {
+    this.logger.debug(
+      'delegating get functional title report to GetFunctionalTitleReportUseCase',
+    )
+    const result = await this.getFunctionalTitleReportUseCase.execute()
+    if (result.exception) {
+      this.logger.debug('failed to get functional title report', {
+        error: result.exception,
+      })
+      return AppResult.failed(result.exception)
+    }
+    this.logger.debug('functional title report obtained', { data: result.data })
+    return AppResult.success(
+      FunctionalTitleReportOut.fromFunctionalTitleReport(result.data!),
+    )
   }
 }

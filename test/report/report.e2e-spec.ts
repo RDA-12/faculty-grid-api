@@ -690,4 +690,234 @@ describe('Report', () => {
       excpectResponseInvalidAuth(response)
     })
   })
+
+  describe('/GET reports/functional-titles', () => {
+    beforeEach(async () => {
+      await dataSource.query(`DELETE FROM "courses"`)
+      await dataSource.query(`DELETE FROM "staff"`)
+      await dataSource.query(`DELETE FROM "lecturers"`)
+      await dataSource.query(`DELETE FROM "functional_titles"`)
+      await dataSource.query(`DELETE FROM "ranks"`)
+      await dataSource.query(`DELETE FROM "programs"`)
+      await dataSource.query(`DELETE FROM "faculties"`)
+    })
+
+    it('should return 200 with zero count and empty top lists when tables are empty', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/reports/functional-titles')
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body).toStrictEqual({
+        status: 200,
+        data: {
+          totalFunctionalTitles: 0,
+          topLecturerFunctionalTitles: [],
+          topStaffFunctionalTitles: [],
+        },
+      })
+    })
+
+    it('should return 200 with top 3 internal lecturer and staff functional titles omitting guest lecturers, 0-count titles, and soft-deleted records', async () => {
+      const facultyRes = await request(app.getHttpServer())
+        .post('/faculties')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Engineering' })
+      const facultyId = facultyRes.body.data.id as string
+
+      const programRes = await request(app.getHttpServer())
+        .post('/programs')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Informatics',
+          degreeLevel: 'bachelor',
+          facultyId,
+        })
+      const programId = programRes.body.data.id as string
+
+      const ft1Res = await request(app.getHttpServer())
+        .post('/functional-titles')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Lektor' })
+      const ft2Res = await request(app.getHttpServer())
+        .post('/functional-titles')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Asisten Ahli' })
+      const ft3Res = await request(app.getHttpServer())
+        .post('/functional-titles')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Guru Besar' })
+      const ft4Res = await request(app.getHttpServer())
+        .post('/functional-titles')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Lektor Kepala' })
+      const ftDeletedRes = await request(app.getHttpServer())
+        .post('/functional-titles')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Deleted Functional Title' })
+
+      const ft1 = ft1Res.body.data as { id: string; name: string }
+      const ft2 = ft2Res.body.data as { id: string; name: string }
+      const ft3 = ft3Res.body.data as { id: string; name: string }
+      const ft4 = ft4Res.body.data as { id: string; name: string }
+      const ftDeleted = ftDeletedRes.body.data as { id: string }
+
+      // Internal lecturers: ft1 x2, ft3 x2 (tie -> Guru Besar before Lektor), ft2 x1, ft4 x1 (tie -> Asisten Ahli before Lektor Kepala)
+      // Plus 1 deleted internal lecturer on ft4 and 2 guest lecturers on ft2 (excluded)
+      for (const [idx, ftId] of [
+        ft1.id,
+        ft1.id,
+        ft3.id,
+        ft3.id,
+        ft2.id,
+        ft4.id,
+      ].entries()) {
+        await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'internal',
+            name: `Lecturer ${idx}`,
+            displayName: `Lecturer ${idx}`,
+            programId,
+            employmentStatus: 'contract',
+            functionalTitleId: ftId,
+            academicDegree: 'master',
+          })
+      }
+      const lecDeleteRes = await request(app.getHttpServer())
+        .post('/lecturers')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          type: 'internal',
+          name: 'Lecturer Deleted',
+          displayName: 'Lecturer Deleted',
+          programId,
+          employmentStatus: 'contract',
+          functionalTitleId: ft4.id,
+          academicDegree: 'master',
+        })
+      for (const idx of [1, 2]) {
+        await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'guest',
+            name: `Guest ${idx}`,
+            displayName: `Guest ${idx}`,
+            functionalTitleId: ft2.id,
+            academicDegree: 'doctorate',
+          })
+      }
+
+      // Staff: ft4 x2, ft2 x1 (2 titles used; 1 deleted staff on ft1)
+      await request(app.getHttpServer())
+        .post('/staff')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Staff 1',
+          displayName: 'Staff 1',
+          employmentStatus: 'contract',
+          functionalTitleId: ft4.id,
+          academicDegree: 'bachelor',
+        })
+      await request(app.getHttpServer())
+        .post('/staff')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Staff 2',
+          displayName: 'Staff 2',
+          employmentStatus: 'contract',
+          functionalTitleId: ft4.id,
+          academicDegree: 'bachelor',
+        })
+      await request(app.getHttpServer())
+        .post('/staff')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Staff 3',
+          displayName: 'Staff 3',
+          employmentStatus: 'contract',
+          functionalTitleId: ft2.id,
+          academicDegree: 'bachelor',
+        })
+      const staffDeleteRes = await request(app.getHttpServer())
+        .post('/staff')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Staff Deleted',
+          displayName: 'Staff Deleted',
+          employmentStatus: 'contract',
+          functionalTitleId: ft1.id,
+          academicDegree: 'bachelor',
+        })
+
+      await request(app.getHttpServer())
+        .delete(`/functional-titles/${ftDeleted.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      await request(app.getHttpServer())
+        .delete(`/lecturers/${lecDeleteRes.body.data.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      await request(app.getHttpServer())
+        .delete(`/staff/${staffDeleteRes.body.data.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      const response = await request(app.getHttpServer())
+        .get('/reports/functional-titles')
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body).toStrictEqual({
+        status: 200,
+        data: {
+          totalFunctionalTitles: 4,
+          topLecturerFunctionalTitles: [
+            {
+              id: ft3.id,
+              name: ft3.name,
+              count: 2,
+            },
+            {
+              id: ft1.id,
+              name: ft1.name,
+              count: 2,
+            },
+            {
+              id: ft2.id,
+              name: ft2.name,
+              count: 1,
+            },
+          ],
+          topStaffFunctionalTitles: [
+            {
+              id: ft4.id,
+              name: ft4.name,
+              count: 2,
+            },
+            {
+              id: ft2.id,
+              name: ft2.name,
+              count: 1,
+            },
+          ],
+        },
+      })
+    })
+
+    it('should return 401 when Auth header is missing', async () => {
+      const response = await request(app.getHttpServer()).get(
+        '/reports/functional-titles',
+      )
+
+      excpectResponseMissingAuth(response)
+    })
+
+    it('should return 401 when Auth header is invalid', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/reports/functional-titles')
+        .set('Authorization', 'Bearer invalid')
+
+      excpectResponseInvalidAuth(response)
+    })
+  })
 })
