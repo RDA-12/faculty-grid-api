@@ -91,6 +91,7 @@ export class CourseController {
         credits: body.credits,
         semester: body.semester,
         courseType: body.courseType,
+        deliveryType: body.deliveryType,
         programId: body.programId,
         createdBy: user.id,
       }),
@@ -195,6 +196,7 @@ export class CourseController {
         credits: body.credits,
         semester: body.semester,
         courseType: body.courseType,
+        deliveryType: body.deliveryType,
         programId: body.programId,
       }),
     )

@@ -1,6 +1,10 @@
 import { Test } from '@nestjs/testing'
 import { AppResult } from '../../common/app-result.js'
-import { Course, CourseType } from '../entities/course.entity.js'
+import {
+  Course,
+  CourseDeliveryType,
+  CourseType,
+} from '../entities/course.entity.js'
 import { CourseRepository } from '../repositories/course.repository.js'
 import { GetCoursesParams, GetCoursesUseCase } from './get-courses.use-case.js'
 import { AppException } from '../../common/app-exception.js'
@@ -14,6 +18,7 @@ describe('GetCoursesUseCase', () => {
     credits: 3,
     semester: 1,
     courseType: CourseType.mandatory,
+    deliveryType: CourseDeliveryType.theory,
     programId: 'program-id',
   })
   const paginatedResult = new PaginatedResult({
@@ -55,6 +60,7 @@ describe('GetCoursesUseCase', () => {
       programId: 'program-id',
       semester: 1,
       courseType: CourseType.mandatory,
+      deliveryType: CourseDeliveryType.theory,
       search: 'CS101',
     })
 

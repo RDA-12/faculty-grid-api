@@ -1,7 +1,11 @@
 import { Test } from '@nestjs/testing'
 import { ConfigService } from '@nestjs/config'
 import { User } from '../../user/entities/user.entity.js'
-import { Course, CourseType } from '../entities/course.entity.js'
+import {
+  Course,
+  CourseDeliveryType,
+  CourseType,
+} from '../entities/course.entity.js'
 import { CourseController } from './course.controller.js'
 import {
   CourseOut,
@@ -40,6 +44,7 @@ describe('CourseController', () => {
     credits: 3,
     semester: 1,
     courseType: CourseType.mandatory,
+    deliveryType: CourseDeliveryType.theory,
     programId: 'program-id',
   })
   const paginatedResult = new PaginatedResult({
@@ -121,6 +126,7 @@ describe('CourseController', () => {
       credits: 3,
       semester: 1,
       courseType: CourseType.mandatory,
+      deliveryType: CourseDeliveryType.theory,
       programId: 'program-id',
     })
     const params = new CreateCourseParams({
@@ -129,6 +135,7 @@ describe('CourseController', () => {
       credits: createCourseRequest.credits,
       semester: createCourseRequest.semester,
       courseType: createCourseRequest.courseType,
+      deliveryType: createCourseRequest.deliveryType,
       programId: createCourseRequest.programId,
       createdBy: user.id,
     })
@@ -189,6 +196,7 @@ describe('CourseController', () => {
         programId: 'program-id',
         semester: 2,
         courseType: CourseType.elective,
+        deliveryType: CourseDeliveryType.labwork,
         search: 'Algo',
       })
 
@@ -199,6 +207,7 @@ describe('CourseController', () => {
           programId: query.programId,
           semester: query.semester,
           courseType: query.courseType,
+          deliveryType: query.deliveryType,
           search: query.search,
         }),
       )
@@ -260,6 +269,7 @@ describe('CourseController', () => {
       credits: 4,
       semester: 2,
       courseType: CourseType.elective,
+      deliveryType: CourseDeliveryType.labwork,
       programId: 'program-id',
     })
     const params = new UpdateCourseParams({
@@ -269,6 +279,7 @@ describe('CourseController', () => {
       credits: updateCourseRequest.credits,
       semester: updateCourseRequest.semester,
       courseType: updateCourseRequest.courseType,
+      deliveryType: updateCourseRequest.deliveryType,
       programId: updateCourseRequest.programId,
     })
 

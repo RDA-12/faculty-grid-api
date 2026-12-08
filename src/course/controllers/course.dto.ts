@@ -8,7 +8,11 @@ import {
   IsString,
   Min,
 } from 'class-validator'
-import { Course, CourseType } from '../entities/course.entity.js'
+import {
+  Course,
+  CourseDeliveryType,
+  CourseType,
+} from '../entities/course.entity.js'
 import { PaginationQuery } from '../../common/pagination.js'
 
 export class CreateCourseDTO {
@@ -41,6 +45,13 @@ export class CreateCourseDTO {
   @ApiProperty({ enum: CourseType, example: CourseType.mandatory })
   @IsEnum(CourseType)
   courseType: CourseType
+
+  @ApiProperty({
+    enum: CourseDeliveryType,
+    example: CourseDeliveryType.theory,
+  })
+  @IsEnum(CourseDeliveryType)
+  deliveryType: CourseDeliveryType
 
   @ApiProperty()
   @IsString()
@@ -79,6 +90,13 @@ export class UpdateCourseDTO {
   @IsEnum(CourseType)
   courseType: CourseType
 
+  @ApiProperty({
+    enum: CourseDeliveryType,
+    example: CourseDeliveryType.theory,
+  })
+  @IsEnum(CourseDeliveryType)
+  deliveryType: CourseDeliveryType
+
   @ApiProperty()
   @IsString()
   @IsNotEmpty()
@@ -115,6 +133,13 @@ export class CourseOut {
   @ApiProperty({ enum: CourseType, example: CourseType.mandatory })
   @IsEnum(CourseType)
   courseType: CourseType
+
+  @ApiProperty({
+    enum: CourseDeliveryType,
+    example: CourseDeliveryType.theory,
+  })
+  @IsEnum(CourseDeliveryType)
+  deliveryType: CourseDeliveryType
 
   @ApiProperty()
   @IsString()
@@ -163,6 +188,16 @@ export class CoursesQuery extends PaginationQuery {
   @IsEnum(CourseType)
   @IsOptional()
   courseType?: CourseType
+
+  @ApiProperty({
+    description: 'Filter courses by delivery type',
+    enum: CourseDeliveryType,
+    required: false,
+    example: CourseDeliveryType.theory,
+  })
+  @IsEnum(CourseDeliveryType)
+  @IsOptional()
+  deliveryType?: CourseDeliveryType
 
   @ApiProperty({
     description: 'Filter courses by code or name',

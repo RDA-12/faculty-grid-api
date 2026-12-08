@@ -7,7 +7,11 @@ import {
   type Relation,
 } from 'typeorm'
 import { AutoIdTimestampCreatedBy } from './common.entity.js'
-import { Course, CourseType } from '../../../course/entities/course.entity.js'
+import {
+  Course,
+  CourseDeliveryType,
+  CourseType,
+} from '../../../course/entities/course.entity.js'
 import { ProgramDBEntity } from './program.entity.js'
 import type { CreateCourseParams } from '../../../course/use-cases/create-course.use-case.js'
 
@@ -39,6 +43,9 @@ export class CourseDBEntity extends AutoIdTimestampCreatedBy {
   @Column({ name: 'course_type', type: 'text', enum: CourseType })
   courseType: CourseType
 
+  @Column({ name: 'delivery_type', type: 'text', enum: CourseDeliveryType })
+  deliveryType: CourseDeliveryType
+
   @Column({ name: 'program_id' })
   programId: string
 
@@ -54,6 +61,7 @@ export class CourseDBEntity extends AutoIdTimestampCreatedBy {
       credits: this.credits,
       semester: this.semester,
       courseType: this.courseType,
+      deliveryType: this.deliveryType,
       programId: this.programId,
     })
   }
@@ -65,6 +73,7 @@ export class CourseDBEntity extends AutoIdTimestampCreatedBy {
       credits: params.credits,
       semester: params.semester,
       courseType: params.courseType,
+      deliveryType: params.deliveryType,
       programId: params.programId,
       createdBy: params.createdBy,
     })

@@ -1,6 +1,10 @@
 import { Test } from '@nestjs/testing'
 import { AppResult } from '../../common/app-result.js'
-import { Course, CourseType } from '../entities/course.entity.js'
+import {
+  Course,
+  CourseDeliveryType,
+  CourseType,
+} from '../entities/course.entity.js'
 import { CourseRepository } from '../repositories/course.repository.js'
 import {
   UpdateCourseParams,
@@ -16,6 +20,7 @@ describe('UpdateCourseUseCase', () => {
     credits: 4,
     semester: 2,
     courseType: CourseType.elective,
+    deliveryType: CourseDeliveryType.labwork,
     programId: 'program-id',
   })
   const course = new Course({
@@ -25,6 +30,7 @@ describe('UpdateCourseUseCase', () => {
     credits: params.credits,
     semester: params.semester,
     courseType: params.courseType,
+    deliveryType: params.deliveryType,
     programId: params.programId,
   })
   let courseRepository: {

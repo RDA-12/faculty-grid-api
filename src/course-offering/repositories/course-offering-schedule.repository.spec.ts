@@ -12,7 +12,10 @@ import { BuildingDBEntity } from '../../common/database/entities/building.entity
 import { RoomDBEntity } from '../../common/database/entities/room.entity.js'
 import { CourseOfferingScheduleDBEntity } from '../../common/database/entities/course-offering-schedule.entity.js'
 import { ProgramDegreeLevel } from '../../organization/entities/program.entity.js'
-import { CourseType } from '../../course/entities/course.entity.js'
+import {
+  CourseDeliveryType,
+  CourseType,
+} from '../../course/entities/course.entity.js'
 import { AcademicYearStatus } from '../../academic-calendar/entities/academic-year.entity.js'
 import { TermStatus } from '../../academic-calendar/entities/term.entity.js'
 import {
@@ -100,6 +103,7 @@ describe('CourseOfferingScheduleRepository', () => {
         credits: 3,
         semester: 1,
         courseType: CourseType.mandatory,
+        deliveryType: CourseDeliveryType.theory,
         programId: programDb.id,
         createdBy: userDb.id,
       }),
@@ -112,6 +116,7 @@ describe('CourseOfferingScheduleRepository', () => {
         credits: 3,
         semester: 2,
         courseType: CourseType.mandatory,
+        deliveryType: CourseDeliveryType.theory,
         programId: programDb.id,
         createdBy: userDb.id,
       }),
@@ -865,6 +870,7 @@ describe('CourseOfferingScheduleRepository', () => {
           credits: 2,
           semester: 1,
           courseType: CourseType.elective,
+          deliveryType: CourseDeliveryType.theory,
           programId: programDb.id,
           createdBy: userDb.id,
         }),
@@ -970,6 +976,7 @@ describe('CourseOfferingScheduleRepository', () => {
           credits: 2,
           semester: 1,
           courseType: CourseType.elective,
+          deliveryType: CourseDeliveryType.theory,
           programId: programDb.id,
           createdBy: userDb.id,
         }),

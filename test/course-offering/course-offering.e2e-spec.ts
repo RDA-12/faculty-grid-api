@@ -61,6 +61,7 @@ describe('CourseOffering', () => {
         credits: 3,
         semester: 1,
         courseType: 'mandatory',
+        deliveryType: 'theory',
         programId,
       })
     courseOne = courseOneRes.body.data
@@ -74,6 +75,7 @@ describe('CourseOffering', () => {
         credits: 3,
         semester: 2,
         courseType: 'mandatory',
+        deliveryType: 'theory',
         programId,
       })
     courseTwo = courseTwoRes.body.data

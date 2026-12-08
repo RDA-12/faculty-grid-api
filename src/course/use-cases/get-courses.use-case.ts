@@ -1,7 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common'
 import type { PromiseUseCase } from '../../common/base-use-case.js'
 import { PaginatedResult, Pagination } from '../../common/pagination.js'
-import type { Course, CourseType } from '../entities/course.entity.js'
+import type {
+  Course,
+  CourseDeliveryType,
+  CourseType,
+} from '../entities/course.entity.js'
 import { CourseRepository } from '../repositories/course.repository.js'
 import type { AppResult } from '../../common/app-result.js'
 
@@ -12,18 +16,21 @@ export class GetCoursesParams extends Pagination {
     programId,
     semester,
     courseType,
+    deliveryType,
     search,
   }: Partial<GetCoursesParams>) {
     super({ page, pageSize })
     this.programId = programId
     this.semester = semester
     this.courseType = courseType
+    this.deliveryType = deliveryType
     this.search = search
   }
 
   readonly programId?: string
   readonly semester?: number
   readonly courseType?: CourseType
+  readonly deliveryType?: CourseDeliveryType
   readonly search?: string
 }
 

@@ -9,7 +9,11 @@ import {
   Term,
   TermStatus,
 } from '../../academic-calendar/entities/term.entity.js'
-import { Course, CourseType } from '../../course/entities/course.entity.js'
+import {
+  Course,
+  CourseDeliveryType,
+  CourseType,
+} from '../../course/entities/course.entity.js'
 import { GetTermByIdUseCase } from '../../academic-calendar/use-cases/get-term-by-id.use-case.js'
 import { GetCourseByIdUseCase } from '../../course/use-cases/get-course-by-id.use-case.js'
 import {
@@ -60,6 +64,7 @@ describe('CreateCourseOfferingUseCase', () => {
     credits: 3,
     semester: 1,
     courseType: CourseType.mandatory,
+    deliveryType: CourseDeliveryType.theory,
     programId: 'program-id',
   })
   const courseOffering = new CourseOffering({

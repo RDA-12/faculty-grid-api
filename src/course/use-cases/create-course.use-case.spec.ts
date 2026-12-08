@@ -1,6 +1,10 @@
 import { Test } from '@nestjs/testing'
 import { AppResult } from '../../common/app-result.js'
-import { Course, CourseType } from '../entities/course.entity.js'
+import {
+  Course,
+  CourseDeliveryType,
+  CourseType,
+} from '../entities/course.entity.js'
 import { CourseRepository } from '../repositories/course.repository.js'
 import {
   CreateCourseParams,
@@ -15,6 +19,7 @@ describe('CreateCourseUseCase', () => {
     credits: 3,
     semester: 1,
     courseType: CourseType.mandatory,
+    deliveryType: CourseDeliveryType.theory,
     programId: 'program-id',
     createdBy: 'createdBy',
   })
@@ -25,6 +30,7 @@ describe('CreateCourseUseCase', () => {
     credits: params.credits,
     semester: params.semester,
     courseType: params.courseType,
+    deliveryType: params.deliveryType,
     programId: params.programId,
   })
   let courseRepository: {

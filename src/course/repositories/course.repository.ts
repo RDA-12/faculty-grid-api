@@ -81,6 +81,12 @@ export class CourseRepository {
         courseType: params.courseType,
       })
     }
+    if (params?.deliveryType) {
+      this.logger.debug('filter courses by deliveryType')
+      query.andWhere('courses.delivery_type = :deliveryType', {
+        deliveryType: params.deliveryType,
+      })
+    }
     if (params?.search) {
       this.logger.debug('filter courses by code or name')
       query.andWhere(
@@ -144,6 +150,7 @@ export class CourseRepository {
       courseDb.credits = params.credits
       courseDb.semester = params.semester
       courseDb.courseType = params.courseType
+      courseDb.deliveryType = params.deliveryType
       courseDb.programId = params.programId
       const updated = await this.repository.save(courseDb)
       this.logger.debug('course updated', { data: updated })

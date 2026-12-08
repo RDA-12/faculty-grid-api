@@ -7,7 +7,11 @@ import { CourseDBEntity } from '../../common/database/entities/course.entity.js'
 import { ProgramDegreeLevel } from '../../organization/entities/program.entity.js'
 import { createTestDataSource } from '../../../test/common/database/test-database.js'
 import { CourseRepository } from './course.repository.js'
-import { Course, CourseType } from '../entities/course.entity.js'
+import {
+  Course,
+  CourseDeliveryType,
+  CourseType,
+} from '../entities/course.entity.js'
 import { CreateCourseParams } from '../use-cases/create-course.use-case.js'
 import { GetCoursesParams } from '../use-cases/get-courses.use-case.js'
 import { UpdateCourseParams } from '../use-cases/update-course.use-case.js'
@@ -83,6 +87,7 @@ describe('CourseRepository', () => {
         credits: 3,
         semester: 1,
         courseType: CourseType.mandatory,
+        deliveryType: CourseDeliveryType.theory,
         programId: programDb.id,
         createdBy: userDb.id,
       })
@@ -98,6 +103,7 @@ describe('CourseRepository', () => {
         credits: params.credits,
         semester: params.semester,
         courseType: params.courseType,
+        deliveryType: params.deliveryType,
         programId: params.programId,
       })
 
@@ -109,6 +115,7 @@ describe('CourseRepository', () => {
       expect(row?.credits).toBe(params.credits)
       expect(row?.semester).toBe(params.semester)
       expect(row?.courseType).toBe(params.courseType)
+      expect(row?.deliveryType).toBe(params.deliveryType)
       expect(row?.programId).toBe(params.programId)
       expect(row?.createdBy).toBe(userDb.id)
     })
@@ -137,6 +144,7 @@ describe('CourseRepository', () => {
           credits: params.credits,
           semester: params.semester,
           courseType: params.courseType,
+          deliveryType: params.deliveryType,
           programId: otherProgramDb.id,
           createdBy: params.createdBy,
         }),
@@ -166,6 +174,7 @@ describe('CourseRepository', () => {
           credits: params.credits,
           semester: params.semester,
           courseType: params.courseType,
+          deliveryType: params.deliveryType,
           programId: 'not-found',
           createdBy: params.createdBy,
         }),
@@ -186,6 +195,7 @@ describe('CourseRepository', () => {
           credits: params.credits,
           semester: params.semester,
           courseType: params.courseType,
+          deliveryType: params.deliveryType,
           programId: params.programId,
           createdBy: 'not-found',
         }),
@@ -211,6 +221,7 @@ describe('CourseRepository', () => {
           credits: 3,
           semester: 1,
           courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.theory,
           programId: programDb.id,
         },
         {
@@ -219,6 +230,7 @@ describe('CourseRepository', () => {
           credits: 4,
           semester: 2,
           courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.labwork,
           programId: programDb.id,
         },
         {
@@ -227,6 +239,7 @@ describe('CourseRepository', () => {
           credits: 3,
           semester: 5,
           courseType: CourseType.elective,
+          deliveryType: CourseDeliveryType.theory,
           programId: programDb.id,
         },
         {
@@ -235,6 +248,7 @@ describe('CourseRepository', () => {
           credits: 3,
           semester: 1,
           courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.theory,
           programId: otherProgramDb.id,
         },
         {
@@ -243,6 +257,7 @@ describe('CourseRepository', () => {
           credits: 2,
           semester: 2,
           courseType: CourseType.elective,
+          deliveryType: CourseDeliveryType.labwork,
           programId: otherProgramDb.id,
         },
       ]
@@ -358,6 +373,28 @@ describe('CourseRepository', () => {
       )
     })
 
+    it('should filter courses by deliveryType', async () => {
+      const filtered = expected.filter(
+        (it) => it.deliveryType === CourseDeliveryType.labwork,
+      )
+      const result = await courseRepository.getAll(
+        new GetCoursesParams({ deliveryType: CourseDeliveryType.labwork }),
+      )
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new PaginatedResult({
+            data: filtered,
+            pagination: new PaginationResult({
+              page: 1,
+              pageSize: 10,
+              total: filtered.length,
+            }),
+          }),
+        ),
+      )
+    })
+
     it('should filter courses by search matching code or name', async () => {
       const byCode = await courseRepository.getAll(
         new GetCoursesParams({ search: 'CS301' }),
@@ -397,13 +434,15 @@ describe('CourseRepository', () => {
         (it) =>
           it.programId === programDb.id &&
           it.semester === 2 &&
-          it.courseType === CourseType.mandatory,
+          it.courseType === CourseType.mandatory &&
+          it.deliveryType === CourseDeliveryType.labwork,
       )
       const result = await courseRepository.getAll(
         new GetCoursesParams({
           programId: programDb.id,
           semester: 2,
           courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.labwork,
         }),
       )
 
@@ -433,6 +472,7 @@ describe('CourseRepository', () => {
           credits: 3,
           semester: 1,
           courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.theory,
           programId: programDb.id,
           createdBy: userDb.id,
         }),
@@ -466,6 +506,7 @@ describe('CourseRepository', () => {
           credits: 3,
           semester: 1,
           courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.theory,
           programId: programDb.id,
           createdBy: userDb.id,
         }),
@@ -477,6 +518,7 @@ describe('CourseRepository', () => {
           credits: 4,
           semester: 2,
           courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.theory,
           programId: programDb.id,
           createdBy: userDb.id,
         }),
@@ -492,6 +534,7 @@ describe('CourseRepository', () => {
           credits: 4,
           semester: 5,
           courseType: CourseType.elective,
+          deliveryType: CourseDeliveryType.labwork,
           programId: otherProgramDb.id,
         }),
       )
@@ -505,6 +548,7 @@ describe('CourseRepository', () => {
             credits: 4,
             semester: 5,
             courseType: CourseType.elective,
+            deliveryType: CourseDeliveryType.labwork,
             programId: otherProgramDb.id,
           }),
         ),
@@ -518,6 +562,7 @@ describe('CourseRepository', () => {
       expect(row?.credits).toBe(4)
       expect(row?.semester).toBe(5)
       expect(row?.courseType).toBe(CourseType.elective)
+      expect(row?.deliveryType).toBe(CourseDeliveryType.labwork)
       expect(row?.programId).toBe(otherProgramDb.id)
     })
 
@@ -530,6 +575,7 @@ describe('CourseRepository', () => {
           credits: 4,
           semester: 2,
           courseType: CourseType.elective,
+          deliveryType: CourseDeliveryType.labwork,
           programId: savedCourse.programId,
         }),
       )
@@ -541,6 +587,7 @@ describe('CourseRepository', () => {
         credits: 4,
         semester: 2,
         courseType: CourseType.elective,
+        deliveryType: CourseDeliveryType.labwork,
         programId: savedCourse.programId,
       })
     })
@@ -554,6 +601,7 @@ describe('CourseRepository', () => {
           credits: savedCourse.credits,
           semester: savedCourse.semester,
           courseType: savedCourse.courseType,
+          deliveryType: savedCourse.deliveryType,
           programId: otherCourse.programId,
         }),
       )
@@ -576,6 +624,7 @@ describe('CourseRepository', () => {
           credits: 3,
           semester: 1,
           courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.theory,
           programId: programDb.id,
         }),
       )
@@ -594,6 +643,7 @@ describe('CourseRepository', () => {
           credits: savedCourse.credits,
           semester: savedCourse.semester,
           courseType: savedCourse.courseType,
+          deliveryType: savedCourse.deliveryType,
           programId: 'not-found',
         }),
       )
@@ -617,6 +667,7 @@ describe('CourseRepository', () => {
           credits: 3,
           semester: 1,
           courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.theory,
           programId: programDb.id,
           createdBy: userDb.id,
         }),

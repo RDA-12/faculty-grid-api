@@ -1,7 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common'
 import type { PromiseUseCase } from '../../common/base-use-case.js'
 import type { AppResult } from '../../common/app-result.js'
-import type { Course, CourseType } from '../entities/course.entity.js'
+import type {
+  Course,
+  CourseDeliveryType,
+  CourseType,
+} from '../entities/course.entity.js'
 import { CourseRepository } from '../repositories/course.repository.js'
 
 /**
@@ -15,6 +19,7 @@ export class UpdateCourseParams {
     credits,
     semester,
     courseType,
+    deliveryType,
     programId,
   }: Required<UpdateCourseParams>) {
     this.id = id
@@ -23,6 +28,7 @@ export class UpdateCourseParams {
     this.credits = credits
     this.semester = semester
     this.courseType = courseType
+    this.deliveryType = deliveryType
     this.programId = programId
   }
 
@@ -32,6 +38,7 @@ export class UpdateCourseParams {
   readonly credits: number
   readonly semester: number
   readonly courseType: CourseType
+  readonly deliveryType: CourseDeliveryType
   readonly programId: string
 }
 

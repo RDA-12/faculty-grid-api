@@ -3,6 +3,11 @@ export enum CourseType {
   elective = 'elective',
 }
 
+export enum CourseDeliveryType {
+  theory = 'theory',
+  labwork = 'labwork',
+}
+
 type CourseConstructor = {
   id: string
   code: string
@@ -10,6 +15,7 @@ type CourseConstructor = {
   credits: number
   semester: number
   courseType: CourseType
+  deliveryType: CourseDeliveryType
   programId: string
 }
 
@@ -24,6 +30,7 @@ export class Course {
     credits,
     semester,
     courseType,
+    deliveryType,
     programId,
   }: CourseConstructor) {
     this.id = id
@@ -32,6 +39,7 @@ export class Course {
     this.credits = credits
     this.semester = semester
     this.courseType = courseType
+    this.deliveryType = deliveryType
     this.programId = programId
   }
 
@@ -41,5 +49,6 @@ export class Course {
   readonly credits: number
   readonly semester: number
   readonly courseType: CourseType
+  readonly deliveryType: CourseDeliveryType
   readonly programId: string
 }

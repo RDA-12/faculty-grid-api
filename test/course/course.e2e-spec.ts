@@ -84,6 +84,7 @@ describe('Course', () => {
         credits: 3,
         semester: 1,
         courseType: 'mandatory',
+        deliveryType: 'theory',
         programId: program.id,
       }
 
@@ -106,6 +107,7 @@ describe('Course', () => {
         credits: 3,
         semester: 1,
         courseType: 'mandatory',
+        deliveryType: 'theory',
         programId: program.id,
       }
 
@@ -134,6 +136,7 @@ describe('Course', () => {
         credits: 3,
         semester: 1,
         courseType: 'mandatory',
+        deliveryType: 'theory',
         programId: program.id,
       }
 
@@ -170,6 +173,7 @@ describe('Course', () => {
           credits: 3,
           semester: 1,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: 'not-found',
         })
 
@@ -187,6 +191,7 @@ describe('Course', () => {
           credits: 0,
           semester: 0,
           courseType: 'invalid',
+          deliveryType: 'invalid',
           programId: '',
         })
 
@@ -202,6 +207,7 @@ describe('Course', () => {
           'credits',
           'semester',
           'courseType',
+          'deliveryType',
           'programId',
         ]),
       )
@@ -216,6 +222,7 @@ describe('Course', () => {
           credits: 3,
           semester: 1,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: program.id,
         })
 
@@ -232,6 +239,7 @@ describe('Course', () => {
           credits: 3,
           semester: 1,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: program.id,
         })
 
@@ -253,6 +261,7 @@ describe('Course', () => {
           credits: 3,
           semester: 1,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: program.id,
         },
         {
@@ -261,6 +270,7 @@ describe('Course', () => {
           credits: 4,
           semester: 2,
           courseType: 'mandatory',
+          deliveryType: 'labwork',
           programId: program.id,
         },
         {
@@ -269,6 +279,7 @@ describe('Course', () => {
           credits: 3,
           semester: 5,
           courseType: 'elective',
+          deliveryType: 'theory',
           programId: otherProgram.id,
         },
       ]
@@ -315,7 +326,7 @@ describe('Course', () => {
       })
     })
 
-    it('should filter by programId, semester, courseType, and search (code or name)', async () => {
+    it('should filter by programId, semester, courseType, deliveryType, and search (code or name)', async () => {
       const resProgram = await request(app.getHttpServer())
         .get(`/courses?programId=${otherProgram.id}`)
         .set('Authorization', `Bearer ${accessToken}`)
@@ -331,6 +342,11 @@ describe('Course', () => {
         .set('Authorization', `Bearer ${accessToken}`)
       expect(resType.body.data).toStrictEqual([expected[0]])
 
+      const resDeliveryType = await request(app.getHttpServer())
+        .get('/courses?deliveryType=labwork')
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(resDeliveryType.body.data).toStrictEqual([expected[1]])
+
       const resSearchCode = await request(app.getHttpServer())
         .get('/courses?search=CS101')
         .set('Authorization', `Bearer ${accessToken}`)
@@ -340,6 +356,22 @@ describe('Course', () => {
         .get('/courses?search=Algorithms')
         .set('Authorization', `Bearer ${accessToken}`)
       expect(resSearchName.body.data).toStrictEqual([expected[1]])
+    })
+
+    it('should return 422 when deliveryType query is invalid', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/courses?deliveryType=invalid')
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body).toMatchObject({
+        status: 422,
+        errors: [
+          {
+            property: 'deliveryType',
+          },
+        ],
+      })
     })
 
     it('should return 422 when semester query is invalid', async () => {
@@ -389,6 +421,7 @@ describe('Course', () => {
           credits: 3,
           semester: 1,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: program.id,
         })
       createdCourse = res.body.data
@@ -449,6 +482,7 @@ describe('Course', () => {
           credits: 3,
           semester: 1,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: program.id,
         })
       createdCourse = res1.body.data
@@ -462,6 +496,7 @@ describe('Course', () => {
           credits: 3,
           semester: 2,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: otherProgram.id,
         })
       secondCourse = res2.body.data
@@ -474,6 +509,7 @@ describe('Course', () => {
         credits: 4,
         semester: 4,
         courseType: 'elective',
+        deliveryType: 'labwork',
         programId: otherProgram.id,
       }
 
@@ -510,6 +546,7 @@ describe('Course', () => {
           credits: 3,
           semester: 2,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: otherProgram.id,
         })
 
@@ -527,6 +564,7 @@ describe('Course', () => {
           credits: 3,
           semester: 1,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: program.id,
         })
 
@@ -544,6 +582,7 @@ describe('Course', () => {
           credits: 3,
           semester: 1,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: 'not-found',
         })
 
@@ -561,6 +600,7 @@ describe('Course', () => {
           credits: 0,
           semester: 0,
           courseType: 'invalid',
+          deliveryType: 'invalid',
           programId: '',
         })
 
@@ -577,6 +617,7 @@ describe('Course', () => {
           credits: 3,
           semester: 1,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: program.id,
         })
 
@@ -593,6 +634,7 @@ describe('Course', () => {
           credits: 3,
           semester: 1,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: program.id,
         })
 
@@ -616,6 +658,7 @@ describe('Course', () => {
           credits: 3,
           semester: 1,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: program.id,
         })
       toBeDeleted = res.body.data

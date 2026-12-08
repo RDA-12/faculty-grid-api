@@ -74,6 +74,7 @@ describe('CourseOfferingSchedule', () => {
         credits: 3,
         semester: 1,
         courseType: 'mandatory',
+        deliveryType: 'theory',
         programId,
       })
     const courseId = courseRes.body.data.id
