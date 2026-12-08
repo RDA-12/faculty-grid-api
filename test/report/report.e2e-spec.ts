@@ -194,4 +194,227 @@ describe('Report', () => {
       excpectResponseInvalidAuth(response)
     })
   })
+
+  describe('/GET reports/programs', () => {
+    beforeEach(async () => {
+      await dataSource.query(`DELETE FROM "courses"`)
+      await dataSource.query(`DELETE FROM "staff"`)
+      await dataSource.query(`DELETE FROM "lecturers"`)
+      await dataSource.query(`DELETE FROM "programs"`)
+      await dataSource.query(`DELETE FROM "faculties"`)
+    })
+
+    it('should return 200 with zero counts when tables are empty', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/reports/programs')
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body).toStrictEqual({
+        status: 200,
+        data: {
+          totalPrograms: 0,
+          programsByDegreeLevel: {
+            bachelor: 0,
+            master: 0,
+            doctorate: 0,
+          },
+          totalCourses: 0,
+          totalInternalLecturers: 0,
+          totalProgramStaff: 0,
+        },
+      })
+    })
+
+    it('should return 200 with active program report counts excluding guest lecturers, non-program staff, and soft-deleted records', async () => {
+      const facultyRes = await request(app.getHttpServer())
+        .post('/faculties')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Engineering' })
+      const facultyId = facultyRes.body.data.id as string
+
+      const bachelorOneRes = await request(app.getHttpServer())
+        .post('/programs')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Informatics',
+          degreeLevel: 'bachelor',
+          facultyId,
+        })
+      const bachelorTwoRes = await request(app.getHttpServer())
+        .post('/programs')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Civil Engineering',
+          degreeLevel: 'bachelor',
+          facultyId,
+        })
+      await request(app.getHttpServer())
+        .post('/programs')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Master of Informatics',
+          degreeLevel: 'master',
+          facultyId,
+        })
+      await request(app.getHttpServer())
+        .post('/programs')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Doctorate of Engineering',
+          degreeLevel: 'doctorate',
+          facultyId,
+        })
+      const bachelorOneId = bachelorOneRes.body.data.id as string
+      const bachelorTwoId = bachelorTwoRes.body.data.id as string
+
+      const courseOneRes = await request(app.getHttpServer())
+        .post('/courses')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          code: 'CS101',
+          name: 'Algorithms',
+          credits: 3,
+          semester: 1,
+          courseType: 'mandatory',
+          deliveryType: 'theory',
+          programId: bachelorOneId,
+        })
+      const courseTwoRes = await request(app.getHttpServer())
+        .post('/courses')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          code: 'CS102',
+          name: 'Data Structures',
+          credits: 3,
+          semester: 2,
+          courseType: 'mandatory',
+          deliveryType: 'labwork',
+          programId: bachelorOneId,
+        })
+
+      const lecturerOneRes = await request(app.getHttpServer())
+        .post('/lecturers')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          type: 'internal',
+          name: 'Budi Santoso',
+          displayName: 'Dr. Budi Santoso',
+          programId: bachelorOneId,
+          employmentStatus: 'contract',
+          academicDegree: 'doctorate',
+        })
+      await request(app.getHttpServer())
+        .post('/lecturers')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          type: 'internal',
+          name: 'Siti Aminah',
+          displayName: 'Siti Aminah, M.T.',
+          programId: bachelorOneId,
+          employmentStatus: 'contract',
+          academicDegree: 'master',
+        })
+      await request(app.getHttpServer())
+        .post('/lecturers')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          type: 'guest',
+          name: 'Tamu Undangan',
+          displayName: 'Dr. Tamu Undangan',
+          academicDegree: 'doctorate',
+        })
+
+      await request(app.getHttpServer())
+        .post('/staff')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'University Staff',
+          displayName: 'University Staff',
+          employmentStatus: 'contract',
+          academicDegree: 'bachelor',
+        })
+      await request(app.getHttpServer())
+        .post('/staff')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Faculty Staff',
+          displayName: 'Faculty Staff',
+          facultyId,
+          employmentStatus: 'contract',
+          academicDegree: 'bachelor',
+        })
+      const programStaffOneRes = await request(app.getHttpServer())
+        .post('/staff')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Program Staff One',
+          displayName: 'Program Staff One',
+          programId: bachelorOneId,
+          employmentStatus: 'contract',
+          academicDegree: 'bachelor',
+        })
+      await request(app.getHttpServer())
+        .post('/staff')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Program Staff Two',
+          displayName: 'Program Staff Two',
+          programId: bachelorOneId,
+          employmentStatus: 'contract',
+          academicDegree: 'bachelor',
+        })
+
+      expect(courseOneRes.statusCode).toBe(201)
+
+      await request(app.getHttpServer())
+        .delete(`/programs/${bachelorTwoId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      await request(app.getHttpServer())
+        .delete(`/courses/${courseTwoRes.body.data.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      await request(app.getHttpServer())
+        .delete(`/lecturers/${lecturerOneRes.body.data.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      await request(app.getHttpServer())
+        .delete(`/staff/${programStaffOneRes.body.data.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      const response = await request(app.getHttpServer())
+        .get('/reports/programs')
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body).toStrictEqual({
+        status: 200,
+        data: {
+          totalPrograms: 3,
+          programsByDegreeLevel: {
+            bachelor: 1,
+            master: 1,
+            doctorate: 1,
+          },
+          totalCourses: 1,
+          totalInternalLecturers: 1,
+          totalProgramStaff: 1,
+        },
+      })
+    })
+
+    it('should return 401 when Auth header is missing', async () => {
+      const response = await request(app.getHttpServer()).get(
+        '/reports/programs',
+      )
+
+      excpectResponseMissingAuth(response)
+    })
+
+    it('should return 401 when Auth header is invalid', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/reports/programs')
+        .set('Authorization', 'Bearer invalid')
+
+      excpectResponseInvalidAuth(response)
+    })
+  })
 })

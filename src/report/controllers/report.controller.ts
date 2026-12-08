@@ -5,12 +5,14 @@ import { ApiSuccessResponse } from '../../common/app-response.js'
 import { AppResult } from '../../common/app-result.js'
 import { User } from '../../user/entities/user.entity.js'
 import { GetFacultyReportUseCase } from '../use-cases/get-faculty-report.use-case.js'
-import { FacultyReportOut } from './report.dto.js'
+import { GetProgramReportUseCase } from '../use-cases/get-program-report.use-case.js'
+import { FacultyReportOut, ProgramReportOut } from './report.dto.js'
 
 @Controller('reports')
 export class ReportController {
   constructor(
     private readonly getFacultyReportUseCase: GetFacultyReportUseCase,
+    private readonly getProgramReportUseCase: GetProgramReportUseCase,
   ) {
     this.logger = new Logger('ReportController')
   }
@@ -39,5 +41,29 @@ export class ReportController {
     }
     this.logger.debug('faculty report obtained', { data: result.data })
     return AppResult.success(FacultyReportOut.fromFacultyReport(result.data!))
+  }
+
+  @ApiSuccessResponse({
+    status: 200,
+    description: 'Program report obtained successfully',
+    model: ProgramReportOut,
+  })
+  @Anyone()
+  @Get('programs')
+  async getProgramReport(
+    @CurrentUser() _user: User,
+  ): Promise<AppResult<ProgramReportOut>> {
+    this.logger.debug(
+      'delegating get program report to GetProgramReportUseCase',
+    )
+    const result = await this.getProgramReportUseCase.execute()
+    if (result.exception) {
+      this.logger.debug('failed to get program report', {
+        error: result.exception,
+      })
+      return AppResult.failed(result.exception)
+    }
+    this.logger.debug('program report obtained', { data: result.data })
+    return AppResult.success(ProgramReportOut.fromProgramReport(result.data!))
   }
 }

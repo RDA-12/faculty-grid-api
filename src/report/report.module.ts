@@ -2,12 +2,17 @@ import { Module } from '@nestjs/common'
 import { ReportController } from './controllers/report.controller.js'
 import { ReportRepository } from './repositories/report.repository.js'
 import { GetFacultyReportUseCase } from './use-cases/get-faculty-report.use-case.js'
+import { GetProgramReportUseCase } from './use-cases/get-program-report.use-case.js'
 
 /**
  * Handle read-only cross-domain reporting endpoints
  */
 @Module({
   controllers: [ReportController],
-  providers: [ReportRepository, GetFacultyReportUseCase],
+  providers: [
+    ReportRepository,
+    GetFacultyReportUseCase,
+    GetProgramReportUseCase,
+  ],
 })
 export class ReportModule {}
