@@ -3,6 +3,7 @@ import { ReportController } from './controllers/report.controller.js'
 import { ReportRepository } from './repositories/report.repository.js'
 import { GetFacultyReportUseCase } from './use-cases/get-faculty-report.use-case.js'
 import { GetProgramReportUseCase } from './use-cases/get-program-report.use-case.js'
+import { GetRankReportUseCase } from './use-cases/get-rank-report.use-case.js'
 
 /**
  * Handle read-only cross-domain reporting endpoints
@@ -13,6 +14,7 @@ import { GetProgramReportUseCase } from './use-cases/get-program-report.use-case
     ReportRepository,
     GetFacultyReportUseCase,
     GetProgramReportUseCase,
+    GetRankReportUseCase,
   ],
 })
 export class ReportModule {}

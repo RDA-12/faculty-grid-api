@@ -1,10 +1,16 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsInt } from 'class-validator'
+import { IsEnum, IsInt, IsString } from 'class-validator'
+import { RankType } from '../../employment/entities/rank.entity.js'
 import type { FacultyReport } from '../entities/faculty-report.entity.js'
 import type {
   ProgramReport,
   ProgramsByDegreeLevel,
 } from '../entities/program-report.entity.js'
+import type {
+  RankReport,
+  RanksByType,
+  RankUsageItem,
+} from '../entities/rank-report.entity.js'
 
 export class FacultyReportOut {
   constructor(args?: Required<FacultyReportOut>) {
@@ -93,6 +99,92 @@ export class ProgramReportOut {
       totalCourses: report.totalCourses,
       totalInternalLecturers: report.totalInternalLecturers,
       totalProgramStaff: report.totalProgramStaff,
+    })
+  }
+}
+
+export class RanksByTypeOut {
+  constructor(args?: Required<RanksByTypeOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty({ example: 10 })
+  @IsInt()
+  asn: number
+
+  @ApiProperty({ example: 8 })
+  @IsInt()
+  military: number
+
+  static fromRanksByType(types: RanksByType) {
+    return new RanksByTypeOut(types)
+  }
+}
+
+export class RankUsageItemOut {
+  constructor(args?: Required<RankUsageItemOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty()
+  @IsString()
+  id: string
+
+  @ApiProperty({ example: 'Penata Muda (III/a)' })
+  @IsString()
+  name: string
+
+  @ApiProperty({ example: 'Penda III/a' })
+  @IsString()
+  shortName: string
+
+  @ApiProperty({ enum: RankType, example: RankType.asn })
+  @IsEnum(RankType)
+  type: RankType
+
+  @ApiProperty({ example: 12 })
+  @IsInt()
+  count: number
+
+  static fromRankUsageItem(item: RankUsageItem) {
+    return new RankUsageItemOut(item)
+  }
+}
+
+export class RankReportOut {
+  constructor(args?: Required<RankReportOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty({ example: 18 })
+  @IsInt()
+  totalRanks: number
+
+  @ApiProperty({ type: RanksByTypeOut })
+  ranksByType: RanksByTypeOut
+
+  @ApiProperty({ type: RankUsageItemOut, isArray: true })
+  topLecturerRanks: RankUsageItemOut[]
+
+  @ApiProperty({ type: RankUsageItemOut, isArray: true })
+  topStaffRanks: RankUsageItemOut[]
+
+  static fromRankReport(report: RankReport) {
+    return new RankReportOut({
+      totalRanks: report.totalRanks,
+      ranksByType: RanksByTypeOut.fromRanksByType(report.ranksByType),
+      topLecturerRanks: report.topLecturerRanks.map((it) =>
+        RankUsageItemOut.fromRankUsageItem(it),
+      ),
+      topStaffRanks: report.topStaffRanks.map((it) =>
+        RankUsageItemOut.fromRankUsageItem(it),
+      ),
     })
   }
 }

@@ -6,6 +6,7 @@ import { CourseDBEntity } from '../../common/database/entities/course.entity.js'
 import { FacultyDBEntity } from '../../common/database/entities/faculty.entity.js'
 import { LecturerDBEntity } from '../../common/database/entities/lecturer.entity.js'
 import { ProgramDBEntity } from '../../common/database/entities/program.entity.js'
+import { RankDBEntity } from '../../common/database/entities/rank.entity.js'
 import { StaffDBEntity } from '../../common/database/entities/staff.entity.js'
 import { UserDBEntity } from '../../common/database/entities/user.entity.js'
 import {
@@ -16,6 +17,7 @@ import {
   AcademicDegree,
   EmploymentStatus,
 } from '../../employment/entities/employment.entity.js'
+import { RankType } from '../../employment/entities/rank.entity.js'
 import { LecturerType } from '../../lecturer/entities/lecturer.entity.js'
 import { ProgramDegreeLevel } from '../../organization/entities/program.entity.js'
 import { FacultyReport } from '../entities/faculty-report.entity.js'
@@ -23,6 +25,11 @@ import {
   ProgramReport,
   ProgramsByDegreeLevel,
 } from '../entities/program-report.entity.js'
+import {
+  RankReport,
+  RanksByType,
+  RankUsageItem,
+} from '../entities/rank-report.entity.js'
 import { ReportRepository } from './report.repository.js'
 
 describe('ReportRepository', () => {
@@ -53,7 +60,7 @@ describe('ReportRepository', () => {
 
   beforeEach(async () => {
     await dataSource.query(
-      `TRUNCATE TABLE "courses", "staff", "lecturers", "programs", "faculties" RESTART IDENTITY CASCADE`,
+      `TRUNCATE TABLE "courses", "staff", "lecturers", "ranks", "programs", "faculties" RESTART IDENTITY CASCADE`,
     )
   })
 
@@ -577,6 +584,385 @@ describe('ReportRepository', () => {
             totalCourses: 1,
             totalInternalLecturers: 1,
             totalProgramStaff: 1,
+          }),
+        ),
+      )
+    })
+  })
+
+  describe('getRankReport', () => {
+    it('should return zeros and empty top lists when tables are empty', async () => {
+      const result = await reportRepository.getRankReport()
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new RankReport({
+            totalRanks: 0,
+            ranksByType: new RanksByType({ asn: 0, military: 0 }),
+            topLecturerRanks: [],
+            topStaffRanks: [],
+          }),
+        ),
+      )
+    })
+
+    it('should count ranks by type and return top 3 separate lecturer and staff ranks omitting 0-count ranks', async () => {
+      const faculty = new FacultyDBEntity()
+      faculty.name = 'Engineering'
+      faculty.createdBy = userDb.id
+      await dataSource.manager.save(faculty)
+
+      const program = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Informatics',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: faculty.id,
+          createdBy: userDb.id,
+        }),
+      )
+
+      const asn1 = await dataSource.manager.save(
+        new RankDBEntity({
+          name: 'Penata Muda (III/a)',
+          shortName: 'Penda III/a',
+          type: RankType.asn,
+          createdBy: userDb.id,
+        }),
+      )
+      const asn2 = await dataSource.manager.save(
+        new RankDBEntity({
+          name: 'Penata (III/c)',
+          shortName: 'Penta III/c',
+          type: RankType.asn,
+          createdBy: userDb.id,
+        }),
+      )
+      const asnUnused = await dataSource.manager.save(
+        new RankDBEntity({
+          name: 'Pembina (IV/a)',
+          shortName: 'Pemb IV/a',
+          type: RankType.asn,
+          createdBy: userDb.id,
+        }),
+      )
+      const mil1 = await dataSource.manager.save(
+        new RankDBEntity({
+          name: 'Mayor',
+          shortName: 'May',
+          type: RankType.military,
+          createdBy: userDb.id,
+        }),
+      )
+      const mil2 = await dataSource.manager.save(
+        new RankDBEntity({
+          name: 'Kolonel',
+          shortName: 'Kol',
+          type: RankType.military,
+          createdBy: userDb.id,
+        }),
+      )
+      expect(asnUnused.id).toBeDefined()
+
+      // Lecturers: asn1 x3, mil1 x2, asn2 x1, mil2 x1 (tie on count=1 -> Kolonel before Penata (III/c))
+      await dataSource.manager.save([
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L1',
+          displayName: 'L1',
+          programId: program.id,
+          employmentStatus: EmploymentStatus.asn,
+          rankId: asn1.id,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L2',
+          displayName: 'L2',
+          programId: program.id,
+          employmentStatus: EmploymentStatus.asn,
+          rankId: asn1.id,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L3',
+          displayName: 'L3',
+          programId: program.id,
+          employmentStatus: EmploymentStatus.asn,
+          rankId: asn1.id,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L4',
+          displayName: 'L4',
+          programId: program.id,
+          employmentStatus: EmploymentStatus.military,
+          rankId: mil1.id,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L5',
+          displayName: 'L5',
+          programId: program.id,
+          employmentStatus: EmploymentStatus.military,
+          rankId: mil1.id,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L6',
+          displayName: 'L6',
+          programId: program.id,
+          employmentStatus: EmploymentStatus.military,
+          rankId: mil2.id,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L7',
+          displayName: 'L7',
+          programId: program.id,
+          employmentStatus: EmploymentStatus.asn,
+          rankId: asn2.id,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+      ])
+
+      // Staff: mil2 x2, asn2 x1 (only 2 ranks used -> 0-count ranks omitted)
+      await dataSource.manager.save([
+        new StaffDBEntity({
+          name: 'S1',
+          displayName: 'S1',
+          facultyId: null,
+          programId: null,
+          employmentStatus: EmploymentStatus.military,
+          rankId: mil2.id,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.bachelor,
+          createdBy: userDb.id,
+        }),
+        new StaffDBEntity({
+          name: 'S2',
+          displayName: 'S2',
+          facultyId: null,
+          programId: null,
+          employmentStatus: EmploymentStatus.military,
+          rankId: mil2.id,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.bachelor,
+          createdBy: userDb.id,
+        }),
+        new StaffDBEntity({
+          name: 'S3',
+          displayName: 'S3',
+          facultyId: null,
+          programId: null,
+          employmentStatus: EmploymentStatus.asn,
+          rankId: asn2.id,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.bachelor,
+          createdBy: userDb.id,
+        }),
+      ])
+
+      const result = await reportRepository.getRankReport()
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new RankReport({
+            totalRanks: 5,
+            ranksByType: new RanksByType({ asn: 3, military: 2 }),
+            topLecturerRanks: [
+              new RankUsageItem({
+                id: asn1.id,
+                name: asn1.name,
+                shortName: asn1.shortName,
+                type: RankType.asn,
+                count: 3,
+              }),
+              new RankUsageItem({
+                id: mil1.id,
+                name: mil1.name,
+                shortName: mil1.shortName,
+                type: RankType.military,
+                count: 2,
+              }),
+              new RankUsageItem({
+                id: mil2.id,
+                name: mil2.name,
+                shortName: mil2.shortName,
+                type: RankType.military,
+                count: 1,
+              }),
+            ],
+            topStaffRanks: [
+              new RankUsageItem({
+                id: mil2.id,
+                name: mil2.name,
+                shortName: mil2.shortName,
+                type: RankType.military,
+                count: 2,
+              }),
+              new RankUsageItem({
+                id: asn2.id,
+                name: asn2.name,
+                shortName: asn2.shortName,
+                type: RankType.asn,
+                count: 1,
+              }),
+            ],
+          }),
+        ),
+      )
+    })
+
+    it('should exclude soft-deleted ranks, lecturers, and staff', async () => {
+      const faculty = new FacultyDBEntity()
+      faculty.name = 'Engineering'
+      faculty.createdBy = userDb.id
+      await dataSource.manager.save(faculty)
+
+      const program = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Informatics',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: faculty.id,
+          createdBy: userDb.id,
+        }),
+      )
+
+      const rankKeep = await dataSource.manager.save(
+        new RankDBEntity({
+          name: 'Penata Muda (III/a)',
+          shortName: 'Penda III/a',
+          type: RankType.asn,
+          createdBy: userDb.id,
+        }),
+      )
+      const rankDelete = await dataSource.manager.save(
+        new RankDBEntity({
+          name: 'Mayor',
+          shortName: 'May',
+          type: RankType.military,
+          createdBy: userDb.id,
+        }),
+      )
+
+      const lecKeep = await dataSource.manager.save(
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L Keep',
+          displayName: 'L Keep',
+          programId: program.id,
+          employmentStatus: EmploymentStatus.asn,
+          rankId: rankKeep.id,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+      )
+      const lecDelete = await dataSource.manager.save(
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L Delete',
+          displayName: 'L Delete',
+          programId: program.id,
+          employmentStatus: EmploymentStatus.asn,
+          rankId: rankKeep.id,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+      )
+      await dataSource.manager.save(
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L Deleted Rank',
+          displayName: 'L Deleted Rank',
+          programId: program.id,
+          employmentStatus: EmploymentStatus.military,
+          rankId: rankDelete.id,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+      )
+
+      const staffKeep = await dataSource.manager.save(
+        new StaffDBEntity({
+          name: 'S Keep',
+          displayName: 'S Keep',
+          facultyId: null,
+          programId: null,
+          employmentStatus: EmploymentStatus.asn,
+          rankId: rankKeep.id,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.bachelor,
+          createdBy: userDb.id,
+        }),
+      )
+      const staffDelete = await dataSource.manager.save(
+        new StaffDBEntity({
+          name: 'S Delete',
+          displayName: 'S Delete',
+          facultyId: null,
+          programId: null,
+          employmentStatus: EmploymentStatus.asn,
+          rankId: rankKeep.id,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.bachelor,
+          createdBy: userDb.id,
+        }),
+      )
+
+      expect(lecKeep.id).toBeDefined()
+      expect(staffKeep.id).toBeDefined()
+
+      await dataSource.manager.softRemove(rankDelete)
+      await dataSource.manager.softRemove(lecDelete)
+      await dataSource.manager.softRemove(staffDelete)
+
+      const result = await reportRepository.getRankReport()
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new RankReport({
+            totalRanks: 1,
+            ranksByType: new RanksByType({ asn: 1, military: 0 }),
+            topLecturerRanks: [
+              new RankUsageItem({
+                id: rankKeep.id,
+                name: rankKeep.name,
+                shortName: rankKeep.shortName,
+                type: RankType.asn,
+                count: 1,
+              }),
+            ],
+            topStaffRanks: [
+              new RankUsageItem({
+                id: rankKeep.id,
+                name: rankKeep.name,
+                shortName: rankKeep.shortName,
+                type: RankType.asn,
+                count: 1,
+              }),
+            ],
           }),
         ),
       )

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common'
 import { DataSource } from 'typeorm'
 import { UnexpectedException } from '../../common/app-exception.js'
 import { AppResult } from '../../common/app-result.js'
+import { RankType } from '../../employment/entities/rank.entity.js'
 import { LecturerType } from '../../lecturer/entities/lecturer.entity.js'
 import { ProgramDegreeLevel } from '../../organization/entities/program.entity.js'
 import { FacultyReport } from '../entities/faculty-report.entity.js'
@@ -9,6 +10,11 @@ import {
   ProgramReport,
   ProgramsByDegreeLevel,
 } from '../entities/program-report.entity.js'
+import {
+  RankReport,
+  RanksByType,
+  RankUsageItem,
+} from '../entities/rank-report.entity.js'
 
 type FacultyReportRow = {
   totalFaculties: number
@@ -25,6 +31,39 @@ type ProgramReportRow = {
   totalCourses: number
   totalInternalLecturers: number
   totalProgramStaff: number
+}
+
+type RankUsageRow = {
+  id: string
+  name: string
+  shortName: string
+  type: RankType
+  count: number
+}
+
+type RankReportRow = {
+  totalRanks: number
+  asnRanks: number
+  militaryRanks: number
+  topLecturerRanks: RankUsageRow[] | string
+  topStaffRanks: RankUsageRow[] | string
+}
+
+function parseRankUsageRows(
+  raw: RankUsageRow[] | string | null | undefined,
+): RankUsageItem[] {
+  const parsed: RankUsageRow[] =
+    typeof raw === 'string' ? (JSON.parse(raw) as RankUsageRow[]) : (raw ?? [])
+  return parsed.map(
+    (item) =>
+      new RankUsageItem({
+        id: item.id,
+        name: item.name,
+        shortName: item.shortName,
+        type: item.type,
+        count: Number(item.count),
+      }),
+  )
 }
 
 /**
@@ -108,6 +147,84 @@ export class ReportRepository {
       return AppResult.success(report)
     } catch (error) {
       this.logger.error('failed to get program report', { error })
+      return AppResult.failed(new UnexpectedException(`${error as Error}`))
+    }
+  }
+
+  async getRankReport(): Promise<AppResult<RankReport>> {
+    try {
+      this.logger.debug('start getting rank report')
+      const rows = await this.dataSource.query<RankReportRow[]>(
+        `SELECT
+          r."totalRanks",
+          r."asnRanks",
+          r."militaryRanks",
+          COALESCE(
+            (
+              SELECT json_agg(t ORDER BY t."count" DESC, t."name" ASC)
+              FROM (
+                SELECT
+                  rk."id",
+                  rk."name",
+                  rk."short_name" AS "shortName",
+                  rk."type",
+                  COUNT(l."id")::int AS "count"
+                FROM "ranks" rk
+                INNER JOIN "lecturers" l
+                  ON l."rank_id" = rk."id" AND l."deleted_at" IS NULL
+                WHERE rk."deleted_at" IS NULL
+                GROUP BY rk."id", rk."name", rk."short_name", rk."type"
+                ORDER BY COUNT(l."id") DESC, rk."name" ASC
+                LIMIT 3
+              ) t
+            ),
+            '[]'::json
+          ) AS "topLecturerRanks",
+          COALESCE(
+            (
+              SELECT json_agg(t ORDER BY t."count" DESC, t."name" ASC)
+              FROM (
+                SELECT
+                  rk."id",
+                  rk."name",
+                  rk."short_name" AS "shortName",
+                  rk."type",
+                  COUNT(s."id")::int AS "count"
+                FROM "ranks" rk
+                INNER JOIN "staff" s
+                  ON s."rank_id" = rk."id" AND s."deleted_at" IS NULL
+                WHERE rk."deleted_at" IS NULL
+                GROUP BY rk."id", rk."name", rk."short_name", rk."type"
+                ORDER BY COUNT(s."id") DESC, rk."name" ASC
+                LIMIT 3
+              ) t
+            ),
+            '[]'::json
+          ) AS "topStaffRanks"
+        FROM (
+          SELECT
+            COUNT(*)::int AS "totalRanks",
+            COUNT(*) FILTER (WHERE "type" = $1)::int AS "asnRanks",
+            COUNT(*) FILTER (WHERE "type" = $2)::int AS "militaryRanks"
+          FROM "ranks"
+          WHERE "deleted_at" IS NULL
+        ) r`,
+        [RankType.asn, RankType.military],
+      )
+      const row = rows[0]
+      const report = new RankReport({
+        totalRanks: Number(row?.totalRanks ?? 0),
+        ranksByType: new RanksByType({
+          asn: Number(row?.asnRanks ?? 0),
+          military: Number(row?.militaryRanks ?? 0),
+        }),
+        topLecturerRanks: parseRankUsageRows(row?.topLecturerRanks),
+        topStaffRanks: parseRankUsageRows(row?.topStaffRanks),
+      })
+      this.logger.debug('rank report obtained', { data: report })
+      return AppResult.success(report)
+    } catch (error) {
+      this.logger.error('failed to get rank report', { error })
       return AppResult.failed(new UnexpectedException(`${error as Error}`))
     }
   }

@@ -6,13 +6,19 @@ import { AppResult } from '../../common/app-result.js'
 import { User } from '../../user/entities/user.entity.js'
 import { GetFacultyReportUseCase } from '../use-cases/get-faculty-report.use-case.js'
 import { GetProgramReportUseCase } from '../use-cases/get-program-report.use-case.js'
-import { FacultyReportOut, ProgramReportOut } from './report.dto.js'
+import { GetRankReportUseCase } from '../use-cases/get-rank-report.use-case.js'
+import {
+  FacultyReportOut,
+  ProgramReportOut,
+  RankReportOut,
+} from './report.dto.js'
 
 @Controller('reports')
 export class ReportController {
   constructor(
     private readonly getFacultyReportUseCase: GetFacultyReportUseCase,
     private readonly getProgramReportUseCase: GetProgramReportUseCase,
+    private readonly getRankReportUseCase: GetRankReportUseCase,
   ) {
     this.logger = new Logger('ReportController')
   }
@@ -65,5 +71,27 @@ export class ReportController {
     }
     this.logger.debug('program report obtained', { data: result.data })
     return AppResult.success(ProgramReportOut.fromProgramReport(result.data!))
+  }
+
+  @ApiSuccessResponse({
+    status: 200,
+    description: 'Rank report obtained successfully',
+    model: RankReportOut,
+  })
+  @Anyone()
+  @Get('ranks')
+  async getRankReport(
+    @CurrentUser() _user: User,
+  ): Promise<AppResult<RankReportOut>> {
+    this.logger.debug('delegating get rank report to GetRankReportUseCase')
+    const result = await this.getRankReportUseCase.execute()
+    if (result.exception) {
+      this.logger.debug('failed to get rank report', {
+        error: result.exception,
+      })
+      return AppResult.failed(result.exception)
+    }
+    this.logger.debug('rank report obtained', { data: result.data })
+    return AppResult.success(RankReportOut.fromRankReport(result.data!))
   }
 }

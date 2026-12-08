@@ -417,4 +417,277 @@ describe('Report', () => {
       excpectResponseInvalidAuth(response)
     })
   })
+
+  describe('/GET reports/ranks', () => {
+    beforeEach(async () => {
+      await dataSource.query(`DELETE FROM "courses"`)
+      await dataSource.query(`DELETE FROM "staff"`)
+      await dataSource.query(`DELETE FROM "lecturers"`)
+      await dataSource.query(`DELETE FROM "ranks"`)
+      await dataSource.query(`DELETE FROM "programs"`)
+      await dataSource.query(`DELETE FROM "faculties"`)
+    })
+
+    it('should return 200 with zero counts and empty top lists when tables are empty', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/reports/ranks')
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body).toStrictEqual({
+        status: 200,
+        data: {
+          totalRanks: 0,
+          ranksByType: {
+            asn: 0,
+            military: 0,
+          },
+          topLecturerRanks: [],
+          topStaffRanks: [],
+        },
+      })
+    })
+
+    it('should return 200 with rank counts by type and top 3 separate lecturer and staff ranks omitting 0-count and soft-deleted records', async () => {
+      const facultyRes = await request(app.getHttpServer())
+        .post('/faculties')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Engineering' })
+      const facultyId = facultyRes.body.data.id as string
+
+      const programRes = await request(app.getHttpServer())
+        .post('/programs')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Informatics',
+          degreeLevel: 'bachelor',
+          facultyId,
+        })
+      const programId = programRes.body.data.id as string
+
+      const asn1Res = await request(app.getHttpServer())
+        .post('/ranks')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Penata Muda (III/a)',
+          shortName: 'Penda III/a',
+          type: 'asn',
+        })
+      const asn2Res = await request(app.getHttpServer())
+        .post('/ranks')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Penata (III/c)',
+          shortName: 'Penta III/c',
+          type: 'asn',
+        })
+      const asnUnusedRes = await request(app.getHttpServer())
+        .post('/ranks')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Pembina (IV/a)',
+          shortName: 'Pemb IV/a',
+          type: 'asn',
+        })
+      const mil1Res = await request(app.getHttpServer())
+        .post('/ranks')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Mayor',
+          shortName: 'May',
+          type: 'military',
+        })
+      const mil2Res = await request(app.getHttpServer())
+        .post('/ranks')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Kolonel',
+          shortName: 'Kol',
+          type: 'military',
+        })
+
+      const asn1 = asn1Res.body.data as {
+        id: string
+        name: string
+        shortName: string
+        type: string
+      }
+      const asn2 = asn2Res.body.data as {
+        id: string
+        name: string
+        shortName: string
+        type: string
+      }
+      const asnUnused = asnUnusedRes.body.data as { id: string }
+      const mil1 = mil1Res.body.data as {
+        id: string
+        name: string
+        shortName: string
+        type: string
+      }
+      const mil2 = mil2Res.body.data as {
+        id: string
+        name: string
+        shortName: string
+        type: string
+      }
+
+      // Lecturers: asn1 x2, mil1 x2 (tie -> Mayor before Penata Muda (III/a)), asn2 x1, mil2 x1 (tie -> Kolonel before Penata (III/c))
+      // Plus 1 extra lecturer to be deleted
+      for (const [idx, r] of [
+        [asn1.id, 'asn'],
+        [asn1.id, 'asn'],
+        [mil1.id, 'military'],
+        [mil1.id, 'military'],
+        [mil2.id, 'military'],
+        [asn2.id, 'asn'],
+      ].entries()) {
+        await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'internal',
+            name: `Lecturer ${idx}`,
+            displayName: `Lecturer ${idx}`,
+            programId,
+            employmentStatus: r[1],
+            rankId: r[0],
+            academicDegree: 'master',
+          })
+      }
+      const lecDeleteRes = await request(app.getHttpServer())
+        .post('/lecturers')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          type: 'internal',
+          name: 'Lecturer Deleted',
+          displayName: 'Lecturer Deleted',
+          programId,
+          employmentStatus: 'asn',
+          rankId: asn2.id,
+          academicDegree: 'master',
+        })
+
+      // Staff: mil2 x2, asn2 x1 (2 ranks used; 1 deleted staff on asn1)
+      await request(app.getHttpServer())
+        .post('/staff')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Staff 1',
+          displayName: 'Staff 1',
+          employmentStatus: 'military',
+          rankId: mil2.id,
+          academicDegree: 'bachelor',
+        })
+      await request(app.getHttpServer())
+        .post('/staff')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Staff 2',
+          displayName: 'Staff 2',
+          employmentStatus: 'military',
+          rankId: mil2.id,
+          academicDegree: 'bachelor',
+        })
+      await request(app.getHttpServer())
+        .post('/staff')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Staff 3',
+          displayName: 'Staff 3',
+          employmentStatus: 'asn',
+          rankId: asn2.id,
+          academicDegree: 'bachelor',
+        })
+      const staffDeleteRes = await request(app.getHttpServer())
+        .post('/staff')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Staff Deleted',
+          displayName: 'Staff Deleted',
+          employmentStatus: 'asn',
+          rankId: asn1.id,
+          academicDegree: 'bachelor',
+        })
+
+      await request(app.getHttpServer())
+        .delete(`/ranks/${asnUnused.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      await request(app.getHttpServer())
+        .delete(`/lecturers/${lecDeleteRes.body.data.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+      await request(app.getHttpServer())
+        .delete(`/staff/${staffDeleteRes.body.data.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      const response = await request(app.getHttpServer())
+        .get('/reports/ranks')
+        .set('Authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body).toStrictEqual({
+        status: 200,
+        data: {
+          totalRanks: 4,
+          ranksByType: {
+            asn: 2,
+            military: 2,
+          },
+          topLecturerRanks: [
+            {
+              id: mil1.id,
+              name: mil1.name,
+              shortName: mil1.shortName,
+              type: mil1.type,
+              count: 2,
+            },
+            {
+              id: asn1.id,
+              name: asn1.name,
+              shortName: asn1.shortName,
+              type: asn1.type,
+              count: 2,
+            },
+            {
+              id: mil2.id,
+              name: mil2.name,
+              shortName: mil2.shortName,
+              type: mil2.type,
+              count: 1,
+            },
+          ],
+          topStaffRanks: [
+            {
+              id: mil2.id,
+              name: mil2.name,
+              shortName: mil2.shortName,
+              type: mil2.type,
+              count: 2,
+            },
+            {
+              id: asn2.id,
+              name: asn2.name,
+              shortName: asn2.shortName,
+              type: asn2.type,
+              count: 1,
+            },
+          ],
+        },
+      })
+    })
+
+    it('should return 401 when Auth header is missing', async () => {
+      const response = await request(app.getHttpServer()).get('/reports/ranks')
+
+      excpectResponseMissingAuth(response)
+    })
+
+    it('should return 401 when Auth header is invalid', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/reports/ranks')
+        .set('Authorization', 'Bearer invalid')
+
+      excpectResponseInvalidAuth(response)
+    })
+  })
 })
