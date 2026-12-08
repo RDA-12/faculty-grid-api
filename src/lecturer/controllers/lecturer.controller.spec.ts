@@ -5,7 +5,7 @@ import {
   AcademicDegree,
   EmploymentStatus,
 } from '../../employment/entities/employment.entity.js'
-import { Lecturer } from '../entities/lecturer.entity.js'
+import { Lecturer, LecturerType } from '../entities/lecturer.entity.js'
 import { LecturerController } from './lecturer.controller.js'
 import {
   CreateLecturerDTO,
@@ -42,6 +42,7 @@ describe('LecturerController', () => {
     email: 'admin@example.com',
   })
   const lecturer = new Lecturer({
+    type: LecturerType.internal,
     id: 'lecturer-id',
     name: 'Budi Santoso',
     displayName: 'Dr. Budi Santoso, S.T., M.T.',
@@ -126,6 +127,7 @@ describe('LecturerController', () => {
 
   describe('createLecturer', () => {
     const createRequest = new CreateLecturerDTO({
+      type: LecturerType.internal,
       name: 'Budi Santoso',
       displayName: 'Dr. Budi Santoso, S.T., M.T.',
       programId: 'program-id',
@@ -135,6 +137,7 @@ describe('LecturerController', () => {
       academicDegree: AcademicDegree.doctorate,
     })
     const params = new CreateLecturerParams({
+      type: LecturerType.internal,
       name: createRequest.name,
       displayName: createRequest.displayName,
       programId: createRequest.programId,
@@ -150,6 +153,31 @@ describe('LecturerController', () => {
 
       expect(createLecturerUseCase.execute).toHaveBeenCalledExactlyOnceWith(
         params,
+      )
+    })
+
+    it('maps omitted program, employment status, and rank to null for guest lecturer', async () => {
+      const guestRequest = new CreateLecturerDTO({
+        type: LecturerType.guest,
+        name: 'Tamu',
+        displayName: 'Dr. Tamu, M.T.',
+        academicDegree: AcademicDegree.master,
+      })
+
+      await lecturerController.createLecturer(user, guestRequest)
+
+      expect(createLecturerUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+        new CreateLecturerParams({
+          type: LecturerType.guest,
+          name: guestRequest.name,
+          displayName: guestRequest.displayName,
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: guestRequest.academicDegree,
+          createdBy: user.id,
+        }),
       )
     })
 
@@ -295,6 +323,33 @@ describe('LecturerController', () => {
 
       expect(updateLecturerUseCase.execute).toHaveBeenCalledExactlyOnceWith(
         params,
+      )
+    })
+
+    it('maps omitted programId and employmentStatus to null on update', async () => {
+      const guestUpdateRequest = new UpdateLecturerDTO({
+        name: 'Tamu',
+        displayName: 'Dr. Tamu',
+        academicDegree: AcademicDegree.doctorate,
+      })
+
+      await lecturerController.updateLecturer(
+        user,
+        'guest-id',
+        guestUpdateRequest,
+      )
+
+      expect(updateLecturerUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+        new UpdateLecturerParams({
+          id: 'guest-id',
+          name: guestUpdateRequest.name,
+          displayName: guestUpdateRequest.displayName,
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: guestUpdateRequest.academicDegree,
+        }),
       )
     })
 

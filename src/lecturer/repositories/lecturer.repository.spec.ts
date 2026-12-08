@@ -12,14 +12,17 @@ import {
   AcademicDegree,
   EmploymentStatus,
 } from '../../employment/entities/employment.entity.js'
-import { Lecturer } from '../entities/lecturer.entity.js'
+import { Lecturer, LecturerType } from '../entities/lecturer.entity.js'
 import { createTestDataSource } from '../../../test/common/database/test-database.js'
 import { LecturerRepository } from './lecturer.repository.js'
 import { CreateLecturerParams } from '../use-cases/create-lecturer.use-case.js'
 import { GetLecturersParams } from '../use-cases/get-lecturers.use-case.js'
 import { UpdateLecturerParams } from '../use-cases/update-lecturer.use-case.js'
 import { AppResult } from '../../common/app-result.js'
-import { NotFoundException } from '../../common/app-exception.js'
+import {
+  NotFoundException,
+  UnexpectedException,
+} from '../../common/app-exception.js'
 import {
   PaginatedResult,
   Pagination,
@@ -115,6 +118,7 @@ describe('LecturerRepository', () => {
   describe('save', () => {
     it('should save and return lecturer with all fields', async () => {
       const params = new CreateLecturerParams({
+        type: LecturerType.internal,
         name: 'Budi Santoso',
         displayName: 'Dr. Budi Santoso, S.T., M.T.',
         programId: programDb.id,
@@ -148,6 +152,7 @@ describe('LecturerRepository', () => {
 
     it('should save and return lecturer with nullable rankId and functionalTitleId', async () => {
       const params = new CreateLecturerParams({
+        type: LecturerType.internal,
         name: 'Siti Aminah',
         displayName: 'Siti Aminah, S.Kom., M.Kom.',
         programId: programDb.id,
@@ -173,6 +178,7 @@ describe('LecturerRepository', () => {
 
     it('should return NotFoundException when programId is not found', async () => {
       const params = new CreateLecturerParams({
+        type: LecturerType.internal,
         name: 'Budi Santoso',
         displayName: 'Dr. Budi Santoso',
         programId: 'not-found',
@@ -196,6 +202,7 @@ describe('LecturerRepository', () => {
 
     it('should return NotFoundException when createdBy user is not found', async () => {
       const params = new CreateLecturerParams({
+        type: LecturerType.internal,
         name: 'Budi Santoso',
         displayName: 'Budi Santoso, S.T.',
         programId: programDb.id,
@@ -215,6 +222,71 @@ describe('LecturerRepository', () => {
           ),
         ),
       )
+    })
+
+    it('should save and return guest lecturer with null programId, employmentStatus, and rankId', async () => {
+      const params = new CreateLecturerParams({
+        type: LecturerType.guest,
+        name: 'Tamu Undangan',
+        displayName: 'Dr. Tamu Undangan, M.T.',
+        functionalTitleId: functionalTitleDb.id,
+        academicDegree: AcademicDegree.doctorate,
+        createdBy: userDb.id,
+      })
+
+      const result = await lecturerRepository.save(params)
+
+      expect(result.data).not.toBeNull()
+      expect(result.data).toMatchObject({
+        type: LecturerType.guest,
+        name: params.name,
+        displayName: params.displayName,
+        programId: null,
+        employmentStatus: null,
+        rankId: null,
+        functionalTitleId: functionalTitleDb.id,
+        academicDegree: AcademicDegree.doctorate,
+      })
+
+      const row = await dataSource.manager.findOneBy(LecturerDBEntity, {
+        id: result.data!.id,
+      })
+      expect(row?.type).toBe(LecturerType.guest)
+      expect(row?.programId).toBeNull()
+      expect(row?.employmentStatus).toBeNull()
+      expect(row?.rankId).toBeNull()
+    })
+
+    it('should fail DB check constraint when internal lecturer has null programId', async () => {
+      const params = new CreateLecturerParams({
+        type: LecturerType.internal,
+        name: 'Invalid Internal',
+        displayName: 'Invalid Internal',
+        programId: null,
+        employmentStatus: EmploymentStatus.contract,
+        academicDegree: AcademicDegree.master,
+        createdBy: userDb.id,
+      })
+
+      const result = await lecturerRepository.save(params)
+
+      expect(result.exception).toBeInstanceOf(UnexpectedException)
+    })
+
+    it('should fail DB check constraint when guest lecturer has non-null programId', async () => {
+      const params = new CreateLecturerParams({
+        type: LecturerType.guest,
+        name: 'Invalid Guest',
+        displayName: 'Invalid Guest',
+        programId: programDb.id,
+        employmentStatus: null,
+        academicDegree: AcademicDegree.master,
+        createdBy: userDb.id,
+      })
+
+      const result = await lecturerRepository.save(params)
+
+      expect(result.exception).toBeInstanceOf(UnexpectedException)
     })
   })
 
@@ -358,6 +430,32 @@ describe('LecturerRepository', () => {
 
       expect(result.data?.data).toStrictEqual([expected[1]])
     })
+
+    it('should filter lecturers by type', async () => {
+      const guestSaved = await dataSource.manager.save(
+        new LecturerDBEntity({
+          type: LecturerType.guest,
+          name: 'Guest Lecturer',
+          displayName: 'Dr. Guest Lecturer',
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.doctorate,
+          createdBy: userDb.id,
+        }),
+      )
+
+      const guestResult = await lecturerRepository.getAll(
+        new GetLecturersParams({ type: LecturerType.guest }),
+      )
+      expect(guestResult.data?.data).toStrictEqual([guestSaved.toDomain()])
+
+      const internalResult = await lecturerRepository.getAll(
+        new GetLecturersParams({ type: LecturerType.internal }),
+      )
+      expect(internalResult.data?.data).toStrictEqual(expected)
+    })
   })
 
   describe('getById', () => {
@@ -428,6 +526,7 @@ describe('LecturerRepository', () => {
       expect(result).toStrictEqual(
         AppResult.success(
           new Lecturer({
+            type: LecturerType.internal,
             id: savedLecturer.id,
             name: 'Budi Santoso Updated',
             displayName: 'Budi Santoso, M.T.',
@@ -489,6 +588,57 @@ describe('LecturerRepository', () => {
       expect(result).toStrictEqual(
         AppResult.failed(new NotFoundException('Dosen tidak ditemukan.')),
       )
+    })
+
+    it('should update guest lecturer and keep type unchanged', async () => {
+      const savedGuest = await dataSource.manager.save(
+        new LecturerDBEntity({
+          type: LecturerType.guest,
+          name: 'Tamu Awal',
+          displayName: 'Dr. Tamu Awal',
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+      )
+
+      const result = await lecturerRepository.update(
+        new UpdateLecturerParams({
+          id: savedGuest.id,
+          name: 'Tamu Baru',
+          displayName: 'Dr. Tamu Baru, M.T.',
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: functionalTitleDb.id,
+          academicDegree: AcademicDegree.doctorate,
+        }),
+      )
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new Lecturer({
+            type: LecturerType.guest,
+            id: savedGuest.id,
+            name: 'Tamu Baru',
+            displayName: 'Dr. Tamu Baru, M.T.',
+            programId: null,
+            employmentStatus: null,
+            rankId: null,
+            functionalTitleId: functionalTitleDb.id,
+            academicDegree: AcademicDegree.doctorate,
+          }),
+        ),
+      )
+
+      const row = await dataSource.manager.findOneBy(LecturerDBEntity, {
+        id: savedGuest.id,
+      })
+      expect(row?.type).toBe(LecturerType.guest)
+      expect(row?.functionalTitleId).toBe(functionalTitleDb.id)
     })
   })
 

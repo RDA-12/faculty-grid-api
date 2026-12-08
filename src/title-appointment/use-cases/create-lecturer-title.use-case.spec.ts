@@ -12,7 +12,10 @@ import {
   AcademicDegree,
   EmploymentStatus,
 } from '../../employment/entities/employment.entity.js'
-import { Lecturer } from '../../lecturer/entities/lecturer.entity.js'
+import {
+  Lecturer,
+  LecturerType,
+} from '../../lecturer/entities/lecturer.entity.js'
 import { LecturerTitle } from '../entities/lecturer-title.entity.js'
 import { GetLecturerByIdUseCase } from '../../lecturer/use-cases/get-lecturer-by-id.use-case.js'
 import { LecturerTitleRepository } from '../repositories/lecturer-title.repository.js'
@@ -23,6 +26,7 @@ import {
 
 describe('CreateLecturerTitleUseCase', () => {
   const lecturer = new Lecturer({
+    type: LecturerType.internal,
     id: 'lecturer-id',
     name: 'Budi Santoso',
     displayName: 'Dr. Budi Santoso',
@@ -168,6 +172,45 @@ describe('CreateLecturerTitleUseCase', () => {
 
     expect(lecturerTitleRepository.save).not.toHaveBeenCalled()
     expect(result).toStrictEqual(AppResult.failed(notFound))
+  })
+
+  it('should fail with InvalidRequestException when lecturer is a guest lecturer', async () => {
+    const guestLecturer = new Lecturer({
+      type: LecturerType.guest,
+      id: 'guest-lecturer-id',
+      name: 'Tamu',
+      displayName: 'Dr. Tamu',
+      programId: null,
+      employmentStatus: null,
+      rankId: null,
+      functionalTitleId: null,
+      academicDegree: AcademicDegree.doctorate,
+    })
+    vi.spyOn(getLecturerByIdUseCase, 'execute').mockResolvedValueOnce(
+      AppResult.success(guestLecturer),
+    )
+    const params = new CreateLecturerTitleParams({
+      lecturerId: guestLecturer.id,
+      titleId: facultyTitle.id,
+      facultyId: 'faculty-id',
+      startDate: '2026-01-01',
+      createdBy: 'user-id',
+    })
+
+    const result = await createLecturerTitleUseCase.execute(params)
+
+    expect(lecturerTitleRepository.save).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(
+      AppResult.failed(
+        new InvalidRequestException([
+          new InvalidRequestError({
+            property: 'lecturerId',
+            value: guestLecturer.id,
+            constraints: ['guest lecturer cannot hold a structural title'],
+          }),
+        ]),
+      ),
+    )
   })
 
   it('should propagate NotFoundException when titleId does not exist', async () => {

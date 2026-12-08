@@ -10,7 +10,7 @@ import {
   AcademicDegree,
   EmploymentStatus,
 } from '../../employment/entities/employment.entity.js'
-import { Lecturer } from '../entities/lecturer.entity.js'
+import { Lecturer, LecturerType } from '../entities/lecturer.entity.js'
 import { Rank, RankType } from '../../employment/entities/rank.entity.js'
 import { FunctionalTitle } from '../../employment/entities/functional-title.entity.js'
 import { LecturerRepository } from '../repositories/lecturer.repository.js'
@@ -39,6 +39,7 @@ describe('UpdateLecturerUseCase', () => {
     name: 'Lektor',
   })
   const lecturer = new Lecturer({
+    type: LecturerType.internal,
     id: 'lecturer-id',
     name: 'Budi Santoso',
     displayName: 'Dr. Budi Santoso, S.T., M.T.',
@@ -49,7 +50,10 @@ describe('UpdateLecturerUseCase', () => {
     academicDegree: AcademicDegree.doctorate,
   })
 
-  let lecturerRepository: { update: ReturnType<typeof vi.fn> }
+  let lecturerRepository: {
+    update: ReturnType<typeof vi.fn>
+    getById: ReturnType<typeof vi.fn>
+  }
   let getRankByIdUseCase: { execute: ReturnType<typeof vi.fn> }
   let getFunctionalTitleByIdUseCase: { execute: ReturnType<typeof vi.fn> }
   let updateLecturerUseCase: UpdateLecturerUseCase
@@ -60,6 +64,7 @@ describe('UpdateLecturerUseCase', () => {
         {
           provide: LecturerRepository,
           useValue: {
+            getById: vi.fn().mockResolvedValue(AppResult.success(lecturer)),
             update: vi.fn().mockResolvedValue(AppResult.success(lecturer)),
           },
         },
@@ -237,5 +242,129 @@ describe('UpdateLecturerUseCase', () => {
     const result = await updateLecturerUseCase.execute(params)
 
     expect(result).toStrictEqual(AppResult.failed(e))
+  })
+
+  it('should return NotFoundException when lecturer does not exist', async () => {
+    const notFound = new NotFoundException('lecturer not found')
+    vi.spyOn(lecturerRepository, 'getById').mockResolvedValueOnce(
+      AppResult.failed(notFound),
+    )
+    const params = new UpdateLecturerParams({
+      id: 'missing-id',
+      name: lecturer.name,
+      displayName: lecturer.displayName,
+      programId: lecturer.programId,
+      employmentStatus: EmploymentStatus.contract,
+      academicDegree: AcademicDegree.doctorate,
+    })
+
+    const result = await updateLecturerUseCase.execute(params)
+
+    expect(lecturerRepository.update).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(AppResult.failed(notFound))
+  })
+
+  it('should fail with InvalidRequestException when internal lecturer has null programId and employmentStatus', async () => {
+    const params = new UpdateLecturerParams({
+      id: lecturer.id,
+      name: lecturer.name,
+      displayName: lecturer.displayName,
+      academicDegree: AcademicDegree.doctorate,
+    })
+
+    const result = await updateLecturerUseCase.execute(params)
+
+    expect(lecturerRepository.update).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(
+      AppResult.failed(
+        new InvalidRequestException([
+          new InvalidRequestError({
+            property: 'programId',
+            value: null,
+            constraints: ['programId is required for internal lecturer'],
+          }),
+          new InvalidRequestError({
+            property: 'employmentStatus',
+            value: null,
+            constraints: ['employmentStatus is required for internal lecturer'],
+          }),
+        ]),
+      ),
+    )
+  })
+
+  describe('when existing lecturer is a guest', () => {
+    const guest = new Lecturer({
+      type: LecturerType.guest,
+      id: 'guest-id',
+      name: 'Tamu',
+      displayName: 'Dr. Tamu, M.T.',
+      programId: null,
+      employmentStatus: null,
+      rankId: null,
+      functionalTitleId: null,
+      academicDegree: AcademicDegree.master,
+    })
+
+    beforeEach(() => {
+      vi.spyOn(lecturerRepository, 'getById').mockResolvedValue(
+        AppResult.success(guest),
+      )
+    })
+
+    it('should update guest lecturer without program, employment status, and rank', async () => {
+      const params = new UpdateLecturerParams({
+        id: guest.id,
+        name: 'Tamu Baru',
+        displayName: 'Dr. Tamu Baru, M.T.',
+        functionalTitleId: functionalTitle.id,
+        academicDegree: AcademicDegree.doctorate,
+      })
+
+      const result = await updateLecturerUseCase.execute(params)
+
+      expect(
+        getFunctionalTitleByIdUseCase.execute,
+      ).toHaveBeenCalledExactlyOnceWith(functionalTitle.id)
+      expect(lecturerRepository.update).toHaveBeenCalledExactlyOnceWith(params)
+      expect(result).toStrictEqual(AppResult.success(lecturer))
+    })
+
+    it('should fail with InvalidRequestException when guest lecturer has program, employment status, or rank', async () => {
+      const params = new UpdateLecturerParams({
+        id: guest.id,
+        name: guest.name,
+        displayName: guest.displayName,
+        programId: 'program-id',
+        employmentStatus: EmploymentStatus.asn,
+        rankId: asnRank.id,
+        academicDegree: AcademicDegree.master,
+      })
+
+      const result = await updateLecturerUseCase.execute(params)
+
+      expect(lecturerRepository.update).not.toHaveBeenCalled()
+      expect(result).toStrictEqual(
+        AppResult.failed(
+          new InvalidRequestException([
+            new InvalidRequestError({
+              property: 'programId',
+              value: 'program-id',
+              constraints: ['programId must be null for guest lecturer'],
+            }),
+            new InvalidRequestError({
+              property: 'employmentStatus',
+              value: EmploymentStatus.asn,
+              constraints: ['employmentStatus must be null for guest lecturer'],
+            }),
+            new InvalidRequestError({
+              property: 'rankId',
+              value: asnRank.id,
+              constraints: ['rankId must be null for guest lecturer'],
+            }),
+          ]),
+        ),
+      )
+    })
   })
 })

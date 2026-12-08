@@ -161,6 +161,7 @@ describe('CourseOfferingSchedule', () => {
       .post('/lecturers')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
+        type: 'internal',
         name: 'Budi Santoso',
         displayName: 'Dr. Budi Santoso',
         programId,
@@ -173,6 +174,7 @@ describe('CourseOfferingSchedule', () => {
       .post('/lecturers')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
+        type: 'internal',
         name: 'Siti Rahma',
         displayName: 'Siti Rahma, M.T.',
         programId,

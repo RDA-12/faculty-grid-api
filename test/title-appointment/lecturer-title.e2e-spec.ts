@@ -82,6 +82,7 @@ describe('LecturerTitle', () => {
       .post('/lecturers')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
+        type: 'internal',
         name: 'Budi Santoso',
         displayName: 'Dr. Budi Santoso',
         programId: program.id,
@@ -94,6 +95,7 @@ describe('LecturerTitle', () => {
       .post('/lecturers')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
+        type: 'internal',
         name: 'Siti Aminah',
         displayName: 'Dr. Siti Aminah',
         programId: program.id,
@@ -282,6 +284,41 @@ describe('LecturerTitle', () => {
       expect(response.statusCode).toBe(422)
       expect(response.body).toMatchObject({
         status: 422,
+      })
+    })
+
+    it('should return 422 when assigning a structural title to a guest lecturer', async () => {
+      const guestRes = await request(app.getHttpServer())
+        .post('/lecturers')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          type: 'guest',
+          name: 'Tamu Undangan',
+          displayName: 'Dr. Tamu Undangan',
+          academicDegree: 'doctorate',
+        })
+      expect(guestRes.statusCode).toBe(201)
+      const guestId = guestRes.body.data.id
+
+      const response = await request(app.getHttpServer())
+        .post('/lecturer-titles')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          lecturerId: guestId,
+          titleId: facultyTitle.id,
+          facultyId: faculty.id,
+          startDate: '2026-01-01',
+        })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body).toMatchObject({
+        status: 422,
+        errors: [
+          {
+            property: 'lecturerId',
+            value: guestId,
+          },
+        ],
       })
     })
 

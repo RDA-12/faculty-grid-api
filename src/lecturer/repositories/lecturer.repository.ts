@@ -55,6 +55,10 @@ export class LecturerRepository {
     const page = params?.page ?? 1
     const pageSize = params?.pageSize ?? 10
     const query = this.repository.createQueryBuilder('lecturers')
+    if (params?.type) {
+      this.logger.debug('filter lecturers by type')
+      query.andWhere('lecturers.type = :type', { type: params.type })
+    }
     if (params?.programId) {
       this.logger.debug('filter lecturers by programId')
       query.andWhere('lecturers.program_id = :programId', {

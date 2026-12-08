@@ -10,7 +10,7 @@ import {
   AcademicDegree,
   EmploymentStatus,
 } from '../../employment/entities/employment.entity.js'
-import { Lecturer } from '../entities/lecturer.entity.js'
+import { Lecturer, LecturerType } from '../entities/lecturer.entity.js'
 import { Rank, RankType } from '../../employment/entities/rank.entity.js'
 import { FunctionalTitle } from '../../employment/entities/functional-title.entity.js'
 import { LecturerRepository } from '../repositories/lecturer.repository.js'
@@ -39,6 +39,7 @@ describe('CreateLecturerUseCase', () => {
     name: 'Lektor',
   })
   const lecturer = new Lecturer({
+    type: LecturerType.internal,
     id: 'lecturer-id',
     name: 'Budi Santoso',
     displayName: 'Dr. Budi Santoso, S.T., M.T.',
@@ -89,6 +90,7 @@ describe('CreateLecturerUseCase', () => {
 
   it('should create ASN lecturer when rank type is asn', async () => {
     const params = new CreateLecturerParams({
+      type: LecturerType.internal,
       name: lecturer.name,
       displayName: lecturer.displayName,
       programId: lecturer.programId,
@@ -113,6 +115,7 @@ describe('CreateLecturerUseCase', () => {
 
   it('should fail with InvalidRequestException when ASN lecturer has null rankId', async () => {
     const params = new CreateLecturerParams({
+      type: LecturerType.internal,
       name: lecturer.name,
       displayName: lecturer.displayName,
       programId: lecturer.programId,
@@ -143,6 +146,7 @@ describe('CreateLecturerUseCase', () => {
       AppResult.success(militaryRank),
     )
     const params = new CreateLecturerParams({
+      type: LecturerType.internal,
       name: lecturer.name,
       displayName: lecturer.displayName,
       programId: lecturer.programId,
@@ -175,6 +179,7 @@ describe('CreateLecturerUseCase', () => {
       AppResult.success(militaryRank),
     )
     const params = new CreateLecturerParams({
+      type: LecturerType.internal,
       name: lecturer.name,
       displayName: lecturer.displayName,
       programId: lecturer.programId,
@@ -193,6 +198,7 @@ describe('CreateLecturerUseCase', () => {
 
   it('should fail with InvalidRequestException when military lecturer has null rankId', async () => {
     const params = new CreateLecturerParams({
+      type: LecturerType.internal,
       name: lecturer.name,
       displayName: lecturer.displayName,
       programId: lecturer.programId,
@@ -222,6 +228,7 @@ describe('CreateLecturerUseCase', () => {
 
   it('should fail with InvalidRequestException when military lecturer uses asn rank', async () => {
     const params = new CreateLecturerParams({
+      type: LecturerType.internal,
       name: lecturer.name,
       displayName: lecturer.displayName,
       programId: lecturer.programId,
@@ -251,6 +258,7 @@ describe('CreateLecturerUseCase', () => {
 
   it('should create contract lecturer with null rankId without checking rankRepository', async () => {
     const params = new CreateLecturerParams({
+      type: LecturerType.internal,
       name: lecturer.name,
       displayName: lecturer.displayName,
       programId: lecturer.programId,
@@ -272,6 +280,7 @@ describe('CreateLecturerUseCase', () => {
       AppResult.success(militaryRank),
     )
     const params = new CreateLecturerParams({
+      type: LecturerType.internal,
       name: lecturer.name,
       displayName: lecturer.displayName,
       programId: lecturer.programId,
@@ -296,6 +305,7 @@ describe('CreateLecturerUseCase', () => {
       AppResult.failed(notFound),
     )
     const params = new CreateLecturerParams({
+      type: LecturerType.internal,
       name: lecturer.name,
       displayName: lecturer.displayName,
       programId: lecturer.programId,
@@ -317,6 +327,7 @@ describe('CreateLecturerUseCase', () => {
       AppResult.failed(notFound),
     )
     const params = new CreateLecturerParams({
+      type: LecturerType.internal,
       name: lecturer.name,
       displayName: lecturer.displayName,
       programId: lecturer.programId,
@@ -338,6 +349,7 @@ describe('CreateLecturerUseCase', () => {
       AppResult.failed(e),
     )
     const params = new CreateLecturerParams({
+      type: LecturerType.internal,
       name: lecturer.name,
       displayName: lecturer.displayName,
       programId: lecturer.programId,
@@ -349,5 +361,94 @@ describe('CreateLecturerUseCase', () => {
     const result = await createLecturerUseCase.execute(params)
 
     expect(result).toStrictEqual(AppResult.failed(e))
+  })
+
+  it('should create guest lecturer without program, employment status, and rank', async () => {
+    const params = new CreateLecturerParams({
+      type: LecturerType.guest,
+      name: 'Tamu',
+      displayName: 'Dr. Tamu, M.T.',
+      functionalTitleId: functionalTitle.id,
+      academicDegree: AcademicDegree.doctorate,
+      createdBy: 'user-id',
+    })
+
+    const result = await createLecturerUseCase.execute(params)
+
+    expect(getRankByIdUseCase.execute).not.toHaveBeenCalled()
+    expect(
+      getFunctionalTitleByIdUseCase.execute,
+    ).toHaveBeenCalledExactlyOnceWith(functionalTitle.id)
+    expect(lecturerRepository.save).toHaveBeenCalledExactlyOnceWith(params)
+    expect(result).toStrictEqual(AppResult.success(lecturer))
+  })
+
+  it('should fail with InvalidRequestException when guest lecturer has program, employment status, or rank', async () => {
+    const params = new CreateLecturerParams({
+      type: LecturerType.guest,
+      name: 'Tamu',
+      displayName: 'Dr. Tamu, M.T.',
+      programId: 'program-id',
+      employmentStatus: EmploymentStatus.asn,
+      rankId: asnRank.id,
+      academicDegree: AcademicDegree.doctorate,
+      createdBy: 'user-id',
+    })
+
+    const result = await createLecturerUseCase.execute(params)
+
+    expect(getRankByIdUseCase.execute).not.toHaveBeenCalled()
+    expect(lecturerRepository.save).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(
+      AppResult.failed(
+        new InvalidRequestException([
+          new InvalidRequestError({
+            property: 'programId',
+            value: 'program-id',
+            constraints: ['programId must be null for guest lecturer'],
+          }),
+          new InvalidRequestError({
+            property: 'employmentStatus',
+            value: EmploymentStatus.asn,
+            constraints: ['employmentStatus must be null for guest lecturer'],
+          }),
+          new InvalidRequestError({
+            property: 'rankId',
+            value: asnRank.id,
+            constraints: ['rankId must be null for guest lecturer'],
+          }),
+        ]),
+      ),
+    )
+  })
+
+  it('should fail with InvalidRequestException when internal lecturer has no program or employment status', async () => {
+    const params = new CreateLecturerParams({
+      type: LecturerType.internal,
+      name: lecturer.name,
+      displayName: lecturer.displayName,
+      academicDegree: AcademicDegree.doctorate,
+      createdBy: 'user-id',
+    })
+
+    const result = await createLecturerUseCase.execute(params)
+
+    expect(lecturerRepository.save).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(
+      AppResult.failed(
+        new InvalidRequestException([
+          new InvalidRequestError({
+            property: 'programId',
+            value: null,
+            constraints: ['programId is required for internal lecturer'],
+          }),
+          new InvalidRequestError({
+            property: 'employmentStatus',
+            value: null,
+            constraints: ['employmentStatus is required for internal lecturer'],
+          }),
+        ]),
+      ),
+    )
   })
 })

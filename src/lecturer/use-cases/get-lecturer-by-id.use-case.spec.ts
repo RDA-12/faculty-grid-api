@@ -5,12 +5,13 @@ import {
   AcademicDegree,
   EmploymentStatus,
 } from '../../employment/entities/employment.entity.js'
-import { Lecturer } from '../entities/lecturer.entity.js'
+import { Lecturer, LecturerType } from '../entities/lecturer.entity.js'
 import { LecturerRepository } from '../repositories/lecturer.repository.js'
 import { GetLecturerByIdUseCase } from './get-lecturer-by-id.use-case.js'
 
 describe('GetLecturerByIdUseCase', () => {
   const lecturer = new Lecturer({
+    type: LecturerType.internal,
     id: 'id',
     name: 'Budi Santoso',
     displayName: 'Dr. Budi Santoso, S.T., M.T.',

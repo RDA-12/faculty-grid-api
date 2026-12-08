@@ -6,6 +6,7 @@ import { AppResult } from '../../common/app-result.js'
 import { TitleScope } from '../../organization/entities/title.entity.js'
 import type { GetTitleByIdUseCase } from '../../organization/user-cases/get-title-by-id.use-case.js'
 import type { GetLecturerByIdUseCase } from '../../lecturer/use-cases/get-lecturer-by-id.use-case.js'
+import { LecturerType } from '../../lecturer/entities/lecturer.entity.js'
 
 type LecturerTitleAssignmentParams = {
   lecturerId: string
@@ -17,7 +18,7 @@ type LecturerTitleAssignmentParams = {
 }
 
 /**
- * Validates lecturer existence, title existence, date ordering, and org-unit scope match
+ * Validates lecturer existence (guest lecturers can never hold a title), title existence, date ordering, and org-unit scope match
  */
 export async function validateLecturerTitleAssignment(
   params: LecturerTitleAssignmentParams,
@@ -39,6 +40,18 @@ export async function validateLecturerTitleAssignment(
   const lecturerResult = await getLecturerByIdUseCase.execute(params.lecturerId)
   if (lecturerResult.exception) {
     return AppResult.failed(lecturerResult.exception)
+  }
+
+  if (lecturerResult.data!.type === LecturerType.guest) {
+    return AppResult.failed(
+      new InvalidRequestException([
+        new InvalidRequestError({
+          property: 'lecturerId',
+          value: params.lecturerId,
+          constraints: ['guest lecturer cannot hold a structural title'],
+        }),
+      ]),
+    )
   }
 
   const titleResult = await getTitleByIdUseCase.execute(params.titleId)

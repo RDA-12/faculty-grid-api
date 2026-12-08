@@ -9,14 +9,14 @@ import type { Lecturer } from '../entities/lecturer.entity.js'
 import { LecturerRepository } from '../repositories/lecturer.repository.js'
 import { GetRankByIdUseCase } from '../../employment/use-cases/get-rank-by-id.use-case.js'
 import { GetFunctionalTitleByIdUseCase } from '../../employment/use-cases/get-functional-title-by-id.use-case.js'
-import { validateEmploymentReferences } from '../../employment/use-cases/employment-validation.helper.js'
+import { validateLecturerReferences } from './lecturer-validation.helper.js'
 
 type UpdateLecturerParamsArgs = {
   id: string
   name: string
   displayName: string
-  programId: string
-  employmentStatus: EmploymentStatus
+  programId?: string | null
+  employmentStatus?: EmploymentStatus | null
   rankId?: string | null
   functionalTitleId?: string | null
   academicDegree: AcademicDegree
@@ -30,8 +30,8 @@ export class UpdateLecturerParams {
     id,
     name,
     displayName,
-    programId,
-    employmentStatus,
+    programId = null,
+    employmentStatus = null,
     rankId = null,
     functionalTitleId = null,
     academicDegree,
@@ -39,8 +39,8 @@ export class UpdateLecturerParams {
     this.id = id
     this.name = name
     this.displayName = displayName
-    this.programId = programId
-    this.employmentStatus = employmentStatus
+    this.programId = programId ?? null
+    this.employmentStatus = employmentStatus ?? null
     this.rankId = rankId ?? null
     this.functionalTitleId = functionalTitleId ?? null
     this.academicDegree = academicDegree
@@ -49,8 +49,8 @@ export class UpdateLecturerParams {
   readonly id: string
   readonly name: string
   readonly displayName: string
-  readonly programId: string
-  readonly employmentStatus: EmploymentStatus
+  readonly programId: string | null
+  readonly employmentStatus: EmploymentStatus | null
   readonly rankId: string | null
   readonly functionalTitleId: string | null
   readonly academicDegree: AcademicDegree
@@ -75,9 +75,20 @@ export class UpdateLecturerUseCase implements PromiseUseCase<
   private readonly logger: Logger
 
   async execute(params: UpdateLecturerParams): Promise<AppResult<Lecturer>> {
+    const existing = await this.lecturerRepository.getById(params.id)
+    if (existing.exception) {
+      return AppResult.failed(existing.exception)
+    }
+
     this.logger.debug('validating lecturer references', { params })
-    const validation = await validateEmploymentReferences(
-      params,
+    const validation = await validateLecturerReferences(
+      {
+        type: existing.data!.type,
+        programId: params.programId,
+        employmentStatus: params.employmentStatus,
+        rankId: params.rankId,
+        functionalTitleId: params.functionalTitleId,
+      },
       this.getRankByIdUseCase,
       this.getFunctionalTitleByIdUseCase,
     )

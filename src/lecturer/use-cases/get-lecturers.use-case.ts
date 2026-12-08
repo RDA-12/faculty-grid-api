@@ -5,7 +5,7 @@ import type {
   AcademicDegree,
   EmploymentStatus,
 } from '../../employment/entities/employment.entity.js'
-import type { Lecturer } from '../entities/lecturer.entity.js'
+import type { Lecturer, LecturerType } from '../entities/lecturer.entity.js'
 import { LecturerRepository } from '../repositories/lecturer.repository.js'
 import type { AppResult } from '../../common/app-result.js'
 
@@ -13,6 +13,7 @@ export class GetLecturersParams extends Pagination {
   constructor({
     page,
     pageSize,
+    type,
     programId,
     employmentStatus,
     rankId,
@@ -21,6 +22,7 @@ export class GetLecturersParams extends Pagination {
     search,
   }: Partial<GetLecturersParams>) {
     super({ page, pageSize })
+    this.type = type
     this.programId = programId
     this.employmentStatus = employmentStatus
     this.rankId = rankId
@@ -29,6 +31,7 @@ export class GetLecturersParams extends Pagination {
     this.search = search
   }
 
+  readonly type?: LecturerType
   readonly programId?: string
   readonly employmentStatus?: EmploymentStatus
   readonly rankId?: string

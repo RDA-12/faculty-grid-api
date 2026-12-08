@@ -10,7 +10,7 @@ import {
   AcademicDegree,
   EmploymentStatus,
 } from '../../employment/entities/employment.entity.js'
-import { Lecturer } from '../entities/lecturer.entity.js'
+import { Lecturer, LecturerType } from '../entities/lecturer.entity.js'
 import { LecturerRepository } from '../repositories/lecturer.repository.js'
 import {
   GetLecturersParams,
@@ -20,6 +20,7 @@ import {
 describe('GetLecturersUseCase', () => {
   const lecturers = Array.from({ length: 5 }, (_, index) => {
     return new Lecturer({
+      type: LecturerType.internal,
       id: `${index}`,
       name: `Lecturer ${index}`,
       displayName: `Dr. Lecturer ${index}`,

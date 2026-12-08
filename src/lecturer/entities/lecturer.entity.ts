@@ -3,12 +3,21 @@ import type {
   EmploymentStatus,
 } from '../../employment/entities/employment.entity.js'
 
+/**
+ * Lecturer affiliation type: internal belongs to a program, guest has no affiliation
+ */
+export enum LecturerType {
+  internal = 'internal',
+  guest = 'guest',
+}
+
 type LecturerConstructor = {
   id: string
+  type: LecturerType
   name: string
   displayName: string
-  programId: string
-  employmentStatus: EmploymentStatus
+  programId: string | null
+  employmentStatus: EmploymentStatus | null
   rankId: string | null
   functionalTitleId: string | null
   academicDegree: AcademicDegree
@@ -20,6 +29,7 @@ type LecturerConstructor = {
 export class Lecturer {
   constructor({
     id,
+    type,
     name,
     displayName,
     programId,
@@ -29,6 +39,7 @@ export class Lecturer {
     academicDegree,
   }: LecturerConstructor) {
     this.id = id
+    this.type = type
     this.name = name
     this.displayName = displayName
     this.programId = programId
@@ -39,10 +50,11 @@ export class Lecturer {
   }
 
   readonly id: string
+  readonly type: LecturerType
   readonly name: string
   readonly displayName: string
-  readonly programId: string
-  readonly employmentStatus: EmploymentStatus
+  readonly programId: string | null
+  readonly employmentStatus: EmploymentStatus | null
   readonly rankId: string | null
   readonly functionalTitleId: string | null
   readonly academicDegree: AcademicDegree

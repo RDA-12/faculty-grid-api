@@ -5,17 +5,18 @@ import type {
   AcademicDegree,
   EmploymentStatus,
 } from '../../employment/entities/employment.entity.js'
-import type { Lecturer } from '../entities/lecturer.entity.js'
+import type { Lecturer, LecturerType } from '../entities/lecturer.entity.js'
 import { LecturerRepository } from '../repositories/lecturer.repository.js'
 import { GetRankByIdUseCase } from '../../employment/use-cases/get-rank-by-id.use-case.js'
 import { GetFunctionalTitleByIdUseCase } from '../../employment/use-cases/get-functional-title-by-id.use-case.js'
-import { validateEmploymentReferences } from '../../employment/use-cases/employment-validation.helper.js'
+import { validateLecturerReferences } from './lecturer-validation.helper.js'
 
 type CreateLecturerParamsArgs = {
+  type: LecturerType
   name: string
   displayName: string
-  programId: string
-  employmentStatus: EmploymentStatus
+  programId?: string | null
+  employmentStatus?: EmploymentStatus | null
   rankId?: string | null
   functionalTitleId?: string | null
   academicDegree: AcademicDegree
@@ -27,29 +28,32 @@ type CreateLecturerParamsArgs = {
  */
 export class CreateLecturerParams {
   constructor({
+    type,
     name,
     displayName,
-    programId,
-    employmentStatus,
+    programId = null,
+    employmentStatus = null,
     rankId = null,
     functionalTitleId = null,
     academicDegree,
     createdBy,
   }: CreateLecturerParamsArgs) {
+    this.type = type
     this.name = name
     this.displayName = displayName
-    this.programId = programId
-    this.employmentStatus = employmentStatus
+    this.programId = programId ?? null
+    this.employmentStatus = employmentStatus ?? null
     this.rankId = rankId ?? null
     this.functionalTitleId = functionalTitleId ?? null
     this.academicDegree = academicDegree
     this.createdBy = createdBy
   }
 
+  readonly type: LecturerType
   readonly name: string
   readonly displayName: string
-  readonly programId: string
-  readonly employmentStatus: EmploymentStatus
+  readonly programId: string | null
+  readonly employmentStatus: EmploymentStatus | null
   readonly rankId: string | null
   readonly functionalTitleId: string | null
   readonly academicDegree: AcademicDegree
@@ -76,7 +80,7 @@ export class CreateLecturerUseCase implements PromiseUseCase<
 
   async execute(params: CreateLecturerParams): Promise<AppResult<Lecturer>> {
     this.logger.debug('validating lecturer references', { params })
-    const validation = await validateEmploymentReferences(
+    const validation = await validateLecturerReferences(
       params,
       this.getRankByIdUseCase,
       this.getFunctionalTitleByIdUseCase,

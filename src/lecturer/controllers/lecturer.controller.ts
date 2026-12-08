@@ -68,7 +68,8 @@ export class LecturerController {
     description: 'Program, rank, or functional title cannot be found',
   })
   @ApiInvalidRequestResponse({
-    description: 'There are invalid data in the body',
+    description:
+      'There are invalid data in the body, or the fields violate the lecturer type rules (internal requires program and employment status; guest must have none of program, employment status, and rank)',
   })
   @RequiredPermisson(LecturerPolicy, 'create')
   @Post()
@@ -82,10 +83,11 @@ export class LecturerController {
     )
     const result = await this.createLecturerUseCase.execute(
       new CreateLecturerParams({
+        type: body.type,
         name: body.name,
         displayName: body.displayName,
-        programId: body.programId,
-        employmentStatus: body.employmentStatus,
+        programId: body.programId ?? null,
+        employmentStatus: body.employmentStatus ?? null,
         rankId: body.rankId ?? null,
         functionalTitleId: body.functionalTitleId ?? null,
         academicDegree: body.academicDegree,
@@ -186,8 +188,8 @@ export class LecturerController {
         id,
         name: body.name,
         displayName: body.displayName,
-        programId: body.programId,
-        employmentStatus: body.employmentStatus,
+        programId: body.programId ?? null,
+        employmentStatus: body.employmentStatus ?? null,
         rankId: body.rankId ?? null,
         functionalTitleId: body.functionalTitleId ?? null,
         academicDegree: body.academicDegree,

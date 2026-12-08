@@ -104,6 +104,7 @@ describe('Lecturer', () => {
 
     it('should return 201 for ASN lecturer with matching ASN rank', async () => {
       const payload = {
+        type: 'internal',
         name: 'Budi Santoso',
         displayName: 'Dr. Budi Santoso, S.T., M.T.',
         programId: program.id,
@@ -127,6 +128,7 @@ describe('Lecturer', () => {
 
     it('should return 201 for military lecturer with matching military rank', async () => {
       const payload = {
+        type: 'internal',
         name: 'Andi Wijaya',
         displayName: 'Mayor Inf. Andi Wijaya, M.T.',
         programId: program.id,
@@ -152,6 +154,7 @@ describe('Lecturer', () => {
 
     it('should return 201 for contract lecturer without rankId', async () => {
       const payload = {
+        type: 'internal',
         name: 'Siti Aminah',
         displayName: 'Siti Aminah, S.Kom.',
         programId: program.id,
@@ -177,6 +180,7 @@ describe('Lecturer', () => {
 
     it('should return 201 for contract lecturer with an existing rank', async () => {
       const payload = {
+        type: 'internal',
         name: 'Siti Aminah',
         displayName: 'Siti Aminah, M.Kom.',
         programId: program.id,
@@ -205,6 +209,7 @@ describe('Lecturer', () => {
         .post('/lecturers')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
+          type: 'internal',
           name: 'Siti Aminah',
           displayName: '',
           programId: program.id,
@@ -229,6 +234,7 @@ describe('Lecturer', () => {
         .post('/lecturers')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
+          type: 'internal',
           name: 'Budi Santoso',
           displayName: 'Dr. Budi Santoso',
           programId: program.id,
@@ -252,6 +258,7 @@ describe('Lecturer', () => {
         .post('/lecturers')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
+          type: 'internal',
           name: 'Budi Santoso',
           displayName: 'Dr. Budi Santoso',
           programId: program.id,
@@ -277,6 +284,7 @@ describe('Lecturer', () => {
         .post('/lecturers')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
+          type: 'internal',
           name: 'Siti Aminah',
           displayName: 'Siti Aminah, S.Kom.',
           programId: 'not-found',
@@ -295,6 +303,7 @@ describe('Lecturer', () => {
         .post('/lecturers')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
+          type: 'internal',
           name: 'Budi Santoso',
           displayName: 'Dr. Budi Santoso',
           programId: program.id,
@@ -314,6 +323,7 @@ describe('Lecturer', () => {
         .post('/lecturers')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
+          type: 'internal',
           name: 'Siti Aminah',
           displayName: 'Siti Aminah, S.Kom.',
           programId: program.id,
@@ -328,10 +338,126 @@ describe('Lecturer', () => {
       })
     })
 
+    it('should return 201 for guest lecturer without and with functionalTitleId', async () => {
+      const resWithoutTitle = await request(app.getHttpServer())
+        .post('/lecturers')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          type: 'guest',
+          name: 'Tamu Satu',
+          displayName: 'Dr. Tamu Satu',
+          academicDegree: 'doctorate',
+        })
+
+      expect(resWithoutTitle.statusCode).toBe(201)
+      expect(resWithoutTitle.body).toMatchObject({
+        status: 201,
+        data: {
+          type: 'guest',
+          name: 'Tamu Satu',
+          displayName: 'Dr. Tamu Satu',
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: 'doctorate',
+        },
+      })
+
+      const resWithTitle = await request(app.getHttpServer())
+        .post('/lecturers')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          type: 'guest',
+          name: 'Tamu Dua',
+          displayName: 'Dr. Tamu Dua',
+          functionalTitleId: functionalTitle.id,
+          academicDegree: 'master',
+        })
+
+      expect(resWithTitle.statusCode).toBe(201)
+      expect(resWithTitle.body).toMatchObject({
+        status: 201,
+        data: {
+          type: 'guest',
+          name: 'Tamu Dua',
+          displayName: 'Dr. Tamu Dua',
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: functionalTitle.id,
+          academicDegree: 'master',
+        },
+      })
+    })
+
+    it('should return 422 when guest lecturer includes programId, employmentStatus, or rankId', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/lecturers')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          type: 'guest',
+          name: 'Tamu Invalid',
+          displayName: 'Dr. Tamu Invalid',
+          programId: program.id,
+          employmentStatus: 'asn',
+          rankId: asnRank.id,
+          academicDegree: 'doctorate',
+        })
+
+      expect(response.statusCode).toBe(422)
+      expect(
+        response.body.errors.map((e: { property: string }) => e.property),
+      ).toEqual(
+        expect.arrayContaining(['programId', 'employmentStatus', 'rankId']),
+      )
+    })
+
+    it('should return 422 when type is missing', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/lecturers')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Budi Santoso',
+          displayName: 'Dr. Budi Santoso',
+          programId: program.id,
+          employmentStatus: 'contract',
+          academicDegree: 'doctorate',
+        })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body).toMatchObject({
+        status: 422,
+        errors: [
+          {
+            property: 'type',
+          },
+        ],
+      })
+    })
+
+    it('should return 422 when internal lecturer omits programId or employmentStatus', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/lecturers')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          type: 'internal',
+          name: 'Budi Santoso',
+          displayName: 'Dr. Budi Santoso',
+          academicDegree: 'doctorate',
+        })
+
+      expect(response.statusCode).toBe(422)
+      expect(
+        response.body.errors.map((e: { property: string }) => e.property),
+      ).toEqual(expect.arrayContaining(['programId', 'employmentStatus']))
+    })
+
     it('should return 401 when Auth header is missing', async () => {
       const response = await request(app.getHttpServer())
         .post('/lecturers')
         .send({
+          type: 'internal',
           name: 'Siti Aminah',
           displayName: 'Siti Aminah, S.Kom.',
           programId: program.id,
@@ -347,6 +473,7 @@ describe('Lecturer', () => {
         .post('/lecturers')
         .set('Authorization', 'Bearer invalid')
         .send({
+          type: 'internal',
           name: 'Siti Aminah',
           displayName: 'Siti Aminah, S.Kom.',
           programId: program.id,
@@ -367,6 +494,7 @@ describe('Lecturer', () => {
       )
       const payloads = [
         {
+          type: 'internal',
           name: 'Lecturer 0',
           displayName: 'Dr. Lecturer 0, S.T., M.T.',
           programId: program.id,
@@ -376,6 +504,7 @@ describe('Lecturer', () => {
           academicDegree: 'doctorate',
         },
         {
+          type: 'internal',
           name: 'Lecturer 1',
           displayName: 'Mayor Lecturer 1, M.T.',
           programId: otherProgram.id,
@@ -384,6 +513,7 @@ describe('Lecturer', () => {
           academicDegree: 'master',
         },
         {
+          type: 'internal',
           name: 'Lecturer 2',
           displayName: 'Lecturer 2, S.Kom.',
           programId: program.id,
@@ -471,6 +601,31 @@ describe('Lecturer', () => {
       expect(resSearchDisplayName.body.data).toStrictEqual([expected[1]])
     })
 
+    it('should filter lecturers by type (guest vs internal)', async () => {
+      const guestRes = await request(app.getHttpServer())
+        .post('/lecturers')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          type: 'guest',
+          name: 'Tamu Filter',
+          displayName: 'Dr. Tamu Filter',
+          academicDegree: 'doctorate',
+        })
+      expect(guestRes.statusCode).toBe(201)
+
+      const resGuest = await request(app.getHttpServer())
+        .get('/lecturers?type=guest')
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(resGuest.statusCode).toBe(200)
+      expect(resGuest.body.data).toStrictEqual([guestRes.body.data])
+
+      const resInternal = await request(app.getHttpServer())
+        .get('/lecturers?type=internal')
+        .set('Authorization', `Bearer ${accessToken}`)
+      expect(resInternal.statusCode).toBe(200)
+      expect(resInternal.body.data).toStrictEqual(expected)
+    })
+
     it('should return 401 when Auth header is missing', async () => {
       const response = await request(app.getHttpServer()).get('/lecturers')
 
@@ -497,6 +652,7 @@ describe('Lecturer', () => {
         .post('/lecturers')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
+          type: 'internal',
           name: 'Budi Santoso',
           displayName: 'Dr. Budi Santoso',
           programId: program.id,
@@ -556,6 +712,7 @@ describe('Lecturer', () => {
         .post('/lecturers')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
+          type: 'internal',
           name: 'Budi Santoso',
           displayName: 'Dr. Budi Santoso',
           programId: program.id,
@@ -642,6 +799,99 @@ describe('Lecturer', () => {
       expect(response.body).toMatchObject({ status: 404 })
     })
 
+    it('should return 200 when updating guest lecturer and keep type as guest', async () => {
+      const createGuest = await request(app.getHttpServer())
+        .post('/lecturers')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          type: 'guest',
+          name: 'Tamu Awal',
+          displayName: 'Dr. Tamu Awal',
+          academicDegree: 'master',
+        })
+      const guestId = createGuest.body.data.id
+
+      const response = await request(app.getHttpServer())
+        .put(`/lecturers/${guestId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Tamu Updated',
+          displayName: 'Dr. Tamu Updated, M.T.',
+          functionalTitleId: functionalTitle.id,
+          academicDegree: 'doctorate',
+        })
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body).toMatchObject({
+        status: 200,
+        data: {
+          id: guestId,
+          type: 'guest',
+          name: 'Tamu Updated',
+          displayName: 'Dr. Tamu Updated, M.T.',
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: functionalTitle.id,
+          academicDegree: 'doctorate',
+        },
+      })
+    })
+
+    it('should return 422 when updating guest lecturer with programId', async () => {
+      const createGuest = await request(app.getHttpServer())
+        .post('/lecturers')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          type: 'guest',
+          name: 'Tamu Awal',
+          displayName: 'Dr. Tamu Awal',
+          academicDegree: 'master',
+        })
+      const guestId = createGuest.body.data.id
+
+      const response = await request(app.getHttpServer())
+        .put(`/lecturers/${guestId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Tamu Updated',
+          displayName: 'Dr. Tamu Updated',
+          programId: program.id,
+          academicDegree: 'master',
+        })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body).toMatchObject({
+        status: 422,
+        errors: [
+          {
+            property: 'programId',
+            value: program.id,
+          },
+        ],
+      })
+    })
+
+    it('should ignore type in PUT body and keep internal lecturer type unchanged', async () => {
+      const response = await request(app.getHttpServer())
+        .put(`/lecturers/${createdLecturer.id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          type: 'guest',
+          name: 'Budi Santoso Updated',
+          displayName: 'Budi Santoso, M.T.',
+          programId: program.id,
+          employmentStatus: 'contract',
+          academicDegree: 'master',
+        })
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.data).toMatchObject({
+        id: createdLecturer.id,
+        type: 'internal',
+      })
+    })
+
     it('should return 401 when Auth header is missing', async () => {
       const response = await request(app.getHttpServer())
         .put(`/lecturers/${createdLecturer.id}`)
@@ -683,6 +933,7 @@ describe('Lecturer', () => {
         .post('/lecturers')
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
+          type: 'internal',
           name: 'Siti Aminah',
           displayName: 'Siti Aminah, S.Kom.',
           programId: program.id,

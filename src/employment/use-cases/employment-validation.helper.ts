@@ -9,7 +9,7 @@ import type { GetRankByIdUseCase } from './get-rank-by-id.use-case.js'
 import type { GetFunctionalTitleByIdUseCase } from './get-functional-title-by-id.use-case.js'
 
 type EmploymentReferenceParams = {
-  employmentStatus: EmploymentStatus
+  employmentStatus: EmploymentStatus | null
   rankId: string | null
   functionalTitleId: string | null
 }

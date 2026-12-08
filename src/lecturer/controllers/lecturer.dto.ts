@@ -10,7 +10,7 @@ import {
   AcademicDegree,
   EmploymentStatus,
 } from '../../employment/entities/employment.entity.js'
-import { Lecturer } from '../entities/lecturer.entity.js'
+import { Lecturer, LecturerType } from '../entities/lecturer.entity.js'
 import { PaginationQuery } from '../../common/pagination.js'
 
 export class CreateLecturerDTO {
@@ -19,6 +19,10 @@ export class CreateLecturerDTO {
       Object.assign(this, args)
     }
   }
+
+  @ApiProperty({ enum: LecturerType, example: LecturerType.internal })
+  @IsEnum(LecturerType)
+  type: LecturerType
 
   @ApiProperty({ example: 'Budi Santoso' })
   @IsString()
@@ -33,21 +37,44 @@ export class CreateLecturerDTO {
   @IsNotEmpty()
   displayName: string
 
-  @ApiProperty()
+  @ApiProperty({
+    type: 'string',
+    required: false,
+    nullable: true,
+    description:
+      'Required for internal lecturers; must be null or omitted for guest lecturers',
+  })
+  @ValidateIf(
+    (o: CreateLecturerDTO) =>
+      o.type === LecturerType.internal ||
+      (o.programId !== undefined && o.programId !== null),
+  )
   @IsString()
   @IsNotEmpty()
-  programId: string
+  programId?: string | null
 
-  @ApiProperty({ enum: EmploymentStatus, example: EmploymentStatus.asn })
+  @ApiProperty({
+    enum: EmploymentStatus,
+    example: EmploymentStatus.asn,
+    required: false,
+    nullable: true,
+    description:
+      'Required for internal lecturers; must be null or omitted for guest lecturers',
+  })
+  @ValidateIf(
+    (o: CreateLecturerDTO) =>
+      o.type === LecturerType.internal ||
+      (o.employmentStatus !== undefined && o.employmentStatus !== null),
+  )
   @IsEnum(EmploymentStatus)
-  employmentStatus: EmploymentStatus
+  employmentStatus?: EmploymentStatus | null
 
   @ApiProperty({
     type: 'string',
     required: false,
     nullable: true,
     description:
-      'Required when employmentStatus is asn or military (must match rank type); optional for contract',
+      'Required when employmentStatus is asn or military (must match rank type); optional for contract; must be null for guest lecturers',
   })
   @ValidateIf(
     (o: CreateLecturerDTO) =>
@@ -94,21 +121,36 @@ export class UpdateLecturerDTO {
   @IsNotEmpty()
   displayName: string
 
-  @ApiProperty()
+  @ApiProperty({
+    type: 'string',
+    required: false,
+    nullable: true,
+    description:
+      'Required for internal lecturers; must be null or omitted for guest lecturers (lecturer type cannot be changed)',
+  })
+  @IsOptional()
   @IsString()
   @IsNotEmpty()
-  programId: string
+  programId?: string | null
 
-  @ApiProperty({ enum: EmploymentStatus, example: EmploymentStatus.asn })
+  @ApiProperty({
+    enum: EmploymentStatus,
+    example: EmploymentStatus.asn,
+    required: false,
+    nullable: true,
+    description:
+      'Required for internal lecturers; must be null or omitted for guest lecturers (lecturer type cannot be changed)',
+  })
+  @IsOptional()
   @IsEnum(EmploymentStatus)
-  employmentStatus: EmploymentStatus
+  employmentStatus?: EmploymentStatus | null
 
   @ApiProperty({
     type: 'string',
     required: false,
     nullable: true,
     description:
-      'Required when employmentStatus is asn or military (must match rank type); optional for contract',
+      'Required when employmentStatus is asn or military (must match rank type); optional for contract; must be null for guest lecturers',
   })
   @ValidateIf(
     (o: UpdateLecturerDTO) =>
@@ -146,6 +188,10 @@ export class LecturerOut {
   @IsString()
   id: string
 
+  @ApiProperty({ enum: LecturerType, example: LecturerType.internal })
+  @IsEnum(LecturerType)
+  type: LecturerType
+
   @ApiProperty({ example: 'Budi Santoso' })
   @IsString()
   name: string
@@ -154,13 +200,19 @@ export class LecturerOut {
   @IsString()
   displayName: string
 
-  @ApiProperty()
+  @ApiProperty({ type: 'string', nullable: true })
   @IsString()
-  programId: string
+  @IsOptional()
+  programId: string | null
 
-  @ApiProperty({ enum: EmploymentStatus, example: EmploymentStatus.asn })
+  @ApiProperty({
+    enum: EmploymentStatus,
+    example: EmploymentStatus.asn,
+    nullable: true,
+  })
   @IsEnum(EmploymentStatus)
-  employmentStatus: EmploymentStatus
+  @IsOptional()
+  employmentStatus: EmploymentStatus | null
 
   @ApiProperty({
     type: 'string',
@@ -194,6 +246,16 @@ export class LecturersQuery extends PaginationQuery {
       Object.assign(this, args)
     }
   }
+
+  @ApiProperty({
+    description: 'Filter lecturers by type',
+    enum: LecturerType,
+    required: false,
+    example: LecturerType.guest,
+  })
+  @IsEnum(LecturerType)
+  @IsOptional()
+  type?: LecturerType
 
   @ApiProperty({
     description: 'Filter lecturers by program ID',
