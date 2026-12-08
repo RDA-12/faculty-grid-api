@@ -2,9 +2,21 @@ import { Injectable, Logger } from '@nestjs/common'
 import { DataSource } from 'typeorm'
 import { UnexpectedException } from '../../common/app-exception.js'
 import { AppResult } from '../../common/app-result.js'
+import {
+  AcademicDegree,
+  EmploymentStatus,
+} from '../../employment/entities/employment.entity.js'
 import { RankType } from '../../employment/entities/rank.entity.js'
 import { LecturerType } from '../../lecturer/entities/lecturer.entity.js'
 import { ProgramDegreeLevel } from '../../organization/entities/program.entity.js'
+import {
+  FacultyLecturerUsageItem,
+  GuestLecturerReport,
+  InternalLecturerReport,
+  LecturersByAcademicDegree,
+  LecturersByEmploymentStatus,
+  ProgramLecturerUsageItem,
+} from '../entities/lecturer-report.entity.js'
 import {
   FunctionalTitleReport,
   FunctionalTitleUsageItem,
@@ -65,6 +77,38 @@ type FunctionalTitleReportRow = {
   topStaffFunctionalTitles: FunctionalTitleUsageRow[] | string
 }
 
+type FacultyLecturerUsageRow = {
+  id: string
+  name: string
+  count: number
+}
+
+type ProgramLecturerUsageRow = {
+  id: string
+  name: string
+  degreeLevel: ProgramDegreeLevel
+  count: number
+}
+
+type InternalLecturerReportRow = {
+  total: number
+  asnCount: number
+  militaryCount: number
+  contractCount: number
+  bachelorCount: number
+  masterCount: number
+  doctorateCount: number
+  topFaculties: FacultyLecturerUsageRow[] | string
+  topPrograms: ProgramLecturerUsageRow[] | string
+}
+
+type GuestLecturerReportRow = {
+  total: number
+  bachelorCount: number
+  masterCount: number
+  doctorateCount: number
+}
+
 function parseJsonArray<T>(raw: T[] | string | null | undefined): T[] {
   return typeof raw === 'string' ? (JSON.parse(raw) as T[]) : (raw ?? [])
 }
@@ -92,6 +136,33 @@ function parseFunctionalTitleUsageRows(
       new FunctionalTitleUsageItem({
         id: item.id,
         name: item.name,
+        count: Number(item.count),
+      }),
+  )
+}
+
+function parseFacultyLecturerUsageRows(
+  raw: FacultyLecturerUsageRow[] | string | null | undefined,
+): FacultyLecturerUsageItem[] {
+  return parseJsonArray(raw).map(
+    (item) =>
+      new FacultyLecturerUsageItem({
+        id: item.id,
+        name: item.name,
+        count: Number(item.count),
+      }),
+  )
+}
+
+function parseProgramLecturerUsageRows(
+  raw: ProgramLecturerUsageRow[] | string | null | undefined,
+): ProgramLecturerUsageItem[] {
+  return parseJsonArray(raw).map(
+    (item) =>
+      new ProgramLecturerUsageItem({
+        id: item.id,
+        name: item.name,
+        degreeLevel: item.degreeLevel,
         count: Number(item.count),
       }),
   )
@@ -323,6 +394,146 @@ export class ReportRepository {
       return AppResult.success(report)
     } catch (error) {
       this.logger.error('failed to get functional title report', { error })
+      return AppResult.failed(new UnexpectedException(`${error as Error}`))
+    }
+  }
+
+  async getInternalLecturerReport(): Promise<
+    AppResult<InternalLecturerReport>
+  > {
+    try {
+      this.logger.debug('start getting internal lecturer report')
+      const rows = await this.dataSource.query<InternalLecturerReportRow[]>(
+        `SELECT
+          l."total",
+          l."asnCount",
+          l."militaryCount",
+          l."contractCount",
+          l."bachelorCount",
+          l."masterCount",
+          l."doctorateCount",
+          COALESCE(
+            (
+              SELECT json_agg(t ORDER BY t."count" DESC, t."name" ASC)
+              FROM (
+                SELECT
+                  f."id",
+                  f."name",
+                  COUNT(lec."id")::int AS "count"
+                FROM "faculties" f
+                INNER JOIN "programs" p
+                  ON p."faculty_id" = f."id" AND p."deleted_at" IS NULL
+                INNER JOIN "lecturers" lec
+                  ON lec."program_id" = p."id"
+                  AND lec."deleted_at" IS NULL
+                  AND lec."type" = $1
+                WHERE f."deleted_at" IS NULL
+                GROUP BY f."id", f."name"
+                ORDER BY COUNT(lec."id") DESC, f."name" ASC
+                LIMIT 3
+              ) t
+            ),
+            '[]'::json
+          ) AS "topFaculties",
+          COALESCE(
+            (
+              SELECT json_agg(t ORDER BY t."count" DESC, t."name" ASC, t."degreeLevel" ASC)
+              FROM (
+                SELECT
+                  p."id",
+                  p."name",
+                  p."degree_level" AS "degreeLevel",
+                  COUNT(lec."id")::int AS "count"
+                FROM "programs" p
+                INNER JOIN "lecturers" lec
+                  ON lec."program_id" = p."id"
+                  AND lec."deleted_at" IS NULL
+                  AND lec."type" = $1
+                WHERE p."deleted_at" IS NULL
+                GROUP BY p."id", p."name", p."degree_level"
+                ORDER BY COUNT(lec."id") DESC, p."name" ASC, p."degree_level" ASC
+                LIMIT 3
+              ) t
+            ),
+            '[]'::json
+          ) AS "topPrograms"
+        FROM (
+          SELECT
+            COUNT(*)::int AS "total",
+            COUNT(*) FILTER (WHERE "employment_status" = $2)::int AS "asnCount",
+            COUNT(*) FILTER (WHERE "employment_status" = $3)::int AS "militaryCount",
+            COUNT(*) FILTER (WHERE "employment_status" = $4)::int AS "contractCount",
+            COUNT(*) FILTER (WHERE "academic_degree" = $5)::int AS "bachelorCount",
+            COUNT(*) FILTER (WHERE "academic_degree" = $6)::int AS "masterCount",
+            COUNT(*) FILTER (WHERE "academic_degree" = $7)::int AS "doctorateCount"
+          FROM "lecturers"
+          WHERE "deleted_at" IS NULL AND "type" = $1
+        ) l`,
+        [
+          LecturerType.internal,
+          EmploymentStatus.asn,
+          EmploymentStatus.military,
+          EmploymentStatus.contract,
+          AcademicDegree.bachelor,
+          AcademicDegree.master,
+          AcademicDegree.doctorate,
+        ],
+      )
+      const row = rows[0]
+      const report = new InternalLecturerReport({
+        total: Number(row?.total ?? 0),
+        byEmploymentStatus: new LecturersByEmploymentStatus({
+          asn: Number(row?.asnCount ?? 0),
+          military: Number(row?.militaryCount ?? 0),
+          contract: Number(row?.contractCount ?? 0),
+        }),
+        byAcademicDegree: new LecturersByAcademicDegree({
+          bachelor: Number(row?.bachelorCount ?? 0),
+          master: Number(row?.masterCount ?? 0),
+          doctorate: Number(row?.doctorateCount ?? 0),
+        }),
+        topFaculties: parseFacultyLecturerUsageRows(row?.topFaculties),
+        topPrograms: parseProgramLecturerUsageRows(row?.topPrograms),
+      })
+      this.logger.debug('internal lecturer report obtained', { data: report })
+      return AppResult.success(report)
+    } catch (error) {
+      this.logger.error('failed to get internal lecturer report', { error })
+      return AppResult.failed(new UnexpectedException(`${error as Error}`))
+    }
+  }
+
+  async getGuestLecturerReport(): Promise<AppResult<GuestLecturerReport>> {
+    try {
+      this.logger.debug('start getting guest lecturer report')
+      const rows = await this.dataSource.query<GuestLecturerReportRow[]>(
+        `SELECT
+          COUNT(*)::int AS "total",
+          COUNT(*) FILTER (WHERE "academic_degree" = $2)::int AS "bachelorCount",
+          COUNT(*) FILTER (WHERE "academic_degree" = $3)::int AS "masterCount",
+          COUNT(*) FILTER (WHERE "academic_degree" = $4)::int AS "doctorateCount"
+        FROM "lecturers"
+        WHERE "deleted_at" IS NULL AND "type" = $1`,
+        [
+          LecturerType.guest,
+          AcademicDegree.bachelor,
+          AcademicDegree.master,
+          AcademicDegree.doctorate,
+        ],
+      )
+      const row = rows[0]
+      const report = new GuestLecturerReport({
+        total: Number(row?.total ?? 0),
+        byAcademicDegree: new LecturersByAcademicDegree({
+          bachelor: Number(row?.bachelorCount ?? 0),
+          master: Number(row?.masterCount ?? 0),
+          doctorate: Number(row?.doctorateCount ?? 0),
+        }),
+      })
+      this.logger.debug('guest lecturer report obtained', { data: report })
+      return AppResult.success(report)
+    } catch (error) {
+      this.logger.error('failed to get guest lecturer report', { error })
       return AppResult.failed(new UnexpectedException(`${error as Error}`))
     }
   }

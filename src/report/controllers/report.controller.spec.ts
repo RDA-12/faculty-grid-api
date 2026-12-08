@@ -2,12 +2,21 @@ import { Test } from '@nestjs/testing'
 import { AppException } from '../../common/app-exception.js'
 import { AppResult } from '../../common/app-result.js'
 import { RankType } from '../../employment/entities/rank.entity.js'
+import { ProgramDegreeLevel } from '../../organization/entities/program.entity.js'
 import { User } from '../../user/entities/user.entity.js'
 import { FacultyReport } from '../entities/faculty-report.entity.js'
 import {
   FunctionalTitleReport,
   FunctionalTitleUsageItem,
 } from '../entities/functional-title-report.entity.js'
+import {
+  FacultyLecturerUsageItem,
+  GuestLecturerReport,
+  InternalLecturerReport,
+  LecturersByAcademicDegree,
+  LecturersByEmploymentStatus,
+  ProgramLecturerUsageItem,
+} from '../entities/lecturer-report.entity.js'
 import {
   ProgramReport,
   ProgramsByDegreeLevel,
@@ -19,12 +28,16 @@ import {
 } from '../entities/rank-report.entity.js'
 import { GetFacultyReportUseCase } from '../use-cases/get-faculty-report.use-case.js'
 import { GetFunctionalTitleReportUseCase } from '../use-cases/get-functional-title-report.use-case.js'
+import { GetGuestLecturerReportUseCase } from '../use-cases/get-guest-lecturer-report.use-case.js'
+import { GetInternalLecturerReportUseCase } from '../use-cases/get-internal-lecturer-report.use-case.js'
 import { GetProgramReportUseCase } from '../use-cases/get-program-report.use-case.js'
 import { GetRankReportUseCase } from '../use-cases/get-rank-report.use-case.js'
 import { ReportController } from './report.controller.js'
 import {
   FacultyReportOut,
   FunctionalTitleReportOut,
+  GuestLecturerReportOut,
+  InternalLecturerReportOut,
   ProgramReportOut,
   RankReportOut,
 } from './report.dto.js'
@@ -96,11 +109,53 @@ describe('ReportController', () => {
   })
   const functionalTitleReportOut =
     FunctionalTitleReportOut.fromFunctionalTitleReport(functionalTitleReport)
+  const internalLecturerReport = new InternalLecturerReport({
+    total: 45,
+    byEmploymentStatus: new LecturersByEmploymentStatus({
+      asn: 20,
+      military: 10,
+      contract: 15,
+    }),
+    byAcademicDegree: new LecturersByAcademicDegree({
+      bachelor: 5,
+      master: 30,
+      doctorate: 10,
+    }),
+    topFaculties: [
+      new FacultyLecturerUsageItem({
+        id: 'fac-1',
+        name: 'Engineering',
+        count: 25,
+      }),
+    ],
+    topPrograms: [
+      new ProgramLecturerUsageItem({
+        id: 'prog-1',
+        name: 'Informatics',
+        degreeLevel: ProgramDegreeLevel.bachelor,
+        count: 12,
+      }),
+    ],
+  })
+  const internalLecturerReportOut =
+    InternalLecturerReportOut.fromInternalLecturerReport(internalLecturerReport)
+  const guestLecturerReport = new GuestLecturerReport({
+    total: 5,
+    byAcademicDegree: new LecturersByAcademicDegree({
+      bachelor: 0,
+      master: 2,
+      doctorate: 3,
+    }),
+  })
+  const guestLecturerReportOut =
+    GuestLecturerReportOut.fromGuestLecturerReport(guestLecturerReport)
 
   let getFacultyReportUseCase: { execute: ReturnType<typeof vi.fn> }
   let getProgramReportUseCase: { execute: ReturnType<typeof vi.fn> }
   let getRankReportUseCase: { execute: ReturnType<typeof vi.fn> }
   let getFunctionalTitleReportUseCase: { execute: ReturnType<typeof vi.fn> }
+  let getInternalLecturerReportUseCase: { execute: ReturnType<typeof vi.fn> }
+  let getGuestLecturerReportUseCase: { execute: ReturnType<typeof vi.fn> }
   let reportController: ReportController
 
   beforeEach(async () => {
@@ -135,6 +190,22 @@ describe('ReportController', () => {
               .mockResolvedValue(AppResult.success(functionalTitleReport)),
           },
         },
+        {
+          provide: GetInternalLecturerReportUseCase,
+          useValue: {
+            execute: vi
+              .fn()
+              .mockResolvedValue(AppResult.success(internalLecturerReport)),
+          },
+        },
+        {
+          provide: GetGuestLecturerReportUseCase,
+          useValue: {
+            execute: vi
+              .fn()
+              .mockResolvedValue(AppResult.success(guestLecturerReport)),
+          },
+        },
       ],
     }).compile()
 
@@ -144,6 +215,10 @@ describe('ReportController', () => {
     getFunctionalTitleReportUseCase = moduleRef.get(
       GetFunctionalTitleReportUseCase,
     )
+    getInternalLecturerReportUseCase = moduleRef.get(
+      GetInternalLecturerReportUseCase,
+    )
+    getGuestLecturerReportUseCase = moduleRef.get(GetGuestLecturerReportUseCase)
     reportController = moduleRef.get(ReportController)
   })
 
@@ -247,6 +322,57 @@ describe('ReportController', () => {
       ).mockResolvedValueOnce(AppResult.failed(e))
 
       const result = await reportController.getFunctionalTitleReport(user)
+
+      expect(result).toStrictEqual(AppResult.failed(e))
+    })
+  })
+
+  describe('getInternalLecturerReport', () => {
+    it('calls GetInternalLecturerReportUseCase once', async () => {
+      await reportController.getInternalLecturerReport(user)
+
+      expect(getInternalLecturerReportUseCase.execute).toHaveBeenCalledTimes(1)
+    })
+
+    it('should return InternalLecturerReportOut when GetInternalLecturerReportUseCase succeeds', async () => {
+      const result = await reportController.getInternalLecturerReport(user)
+
+      expect(result).toStrictEqual(AppResult.success(internalLecturerReportOut))
+    })
+
+    it('should return failed when GetInternalLecturerReportUseCase fails', async () => {
+      const e = AppException.test()
+      vi.spyOn(
+        getInternalLecturerReportUseCase,
+        'execute',
+      ).mockResolvedValueOnce(AppResult.failed(e))
+
+      const result = await reportController.getInternalLecturerReport(user)
+
+      expect(result).toStrictEqual(AppResult.failed(e))
+    })
+  })
+
+  describe('getGuestLecturerReport', () => {
+    it('calls GetGuestLecturerReportUseCase once', async () => {
+      await reportController.getGuestLecturerReport(user)
+
+      expect(getGuestLecturerReportUseCase.execute).toHaveBeenCalledTimes(1)
+    })
+
+    it('should return GuestLecturerReportOut when GetGuestLecturerReportUseCase succeeds', async () => {
+      const result = await reportController.getGuestLecturerReport(user)
+
+      expect(result).toStrictEqual(AppResult.success(guestLecturerReportOut))
+    })
+
+    it('should return failed when GetGuestLecturerReportUseCase fails', async () => {
+      const e = AppException.test()
+      vi.spyOn(getGuestLecturerReportUseCase, 'execute').mockResolvedValueOnce(
+        AppResult.failed(e),
+      )
+
+      const result = await reportController.getGuestLecturerReport(user)
 
       expect(result).toStrictEqual(AppResult.failed(e))
     })

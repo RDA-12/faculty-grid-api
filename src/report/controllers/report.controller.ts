@@ -6,11 +6,15 @@ import { AppResult } from '../../common/app-result.js'
 import { User } from '../../user/entities/user.entity.js'
 import { GetFacultyReportUseCase } from '../use-cases/get-faculty-report.use-case.js'
 import { GetFunctionalTitleReportUseCase } from '../use-cases/get-functional-title-report.use-case.js'
+import { GetGuestLecturerReportUseCase } from '../use-cases/get-guest-lecturer-report.use-case.js'
+import { GetInternalLecturerReportUseCase } from '../use-cases/get-internal-lecturer-report.use-case.js'
 import { GetProgramReportUseCase } from '../use-cases/get-program-report.use-case.js'
 import { GetRankReportUseCase } from '../use-cases/get-rank-report.use-case.js'
 import {
   FacultyReportOut,
   FunctionalTitleReportOut,
+  GuestLecturerReportOut,
+  InternalLecturerReportOut,
   ProgramReportOut,
   RankReportOut,
 } from './report.dto.js'
@@ -22,6 +26,8 @@ export class ReportController {
     private readonly getProgramReportUseCase: GetProgramReportUseCase,
     private readonly getRankReportUseCase: GetRankReportUseCase,
     private readonly getFunctionalTitleReportUseCase: GetFunctionalTitleReportUseCase,
+    private readonly getInternalLecturerReportUseCase: GetInternalLecturerReportUseCase,
+    private readonly getGuestLecturerReportUseCase: GetGuestLecturerReportUseCase,
   ) {
     this.logger = new Logger('ReportController')
   }
@@ -121,6 +127,60 @@ export class ReportController {
     this.logger.debug('functional title report obtained', { data: result.data })
     return AppResult.success(
       FunctionalTitleReportOut.fromFunctionalTitleReport(result.data!),
+    )
+  }
+
+  @ApiSuccessResponse({
+    status: 200,
+    description: 'Internal lecturer report obtained successfully',
+    model: InternalLecturerReportOut,
+  })
+  @Anyone()
+  @Get('lecturers/internal')
+  async getInternalLecturerReport(
+    @CurrentUser() _user: User,
+  ): Promise<AppResult<InternalLecturerReportOut>> {
+    this.logger.debug(
+      'delegating get internal lecturer report to GetInternalLecturerReportUseCase',
+    )
+    const result = await this.getInternalLecturerReportUseCase.execute()
+    if (result.exception) {
+      this.logger.debug('failed to get internal lecturer report', {
+        error: result.exception,
+      })
+      return AppResult.failed(result.exception)
+    }
+    this.logger.debug('internal lecturer report obtained', {
+      data: result.data,
+    })
+    return AppResult.success(
+      InternalLecturerReportOut.fromInternalLecturerReport(result.data!),
+    )
+  }
+
+  @ApiSuccessResponse({
+    status: 200,
+    description: 'Guest lecturer report obtained successfully',
+    model: GuestLecturerReportOut,
+  })
+  @Anyone()
+  @Get('lecturers/guest')
+  async getGuestLecturerReport(
+    @CurrentUser() _user: User,
+  ): Promise<AppResult<GuestLecturerReportOut>> {
+    this.logger.debug(
+      'delegating get guest lecturer report to GetGuestLecturerReportUseCase',
+    )
+    const result = await this.getGuestLecturerReportUseCase.execute()
+    if (result.exception) {
+      this.logger.debug('failed to get guest lecturer report', {
+        error: result.exception,
+      })
+      return AppResult.failed(result.exception)
+    }
+    this.logger.debug('guest lecturer report obtained', { data: result.data })
+    return AppResult.success(
+      GuestLecturerReportOut.fromGuestLecturerReport(result.data!),
     )
   }
 }

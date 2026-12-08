@@ -27,6 +27,14 @@ import {
   FunctionalTitleUsageItem,
 } from '../entities/functional-title-report.entity.js'
 import {
+  FacultyLecturerUsageItem,
+  GuestLecturerReport,
+  InternalLecturerReport,
+  LecturersByAcademicDegree,
+  LecturersByEmploymentStatus,
+  ProgramLecturerUsageItem,
+} from '../entities/lecturer-report.entity.js'
+import {
   ProgramReport,
   ProgramsByDegreeLevel,
 } from '../entities/program-report.entity.js'
@@ -1329,6 +1337,511 @@ describe('ReportRepository', () => {
                 count: 1,
               }),
             ],
+          }),
+        ),
+      )
+    })
+  })
+
+  describe('getInternalLecturerReport', () => {
+    it('should return zeros and empty top lists when tables are empty', async () => {
+      const result = await reportRepository.getInternalLecturerReport()
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new InternalLecturerReport({
+            total: 0,
+            byEmploymentStatus: new LecturersByEmploymentStatus({
+              asn: 0,
+              military: 0,
+              contract: 0,
+            }),
+            byAcademicDegree: new LecturersByAcademicDegree({
+              bachelor: 0,
+              master: 0,
+              doctorate: 0,
+            }),
+            topFaculties: [],
+            topPrograms: [],
+          }),
+        ),
+      )
+    })
+
+    it('should count internal lecturers by status and degree, and return top 3 faculties and programs omitting 0-count and guest lecturers', async () => {
+      const fac1 = new FacultyDBEntity()
+      fac1.name = 'Engineering'
+      fac1.createdBy = userDb.id
+      await dataSource.manager.save(fac1)
+
+      const fac2 = new FacultyDBEntity()
+      fac2.name = 'Science'
+      fac2.createdBy = userDb.id
+      await dataSource.manager.save(fac2)
+
+      const fac3 = new FacultyDBEntity()
+      fac3.name = 'Arts'
+      fac3.createdBy = userDb.id
+      await dataSource.manager.save(fac3)
+
+      const fac4 = new FacultyDBEntity()
+      fac4.name = 'Medicine'
+      fac4.createdBy = userDb.id
+      await dataSource.manager.save(fac4)
+
+      const facUnused = new FacultyDBEntity()
+      facUnused.name = 'Law'
+      facUnused.createdBy = userDb.id
+      await dataSource.manager.save(facUnused)
+
+      const prog1 = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Informatics',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: fac1.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const prog2 = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Mathematics',
+          degreeLevel: ProgramDegreeLevel.master,
+          facultyId: fac2.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const prog3 = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Design',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: fac3.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const prog4 = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Nursing',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: fac4.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const progUnused = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Civil Law',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: facUnused.id,
+          createdBy: userDb.id,
+        }),
+      )
+      expect(progUnused.id).toBeDefined()
+
+      // fac1/prog1: 3 internal (asn/master x2, military/doctorate x1)
+      // fac2/prog2: 2 internal (contract/master x1, contract/bachelor x1)
+      // fac3/prog3: 1 internal (asn/doctorate x1)
+      // fac4/prog4: 1 internal (contract/master x1)
+      // Tie on count=1 between Arts/Design and Medicine/Nursing -> Arts/Design wins alphabetically
+      // Plus 2 guest lecturers (must be excluded)
+      await dataSource.manager.save([
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L1',
+          displayName: 'L1',
+          programId: prog1.id,
+          employmentStatus: EmploymentStatus.asn,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L2',
+          displayName: 'L2',
+          programId: prog1.id,
+          employmentStatus: EmploymentStatus.asn,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L3',
+          displayName: 'L3',
+          programId: prog1.id,
+          employmentStatus: EmploymentStatus.military,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.doctorate,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L4',
+          displayName: 'L4',
+          programId: prog2.id,
+          employmentStatus: EmploymentStatus.contract,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L5',
+          displayName: 'L5',
+          programId: prog2.id,
+          employmentStatus: EmploymentStatus.contract,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.bachelor,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L6',
+          displayName: 'L6',
+          programId: prog3.id,
+          employmentStatus: EmploymentStatus.asn,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.doctorate,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'L7',
+          displayName: 'L7',
+          programId: prog4.id,
+          employmentStatus: EmploymentStatus.contract,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.guest,
+          name: 'G1',
+          displayName: 'G1',
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.doctorate,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.guest,
+          name: 'G2',
+          displayName: 'G2',
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.bachelor,
+          createdBy: userDb.id,
+        }),
+      ])
+
+      const result = await reportRepository.getInternalLecturerReport()
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new InternalLecturerReport({
+            total: 7,
+            byEmploymentStatus: new LecturersByEmploymentStatus({
+              asn: 3,
+              military: 1,
+              contract: 3,
+            }),
+            byAcademicDegree: new LecturersByAcademicDegree({
+              bachelor: 1,
+              master: 4,
+              doctorate: 2,
+            }),
+            topFaculties: [
+              new FacultyLecturerUsageItem({
+                id: fac1.id,
+                name: fac1.name,
+                count: 3,
+              }),
+              new FacultyLecturerUsageItem({
+                id: fac2.id,
+                name: fac2.name,
+                count: 2,
+              }),
+              new FacultyLecturerUsageItem({
+                id: fac3.id,
+                name: fac3.name,
+                count: 1,
+              }),
+            ],
+            topPrograms: [
+              new ProgramLecturerUsageItem({
+                id: prog1.id,
+                name: prog1.name,
+                degreeLevel: prog1.degreeLevel,
+                count: 3,
+              }),
+              new ProgramLecturerUsageItem({
+                id: prog2.id,
+                name: prog2.name,
+                degreeLevel: prog2.degreeLevel,
+                count: 2,
+              }),
+              new ProgramLecturerUsageItem({
+                id: prog3.id,
+                name: prog3.name,
+                degreeLevel: prog3.degreeLevel,
+                count: 1,
+              }),
+            ],
+          }),
+        ),
+      )
+    })
+
+    it('should exclude soft-deleted lecturers, programs, and faculties', async () => {
+      const facKeep = new FacultyDBEntity()
+      facKeep.name = 'Engineering'
+      facKeep.createdBy = userDb.id
+      await dataSource.manager.save(facKeep)
+
+      const facDelete = new FacultyDBEntity()
+      facDelete.name = 'Deleted Faculty'
+      facDelete.createdBy = userDb.id
+      await dataSource.manager.save(facDelete)
+
+      const progKeep = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Informatics',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: facKeep.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const progDelete = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Deleted Program',
+          degreeLevel: ProgramDegreeLevel.master,
+          facultyId: facKeep.id,
+          createdBy: userDb.id,
+        }),
+      )
+      const progUnderDeletedFac = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Under Deleted Faculty',
+          degreeLevel: ProgramDegreeLevel.doctorate,
+          facultyId: facDelete.id,
+          createdBy: userDb.id,
+        }),
+      )
+
+      await dataSource.manager.save(
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'Keep',
+          displayName: 'Keep',
+          programId: progKeep.id,
+          employmentStatus: EmploymentStatus.asn,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.doctorate,
+          createdBy: userDb.id,
+        }),
+      )
+      const lecDelete = await dataSource.manager.save(
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'Delete Me',
+          displayName: 'Delete Me',
+          programId: progKeep.id,
+          employmentStatus: EmploymentStatus.contract,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+      )
+      await dataSource.manager.save([
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'Under Deleted Prog',
+          displayName: 'Under Deleted Prog',
+          programId: progDelete.id,
+          employmentStatus: EmploymentStatus.military,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.bachelor,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'Under Deleted Fac',
+          displayName: 'Under Deleted Fac',
+          programId: progUnderDeletedFac.id,
+          employmentStatus: EmploymentStatus.military,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.bachelor,
+          createdBy: userDb.id,
+        }),
+      ])
+
+      await dataSource.manager.softRemove(lecDelete)
+      await dataSource.manager.softRemove(progDelete)
+      await dataSource.manager.softRemove(facDelete)
+
+      const result = await reportRepository.getInternalLecturerReport()
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new InternalLecturerReport({
+            total: 3,
+            byEmploymentStatus: new LecturersByEmploymentStatus({
+              asn: 1,
+              military: 2,
+              contract: 0,
+            }),
+            byAcademicDegree: new LecturersByAcademicDegree({
+              bachelor: 2,
+              master: 0,
+              doctorate: 1,
+            }),
+            topFaculties: [
+              new FacultyLecturerUsageItem({
+                id: facKeep.id,
+                name: facKeep.name,
+                count: 1,
+              }),
+            ],
+            topPrograms: [
+              new ProgramLecturerUsageItem({
+                id: progKeep.id,
+                name: progKeep.name,
+                degreeLevel: progKeep.degreeLevel,
+                count: 1,
+              }),
+              new ProgramLecturerUsageItem({
+                id: progUnderDeletedFac.id,
+                name: progUnderDeletedFac.name,
+                degreeLevel: progUnderDeletedFac.degreeLevel,
+                count: 1,
+              }),
+            ],
+          }),
+        ),
+      )
+    })
+  })
+
+  describe('getGuestLecturerReport', () => {
+    it('should return zeros when tables are empty', async () => {
+      const result = await reportRepository.getGuestLecturerReport()
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new GuestLecturerReport({
+            total: 0,
+            byAcademicDegree: new LecturersByAcademicDegree({
+              bachelor: 0,
+              master: 0,
+              doctorate: 0,
+            }),
+          }),
+        ),
+      )
+    })
+
+    it('should count active guest lecturers by academic degree excluding internal and soft-deleted lecturers', async () => {
+      const faculty = new FacultyDBEntity()
+      faculty.name = 'Engineering'
+      faculty.createdBy = userDb.id
+      await dataSource.manager.save(faculty)
+
+      const program = await dataSource.manager.save(
+        new ProgramDBEntity({
+          name: 'Informatics',
+          degreeLevel: ProgramDegreeLevel.bachelor,
+          facultyId: faculty.id,
+          createdBy: userDb.id,
+        }),
+      )
+
+      await dataSource.manager.save([
+        new LecturerDBEntity({
+          type: LecturerType.internal,
+          name: 'Internal',
+          displayName: 'Internal',
+          programId: program.id,
+          employmentStatus: EmploymentStatus.contract,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.bachelor,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.guest,
+          name: 'Guest Master',
+          displayName: 'Guest Master',
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.master,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.guest,
+          name: 'Guest Doc 1',
+          displayName: 'Guest Doc 1',
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.doctorate,
+          createdBy: userDb.id,
+        }),
+        new LecturerDBEntity({
+          type: LecturerType.guest,
+          name: 'Guest Doc 2',
+          displayName: 'Guest Doc 2',
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.doctorate,
+          createdBy: userDb.id,
+        }),
+      ])
+
+      const guestDelete = await dataSource.manager.save(
+        new LecturerDBEntity({
+          type: LecturerType.guest,
+          name: 'Guest Delete',
+          displayName: 'Guest Delete',
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.bachelor,
+          createdBy: userDb.id,
+        }),
+      )
+      await dataSource.manager.softRemove(guestDelete)
+
+      const result = await reportRepository.getGuestLecturerReport()
+
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new GuestLecturerReport({
+            total: 3,
+            byAcademicDegree: new LecturersByAcademicDegree({
+              bachelor: 0,
+              master: 1,
+              doctorate: 2,
+            }),
           }),
         ),
       )

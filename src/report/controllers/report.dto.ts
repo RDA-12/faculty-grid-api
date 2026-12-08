@@ -1,11 +1,20 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { IsEnum, IsInt, IsString } from 'class-validator'
 import { RankType } from '../../employment/entities/rank.entity.js'
+import { ProgramDegreeLevel } from '../../organization/entities/program.entity.js'
 import type {
   FunctionalTitleReport,
   FunctionalTitleUsageItem,
 } from '../entities/functional-title-report.entity.js'
 import type { FacultyReport } from '../entities/faculty-report.entity.js'
+import type {
+  FacultyLecturerUsageItem,
+  GuestLecturerReport,
+  InternalLecturerReport,
+  LecturersByAcademicDegree,
+  LecturersByEmploymentStatus,
+  ProgramLecturerUsageItem,
+} from '../entities/lecturer-report.entity.js'
 import type {
   ProgramReport,
   ProgramsByDegreeLevel,
@@ -243,6 +252,180 @@ export class FunctionalTitleReportOut {
       topStaffFunctionalTitles: report.topStaffFunctionalTitles.map((it) =>
         FunctionalTitleUsageItemOut.fromFunctionalTitleUsageItem(it),
       ),
+    })
+  }
+}
+
+export class LecturersByEmploymentStatusOut {
+  constructor(args?: Required<LecturersByEmploymentStatusOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty({ example: 20 })
+  @IsInt()
+  asn: number
+
+  @ApiProperty({ example: 10 })
+  @IsInt()
+  military: number
+
+  @ApiProperty({ example: 15 })
+  @IsInt()
+  contract: number
+
+  static fromLecturersByEmploymentStatus(
+    statuses: LecturersByEmploymentStatus,
+  ) {
+    return new LecturersByEmploymentStatusOut(statuses)
+  }
+}
+
+export class LecturersByAcademicDegreeOut {
+  constructor(args?: Required<LecturersByAcademicDegreeOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty({ example: 5 })
+  @IsInt()
+  bachelor: number
+
+  @ApiProperty({ example: 30 })
+  @IsInt()
+  master: number
+
+  @ApiProperty({ example: 10 })
+  @IsInt()
+  doctorate: number
+
+  static fromLecturersByAcademicDegree(degrees: LecturersByAcademicDegree) {
+    return new LecturersByAcademicDegreeOut(degrees)
+  }
+}
+
+export class FacultyLecturerUsageItemOut {
+  constructor(args?: Required<FacultyLecturerUsageItemOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty()
+  @IsString()
+  id: string
+
+  @ApiProperty({ example: 'Engineering' })
+  @IsString()
+  name: string
+
+  @ApiProperty({ example: 25 })
+  @IsInt()
+  count: number
+
+  static fromFacultyLecturerUsageItem(item: FacultyLecturerUsageItem) {
+    return new FacultyLecturerUsageItemOut(item)
+  }
+}
+
+export class ProgramLecturerUsageItemOut {
+  constructor(args?: Required<ProgramLecturerUsageItemOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty()
+  @IsString()
+  id: string
+
+  @ApiProperty({ example: 'Informatics' })
+  @IsString()
+  name: string
+
+  @ApiProperty({
+    enum: ProgramDegreeLevel,
+    example: ProgramDegreeLevel.bachelor,
+  })
+  @IsEnum(ProgramDegreeLevel)
+  degreeLevel: ProgramDegreeLevel
+
+  @ApiProperty({ example: 12 })
+  @IsInt()
+  count: number
+
+  static fromProgramLecturerUsageItem(item: ProgramLecturerUsageItem) {
+    return new ProgramLecturerUsageItemOut(item)
+  }
+}
+
+export class InternalLecturerReportOut {
+  constructor(args?: Required<InternalLecturerReportOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty({ example: 45 })
+  @IsInt()
+  total: number
+
+  @ApiProperty({ type: LecturersByEmploymentStatusOut })
+  byEmploymentStatus: LecturersByEmploymentStatusOut
+
+  @ApiProperty({ type: LecturersByAcademicDegreeOut })
+  byAcademicDegree: LecturersByAcademicDegreeOut
+
+  @ApiProperty({ type: FacultyLecturerUsageItemOut, isArray: true })
+  topFaculties: FacultyLecturerUsageItemOut[]
+
+  @ApiProperty({ type: ProgramLecturerUsageItemOut, isArray: true })
+  topPrograms: ProgramLecturerUsageItemOut[]
+
+  static fromInternalLecturerReport(report: InternalLecturerReport) {
+    return new InternalLecturerReportOut({
+      total: report.total,
+      byEmploymentStatus:
+        LecturersByEmploymentStatusOut.fromLecturersByEmploymentStatus(
+          report.byEmploymentStatus,
+        ),
+      byAcademicDegree:
+        LecturersByAcademicDegreeOut.fromLecturersByAcademicDegree(
+          report.byAcademicDegree,
+        ),
+      topFaculties: report.topFaculties.map((it) =>
+        FacultyLecturerUsageItemOut.fromFacultyLecturerUsageItem(it),
+      ),
+      topPrograms: report.topPrograms.map((it) =>
+        ProgramLecturerUsageItemOut.fromProgramLecturerUsageItem(it),
+      ),
+    })
+  }
+}
+
+export class GuestLecturerReportOut {
+  constructor(args?: Required<GuestLecturerReportOut>) {
+    if (args) {
+      Object.assign(this, args)
+    }
+  }
+
+  @ApiProperty({ example: 5 })
+  @IsInt()
+  total: number
+
+  @ApiProperty({ type: LecturersByAcademicDegreeOut })
+  byAcademicDegree: LecturersByAcademicDegreeOut
+
+  static fromGuestLecturerReport(report: GuestLecturerReport) {
+    return new GuestLecturerReportOut({
+      total: report.total,
+      byAcademicDegree:
+        LecturersByAcademicDegreeOut.fromLecturersByAcademicDegree(
+          report.byAcademicDegree,
+        ),
     })
   }
 }
