@@ -21,7 +21,7 @@ import { TermStatus } from '../../academic-calendar/entities/term.entity.js'
 import {
   AcademicDegree,
   EmploymentStatus,
-} from '../../lecturer/entities/lecturer.entity.js'
+} from '../../employment/entities/employment.entity.js'
 import { RoomType } from '../../facility/entities/room.entity.js'
 import { createTestDataSource } from '../../../test/common/database/test-database.js'
 import { CourseOfferingScheduleRepository } from './course-offering-schedule.repository.js'

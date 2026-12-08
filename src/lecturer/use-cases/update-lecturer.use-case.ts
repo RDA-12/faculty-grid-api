@@ -1,15 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common'
 import type { PromiseUseCase } from '../../common/base-use-case.js'
 import { AppResult } from '../../common/app-result.js'
-import {
+import type {
   AcademicDegree,
   EmploymentStatus,
-  type Lecturer,
-} from '../entities/lecturer.entity.js'
+} from '../../employment/entities/employment.entity.js'
+import type { Lecturer } from '../entities/lecturer.entity.js'
 import { LecturerRepository } from '../repositories/lecturer.repository.js'
-import { RankRepository } from '../repositories/rank.repository.js'
-import { FunctionalTitleRepository } from '../repositories/functional-title.repository.js'
-import { validateLecturerReferences } from './lecturer-validation.helper.js'
+import { GetRankByIdUseCase } from '../../employment/use-cases/get-rank-by-id.use-case.js'
+import { GetFunctionalTitleByIdUseCase } from '../../employment/use-cases/get-functional-title-by-id.use-case.js'
+import { validateEmploymentReferences } from '../../employment/use-cases/employment-validation.helper.js'
 
 type UpdateLecturerParamsArgs = {
   id: string
@@ -66,8 +66,8 @@ export class UpdateLecturerUseCase implements PromiseUseCase<
 > {
   constructor(
     private readonly lecturerRepository: LecturerRepository,
-    private readonly rankRepository: RankRepository,
-    private readonly functionalTitleRepository: FunctionalTitleRepository,
+    private readonly getRankByIdUseCase: GetRankByIdUseCase,
+    private readonly getFunctionalTitleByIdUseCase: GetFunctionalTitleByIdUseCase,
   ) {
     this.logger = new Logger('UpdateLecturerUseCase')
   }
@@ -76,10 +76,10 @@ export class UpdateLecturerUseCase implements PromiseUseCase<
 
   async execute(params: UpdateLecturerParams): Promise<AppResult<Lecturer>> {
     this.logger.debug('validating lecturer references', { params })
-    const validation = await validateLecturerReferences(
+    const validation = await validateEmploymentReferences(
       params,
-      this.rankRepository,
-      this.functionalTitleRepository,
+      this.getRankByIdUseCase,
+      this.getFunctionalTitleByIdUseCase,
     )
     if (validation.exception) {
       return AppResult.failed(validation.exception)

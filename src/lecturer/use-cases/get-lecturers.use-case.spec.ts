@@ -9,8 +9,8 @@ import {
 import {
   AcademicDegree,
   EmploymentStatus,
-  Lecturer,
-} from '../entities/lecturer.entity.js'
+} from '../../employment/entities/employment.entity.js'
+import { Lecturer } from '../entities/lecturer.entity.js'
 import { LecturerRepository } from '../repositories/lecturer.repository.js'
 import {
   GetLecturersParams,

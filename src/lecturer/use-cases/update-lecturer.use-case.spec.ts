@@ -9,13 +9,13 @@ import {
 import {
   AcademicDegree,
   EmploymentStatus,
-  Lecturer,
-} from '../entities/lecturer.entity.js'
-import { Rank, RankType } from '../entities/rank.entity.js'
-import { FunctionalTitle } from '../entities/functional-title.entity.js'
+} from '../../employment/entities/employment.entity.js'
+import { Lecturer } from '../entities/lecturer.entity.js'
+import { Rank, RankType } from '../../employment/entities/rank.entity.js'
+import { FunctionalTitle } from '../../employment/entities/functional-title.entity.js'
 import { LecturerRepository } from '../repositories/lecturer.repository.js'
-import { RankRepository } from '../repositories/rank.repository.js'
-import { FunctionalTitleRepository } from '../repositories/functional-title.repository.js'
+import { GetRankByIdUseCase } from '../../employment/use-cases/get-rank-by-id.use-case.js'
+import { GetFunctionalTitleByIdUseCase } from '../../employment/use-cases/get-functional-title-by-id.use-case.js'
 import {
   UpdateLecturerParams,
   UpdateLecturerUseCase,
@@ -50,8 +50,8 @@ describe('UpdateLecturerUseCase', () => {
   })
 
   let lecturerRepository: { update: ReturnType<typeof vi.fn> }
-  let rankRepository: { getById: ReturnType<typeof vi.fn> }
-  let functionalTitleRepository: { getById: ReturnType<typeof vi.fn> }
+  let getRankByIdUseCase: { execute: ReturnType<typeof vi.fn> }
+  let getFunctionalTitleByIdUseCase: { execute: ReturnType<typeof vi.fn> }
   let updateLecturerUseCase: UpdateLecturerUseCase
 
   beforeEach(async () => {
@@ -64,15 +64,15 @@ describe('UpdateLecturerUseCase', () => {
           },
         },
         {
-          provide: RankRepository,
+          provide: GetRankByIdUseCase,
           useValue: {
-            getById: vi.fn().mockResolvedValue(AppResult.success(asnRank)),
+            execute: vi.fn().mockResolvedValue(AppResult.success(asnRank)),
           },
         },
         {
-          provide: FunctionalTitleRepository,
+          provide: GetFunctionalTitleByIdUseCase,
           useValue: {
-            getById: vi
+            execute: vi
               .fn()
               .mockResolvedValue(AppResult.success(functionalTitle)),
           },
@@ -82,8 +82,8 @@ describe('UpdateLecturerUseCase', () => {
     }).compile()
 
     lecturerRepository = moduleRef.get(LecturerRepository)
-    rankRepository = moduleRef.get(RankRepository)
-    functionalTitleRepository = moduleRef.get(FunctionalTitleRepository)
+    getRankByIdUseCase = moduleRef.get(GetRankByIdUseCase)
+    getFunctionalTitleByIdUseCase = moduleRef.get(GetFunctionalTitleByIdUseCase)
     updateLecturerUseCase = moduleRef.get(UpdateLecturerUseCase)
   })
 
@@ -162,7 +162,7 @@ describe('UpdateLecturerUseCase', () => {
   })
 
   it('should update military lecturer when rank type is military', async () => {
-    vi.spyOn(rankRepository, 'getById').mockResolvedValueOnce(
+    vi.spyOn(getRankByIdUseCase, 'execute').mockResolvedValueOnce(
       AppResult.success(militaryRank),
     )
     const params = new UpdateLecturerParams({
@@ -194,14 +194,14 @@ describe('UpdateLecturerUseCase', () => {
 
     const result = await updateLecturerUseCase.execute(params)
 
-    expect(rankRepository.getById).not.toHaveBeenCalled()
+    expect(getRankByIdUseCase.execute).not.toHaveBeenCalled()
     expect(lecturerRepository.update).toHaveBeenCalledExactlyOnceWith(params)
     expect(result).toStrictEqual(AppResult.success(lecturer))
   })
 
   it('should propagate NotFoundException when functionalTitleId does not exist', async () => {
     const notFound = new NotFoundException('functional title not found')
-    vi.spyOn(functionalTitleRepository, 'getById').mockResolvedValueOnce(
+    vi.spyOn(getFunctionalTitleByIdUseCase, 'execute').mockResolvedValueOnce(
       AppResult.failed(notFound),
     )
     const params = new UpdateLecturerParams({

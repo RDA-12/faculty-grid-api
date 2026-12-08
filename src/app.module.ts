@@ -6,6 +6,7 @@ import { ConfigModule } from '@nestjs/config'
 import { appConfig } from './common/config.js'
 import { AuthzModule } from './authz/authz.module.js'
 import { OrganizationModule } from './organization/organization.module.js'
+import { EmploymentModule } from './employment/employment.module.js'
 import { LecturerModule } from './lecturer/lecturer.module.js'
 import { TitleAppointmentModule } from './title-appointment/title-appointment.module.js'
 import { CourseModule } from './course/course.module.js'
@@ -26,6 +27,7 @@ import { CourseOfferingModule } from './course-offering/course-offering.module.j
     }),
     AuthzModule,
     OrganizationModule,
+    EmploymentModule,
     LecturerModule,
     TitleAppointmentModule,
     CourseModule,

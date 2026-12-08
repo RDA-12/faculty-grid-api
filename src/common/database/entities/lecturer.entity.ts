@@ -3,8 +3,8 @@ import { AutoIdTimestampCreatedBy } from './common.entity.js'
 import {
   AcademicDegree,
   EmploymentStatus,
-  Lecturer,
-} from '../../../lecturer/entities/lecturer.entity.js'
+} from '../../../employment/entities/employment.entity.js'
+import { Lecturer } from '../../../lecturer/entities/lecturer.entity.js'
 import { ProgramDBEntity } from './program.entity.js'
 import { RankDBEntity } from './rank.entity.js'
 import { FunctionalTitleDBEntity } from './functional-title.entity.js'

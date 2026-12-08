@@ -1,11 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common'
 import type { PromiseUseCase } from '../../common/base-use-case.js'
 import { PaginatedResult, Pagination } from '../../common/pagination.js'
-import {
+import type {
   AcademicDegree,
   EmploymentStatus,
-  type Lecturer,
-} from '../entities/lecturer.entity.js'
+} from '../../employment/entities/employment.entity.js'
+import type { Lecturer } from '../entities/lecturer.entity.js'
 import { LecturerRepository } from '../repositories/lecturer.repository.js'
 import type { AppResult } from '../../common/app-result.js'
 

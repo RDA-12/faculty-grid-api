@@ -1,7 +1,7 @@
 import { Column, Entity, Index } from 'typeorm'
 import { AutoIdTimestampCreatedBy } from './common.entity.js'
-import { FunctionalTitle } from '../../../lecturer/entities/functional-title.entity.js'
-import type { CreateFunctionalTitleParams } from '../../../lecturer/use-cases/create-functional-title.use-case.js'
+import { FunctionalTitle } from '../../../employment/entities/functional-title.entity.js'
+import type { CreateFunctionalTitleParams } from '../../../employment/use-cases/create-functional-title.use-case.js'
 
 @Entity('functional_titles')
 @Index('UQ_functional_titles_name_active', ['name'], {

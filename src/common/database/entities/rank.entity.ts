@@ -1,7 +1,7 @@
 import { Column, Entity, Index } from 'typeorm'
 import { AutoIdTimestampCreatedBy } from './common.entity.js'
-import { Rank, RankType } from '../../../lecturer/entities/rank.entity.js'
-import type { CreateRankParams } from '../../../lecturer/use-cases/create-rank.use-case.js'
+import { Rank, RankType } from '../../../employment/entities/rank.entity.js'
+import type { CreateRankParams } from '../../../employment/use-cases/create-rank.use-case.js'
 
 @Entity('ranks')
 @Index('UQ_ranks_name_type_active', ['name', 'type'], {

@@ -7,12 +7,12 @@ import { RankDBEntity } from '../../common/database/entities/rank.entity.js'
 import { FunctionalTitleDBEntity } from '../../common/database/entities/functional-title.entity.js'
 import { LecturerDBEntity } from '../../common/database/entities/lecturer.entity.js'
 import { ProgramDegreeLevel } from '../../organization/entities/program.entity.js'
-import { RankType } from '../entities/rank.entity.js'
+import { RankType } from '../../employment/entities/rank.entity.js'
 import {
   AcademicDegree,
   EmploymentStatus,
-  Lecturer,
-} from '../entities/lecturer.entity.js'
+} from '../../employment/entities/employment.entity.js'
+import { Lecturer } from '../entities/lecturer.entity.js'
 import { createTestDataSource } from '../../../test/common/database/test-database.js'
 import { LecturerRepository } from './lecturer.repository.js'
 import { CreateLecturerParams } from '../use-cases/create-lecturer.use-case.js'

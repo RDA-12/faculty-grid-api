@@ -11,8 +11,8 @@ import { GetTitleByIdUseCase } from '../../organization/user-cases/get-title-by-
 import {
   AcademicDegree,
   EmploymentStatus,
-  Lecturer,
-} from '../../lecturer/entities/lecturer.entity.js'
+} from '../../employment/entities/employment.entity.js'
+import { Lecturer } from '../../lecturer/entities/lecturer.entity.js'
 import { LecturerTitle } from '../entities/lecturer-title.entity.js'
 import { GetLecturerByIdUseCase } from '../../lecturer/use-cases/get-lecturer-by-id.use-case.js'
 import { LecturerTitleRepository } from '../repositories/lecturer-title.repository.js'

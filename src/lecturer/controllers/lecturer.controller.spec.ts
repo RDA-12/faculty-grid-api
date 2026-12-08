@@ -4,8 +4,8 @@ import { User } from '../../user/entities/user.entity.js'
 import {
   AcademicDegree,
   EmploymentStatus,
-  Lecturer,
-} from '../entities/lecturer.entity.js'
+} from '../../employment/entities/employment.entity.js'
+import { Lecturer } from '../entities/lecturer.entity.js'
 import { LecturerController } from './lecturer.controller.js'
 import {
   CreateLecturerDTO,

@@ -3,24 +3,24 @@ import {
   InvalidRequestException,
 } from '../../common/app-exception.js'
 import { AppResult } from '../../common/app-result.js'
-import { EmploymentStatus } from '../entities/lecturer.entity.js'
+import { EmploymentStatus } from '../entities/employment.entity.js'
 import { RankType } from '../entities/rank.entity.js'
-import type { RankRepository } from '../repositories/rank.repository.js'
-import type { FunctionalTitleRepository } from '../repositories/functional-title.repository.js'
+import type { GetRankByIdUseCase } from './get-rank-by-id.use-case.js'
+import type { GetFunctionalTitleByIdUseCase } from './get-functional-title-by-id.use-case.js'
 
-type LecturerReferenceParams = {
+type EmploymentReferenceParams = {
   employmentStatus: EmploymentStatus
   rankId: string | null
   functionalTitleId: string | null
 }
 
 /**
- * Validates lecturer rank and functional title constraints against employmentStatus
+ * Validates rank and functional title constraints against employmentStatus
  */
-export async function validateLecturerReferences(
-  params: LecturerReferenceParams,
-  rankRepository: RankRepository,
-  functionalTitleRepository: FunctionalTitleRepository,
+export async function validateEmploymentReferences(
+  params: EmploymentReferenceParams,
+  getRankByIdUseCase: GetRankByIdUseCase,
+  getFunctionalTitleByIdUseCase: GetFunctionalTitleByIdUseCase,
 ): Promise<AppResult<null>> {
   const requiresRank =
     params.employmentStatus === EmploymentStatus.asn ||
@@ -41,7 +41,7 @@ export async function validateLecturerReferences(
   }
 
   if (params.rankId) {
-    const rankResult = await rankRepository.getById(params.rankId)
+    const rankResult = await getRankByIdUseCase.execute(params.rankId)
     if (rankResult.exception) {
       return AppResult.failed(rankResult.exception)
     }
@@ -69,7 +69,7 @@ export async function validateLecturerReferences(
   }
 
   if (params.functionalTitleId) {
-    const functionalTitleResult = await functionalTitleRepository.getById(
+    const functionalTitleResult = await getFunctionalTitleByIdUseCase.execute(
       params.functionalTitleId,
     )
     if (functionalTitleResult.exception) {

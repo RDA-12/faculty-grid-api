@@ -4,8 +4,8 @@ import { AppResult } from '../../common/app-result.js'
 import {
   AcademicDegree,
   EmploymentStatus,
-  Lecturer,
-} from '../entities/lecturer.entity.js'
+} from '../../employment/entities/employment.entity.js'
+import { Lecturer } from '../entities/lecturer.entity.js'
 import { LecturerRepository } from '../repositories/lecturer.repository.js'
 import { GetLecturerByIdUseCase } from './get-lecturer-by-id.use-case.js'
 

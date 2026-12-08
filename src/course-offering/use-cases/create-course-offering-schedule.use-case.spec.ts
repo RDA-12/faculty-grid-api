@@ -15,8 +15,8 @@ import { GetTermByIdUseCase } from '../../academic-calendar/use-cases/get-term-b
 import {
   AcademicDegree,
   EmploymentStatus,
-  Lecturer,
-} from '../../lecturer/entities/lecturer.entity.js'
+} from '../../employment/entities/employment.entity.js'
+import { Lecturer } from '../../lecturer/entities/lecturer.entity.js'
 import { GetLecturerByIdUseCase } from '../../lecturer/use-cases/get-lecturer-by-id.use-case.js'
 import { Room, RoomType } from '../../facility/entities/room.entity.js'
 import { GetRoomByIdUseCase } from '../../facility/use-cases/get-room-by-id.use-case.js'

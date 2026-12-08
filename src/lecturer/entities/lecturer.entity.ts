@@ -1,14 +1,7 @@
-export enum EmploymentStatus {
-  asn = 'asn',
-  military = 'military',
-  contract = 'contract',
-}
-
-export enum AcademicDegree {
-  bachelor = 'bachelor',
-  master = 'master',
-  doctorate = 'doctorate',
-}
+import type {
+  AcademicDegree,
+  EmploymentStatus,
+} from '../../employment/entities/employment.entity.js'
 
 type LecturerConstructor = {
   id: string
