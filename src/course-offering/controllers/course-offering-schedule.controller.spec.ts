@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing'
 import { ConfigService } from '@nestjs/config'
-import { User } from '../../user/entities/user.entity.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
 import {
   CourseOfferingSchedule,
   CourseOfferingScheduleLecturer,
@@ -27,16 +28,20 @@ import {
   UpdateCourseOfferingScheduleParams,
   UpdateCourseOfferingScheduleUseCase,
 } from '../use-cases/update-course-offering-schedule.use-case.js'
-import { DeleteCourseOfferingScheduleUseCase } from '../use-cases/delete-course-offering-schedule.use-case.js'
+import {
+  DeleteCourseOfferingScheduleParams,
+  DeleteCourseOfferingScheduleUseCase,
+} from '../use-cases/delete-course-offering-schedule.use-case.js'
 import { AppResult } from '../../common/app-result.js'
 import { AppException } from '../../common/app-exception.js'
 import { PaginatedResult, PaginationResult } from '../../common/pagination.js'
 
 describe('CourseOfferingScheduleController', () => {
-  const user = new User({
+  const user = new AuthzUser({
     id: 'user-id',
     name: 'Admin',
     email: 'admin@example.com',
+    roles: [new UserRole({ role: Role.admin })],
   })
   const schedule = new CourseOfferingSchedule({
     id: 'schedule-id',
@@ -157,6 +162,7 @@ describe('CourseOfferingScheduleController', () => {
           lecturerId: body.lecturerId,
           roomId: body.roomId,
           createdBy: user.id,
+          actor: user,
         }),
       )
       expect(result).toStrictEqual(AppResult.success(scheduleOut))
@@ -197,6 +203,7 @@ describe('CourseOfferingScheduleController', () => {
           lecturerId: body.lecturerId,
           roomId: null,
           createdBy: user.id,
+          actor: user,
         }),
       )
       expect(result).toStrictEqual(
@@ -324,6 +331,7 @@ describe('CourseOfferingScheduleController', () => {
           endTime: body.endTime,
           lecturerId: body.lecturerId,
           roomId: null,
+          actor: user,
         }),
       )
       expect(result).toStrictEqual(AppResult.success(scheduleOut))
@@ -357,7 +365,12 @@ describe('CourseOfferingScheduleController', () => {
         schedule.id,
       )
 
-      expect(deleteUseCase.execute).toHaveBeenCalledExactlyOnceWith(schedule.id)
+      expect(deleteUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+        new DeleteCourseOfferingScheduleParams({
+          id: schedule.id,
+          actor: user,
+        }),
+      )
       expect(result).toBeUndefined()
     })
 

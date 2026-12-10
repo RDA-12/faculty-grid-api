@@ -8,6 +8,7 @@ import { TermStatus } from '../../academic-calendar/entities/term.entity.js'
 import type { GetTermByIdUseCase } from '../../academic-calendar/use-cases/get-term-by-id.use-case.js'
 import type { GetLecturerByIdUseCase } from '../../lecturer/use-cases/get-lecturer-by-id.use-case.js'
 import type { GetRoomByIdUseCase } from '../../facility/use-cases/get-room-by-id.use-case.js'
+import type { CourseOffering } from '../entities/course-offering.entity.js'
 import type { GetCourseOfferingByIdUseCase } from './get-course-offering-by-id.use-case.js'
 
 /**
@@ -24,7 +25,7 @@ export async function validateCourseOfferingScheduleReferences(
   getTermByIdUseCase: GetTermByIdUseCase,
   getLecturerByIdUseCase: GetLecturerByIdUseCase,
   getRoomByIdUseCase: GetRoomByIdUseCase,
-): Promise<AppResult<null>> {
+): Promise<AppResult<CourseOffering>> {
   const offeringResult = await getCourseOfferingByIdUseCase.execute(
     params.courseOfferingId,
   )
@@ -74,5 +75,5 @@ export async function validateCourseOfferingScheduleReferences(
     }
   }
 
-  return AppResult.success(null)
+  return AppResult.success(offeringResult.data!)
 }

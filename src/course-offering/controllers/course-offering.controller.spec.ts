@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing'
 import { ConfigService } from '@nestjs/config'
-import { User } from '../../user/entities/user.entity.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
 import {
   CourseOffering,
   CourseOfferingCourse,
@@ -25,16 +26,20 @@ import {
   UpdateCourseOfferingParams,
   UpdateCourseOfferingUseCase,
 } from '../use-cases/update-course-offering.use-case.js'
-import { DeleteCourseOfferingUseCase } from '../use-cases/delete-course-offering.use-case.js'
+import {
+  DeleteCourseOfferingParams,
+  DeleteCourseOfferingUseCase,
+} from '../use-cases/delete-course-offering.use-case.js'
 import { AppResult } from '../../common/app-result.js'
 import { AppException } from '../../common/app-exception.js'
 import { PaginatedResult, PaginationResult } from '../../common/pagination.js'
 
 describe('CourseOfferingController', () => {
-  const user = new User({
+  const user = new AuthzUser({
     id: 'user-id',
     name: 'Admin',
     email: 'admin@example.com',
+    roles: [new UserRole({ role: Role.admin })],
   })
   const courseOffering = new CourseOffering({
     id: 'offering-id',
@@ -135,6 +140,7 @@ describe('CourseOfferingController', () => {
       courseId: createRequest.courseId,
       name: createRequest.name,
       createdBy: user.id,
+      actor: user,
     })
 
     it('calls CreateCourseOfferingUseCase once', async () => {
@@ -268,6 +274,7 @@ describe('CourseOfferingController', () => {
       termId: updateRequest.termId,
       courseId: updateRequest.courseId,
       name: updateRequest.name,
+      actor: user,
     })
 
     it('calls UpdateCourseOfferingUseCase once', async () => {
@@ -314,7 +321,9 @@ describe('CourseOfferingController', () => {
 
       expect(
         deleteCourseOfferingUseCase.execute,
-      ).toHaveBeenCalledExactlyOnceWith('offering-id')
+      ).toHaveBeenCalledExactlyOnceWith(
+        new DeleteCourseOfferingParams({ id: 'offering-id', actor: user }),
+      )
     })
 
     it('should return undefined when DeleteCourseOfferingUseCase succeeds', async () => {

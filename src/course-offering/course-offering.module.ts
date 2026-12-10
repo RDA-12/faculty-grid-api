@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common'
 import { AcademicCalendarModule } from '../academic-calendar/academic-calendar.module.js'
+import { AuthzModule } from '../authz/authz.module.js'
 import { CourseModule } from '../course/course.module.js'
 import { FacilityModule } from '../facility/facility.module.js'
 import { LecturerModule } from '../lecturer/lecturer.module.js'
@@ -24,6 +25,7 @@ import { DeleteCourseOfferingScheduleUseCase } from './use-cases/delete-course-o
 @Module({
   imports: [
     AcademicCalendarModule,
+    AuthzModule,
     CourseModule,
     LecturerModule,
     FacilityModule,

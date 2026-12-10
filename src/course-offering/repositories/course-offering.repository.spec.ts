@@ -23,6 +23,8 @@ import {
 import { CreateCourseOfferingParams } from '../use-cases/create-course-offering.use-case.js'
 import { GetCourseOfferingsParams } from '../use-cases/get-course-offerings.use-case.js'
 import { UpdateCourseOfferingParams } from '../use-cases/update-course-offering.use-case.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
 import { AppResult } from '../../common/app-result.js'
 import {
   AlreadyExistsException,
@@ -35,6 +37,7 @@ import {
 } from '../../common/pagination.js'
 
 describe('CourseOfferingRepository', () => {
+  let adminActor: AuthzUser
   let userDb: UserDBEntity
   let programDb: ProgramDBEntity
   let courseOneDb: CourseDBEntity
@@ -61,6 +64,12 @@ describe('CourseOfferingRepository', () => {
     insertUserDb.name = 'Admin'
     insertUserDb.email = 'admin@example.com'
     userDb = await dataSource.manager.save(insertUserDb)
+    adminActor = new AuthzUser({
+      id: userDb.id,
+      name: userDb.name,
+      email: userDb.email,
+      roles: [new UserRole({ role: Role.admin })],
+    })
 
     const facultyInsertDb = new FacultyDBEntity()
     facultyInsertDb.name = 'Engineering'
@@ -146,6 +155,7 @@ describe('CourseOfferingRepository', () => {
   describe('save', () => {
     it('should save and return course offering', async () => {
       const params = new CreateCourseOfferingParams({
+        actor: adminActor,
         termId: termOneDb.id,
         courseId: courseOneDb.id,
         name: 'A1',
@@ -176,6 +186,7 @@ describe('CourseOfferingRepository', () => {
     it('should allow multiple offerings with different names for same course and term', async () => {
       await courseOfferingRepository.save(
         new CreateCourseOfferingParams({
+          actor: adminActor,
           termId: termOneDb.id,
           courseId: courseOneDb.id,
           name: 'A1',
@@ -185,6 +196,7 @@ describe('CourseOfferingRepository', () => {
 
       const result = await courseOfferingRepository.save(
         new CreateCourseOfferingParams({
+          actor: adminActor,
           termId: termOneDb.id,
           courseId: courseOneDb.id,
           name: 'A2',
@@ -206,6 +218,7 @@ describe('CourseOfferingRepository', () => {
     it('should allow same name across different courses or different terms', async () => {
       await courseOfferingRepository.save(
         new CreateCourseOfferingParams({
+          actor: adminActor,
           termId: termOneDb.id,
           courseId: courseOneDb.id,
           name: 'A1',
@@ -215,6 +228,7 @@ describe('CourseOfferingRepository', () => {
 
       const differentCourseResult = await courseOfferingRepository.save(
         new CreateCourseOfferingParams({
+          actor: adminActor,
           termId: termOneDb.id,
           courseId: courseTwoDb.id,
           name: 'A1',
@@ -225,6 +239,7 @@ describe('CourseOfferingRepository', () => {
 
       const differentTermResult = await courseOfferingRepository.save(
         new CreateCourseOfferingParams({
+          actor: adminActor,
           termId: termTwoDb.id,
           courseId: courseOneDb.id,
           name: 'A1',
@@ -236,6 +251,7 @@ describe('CourseOfferingRepository', () => {
 
     it('should return AlreadyExistsException when (termId, courseId, name) already exists', async () => {
       const params = new CreateCourseOfferingParams({
+        actor: adminActor,
         termId: termOneDb.id,
         courseId: courseOneDb.id,
         name: 'A1',
@@ -256,6 +272,7 @@ describe('CourseOfferingRepository', () => {
 
     it('should allow re-creating same (termId, courseId, name) after soft delete', async () => {
       const params = new CreateCourseOfferingParams({
+        actor: adminActor,
         termId: termOneDb.id,
         courseId: courseOneDb.id,
         name: 'A1',
@@ -280,6 +297,7 @@ describe('CourseOfferingRepository', () => {
 
     it('should return NotFoundException when foreign key is not found', async () => {
       const params = new CreateCourseOfferingParams({
+        actor: adminActor,
         termId: 'not-found',
         courseId: courseOneDb.id,
         name: 'A1',
@@ -552,6 +570,7 @@ describe('CourseOfferingRepository', () => {
     it('should update and return updated course offering', async () => {
       const result = await courseOfferingRepository.update(
         new UpdateCourseOfferingParams({
+          actor: adminActor,
           id: savedOffering.id,
           termId: termTwoDb.id,
           courseId: courseTwoDb.id,
@@ -584,6 +603,7 @@ describe('CourseOfferingRepository', () => {
     it('should allow updating own record with same name', async () => {
       const result = await courseOfferingRepository.update(
         new UpdateCourseOfferingParams({
+          actor: adminActor,
           id: savedOffering.id,
           termId: savedOffering.termId,
           courseId: courseTwoDb.id,
@@ -609,6 +629,7 @@ describe('CourseOfferingRepository', () => {
     it('should return AlreadyExistsException when updating to duplicate (termId, courseId, name)', async () => {
       const result = await courseOfferingRepository.update(
         new UpdateCourseOfferingParams({
+          actor: adminActor,
           id: savedOffering.id,
           termId: otherOffering.termId,
           courseId: otherOffering.courseId,
@@ -628,6 +649,7 @@ describe('CourseOfferingRepository', () => {
     it('should return NotFoundException when course offering is not found', async () => {
       const result = await courseOfferingRepository.update(
         new UpdateCourseOfferingParams({
+          actor: adminActor,
           id: 'not-found',
           termId: termOneDb.id,
           courseId: courseOneDb.id,
@@ -645,6 +667,7 @@ describe('CourseOfferingRepository', () => {
     it('should return NotFoundException when foreign key is not found', async () => {
       const result = await courseOfferingRepository.update(
         new UpdateCourseOfferingParams({
+          actor: adminActor,
           id: savedOffering.id,
           termId: termOneDb.id,
           courseId: 'not-found',

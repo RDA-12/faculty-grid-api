@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common'
 import { ApiNoContentResponse, ApiTags } from '@nestjs/swagger'
 import { User } from '../../user/entities/user.entity.js'
+import type { AuthzUser } from '../../authz/entities/authz-user.js'
 import { RequiredPermisson } from '../../authz/decorators/required-permission.decorator.js'
 import { Anyone } from '../../authz/decorators/anyone.decorator.js'
 import {
@@ -36,7 +37,10 @@ import {
   UpdateCourseOfferingScheduleParams,
   UpdateCourseOfferingScheduleUseCase,
 } from '../use-cases/update-course-offering-schedule.use-case.js'
-import { DeleteCourseOfferingScheduleUseCase } from '../use-cases/delete-course-offering-schedule.use-case.js'
+import {
+  DeleteCourseOfferingScheduleParams,
+  DeleteCourseOfferingScheduleUseCase,
+} from '../use-cases/delete-course-offering-schedule.use-case.js'
 import {
   CourseOfferingScheduleOut,
   CourseOfferingSchedulesQuery,
@@ -79,7 +83,7 @@ export class CourseOfferingScheduleController {
   @RequiredPermisson(CourseOfferingSchedulePolicy, 'create')
   @Post()
   async createCourseOfferingSchedule(
-    @CurrentUser() user: User,
+    @CurrentUser() user: AuthzUser,
     @Body() body: CreateCourseOfferingScheduleDTO,
   ): Promise<AppResult<CourseOfferingScheduleOut>> {
     this.logger.debug(
@@ -96,6 +100,7 @@ export class CourseOfferingScheduleController {
         lecturerId: body.lecturerId,
         roomId: body.roomId ?? null,
         createdBy: user.id,
+        actor: user,
       }),
     )
     if (result.exception) {
@@ -204,7 +209,7 @@ export class CourseOfferingScheduleController {
   @RequiredPermisson(CourseOfferingSchedulePolicy, 'update')
   @Put(':id')
   async updateCourseOfferingSchedule(
-    @CurrentUser() _user: User,
+    @CurrentUser() user: AuthzUser,
     @Param('id') id: string,
     @Body() body: UpdateCourseOfferingScheduleDTO,
   ): Promise<AppResult<CourseOfferingScheduleOut>> {
@@ -220,6 +225,7 @@ export class CourseOfferingScheduleController {
         endTime: body.endTime,
         lecturerId: body.lecturerId,
         roomId: body.roomId ?? null,
+        actor: user,
       }),
     )
     if (result.exception) {
@@ -243,14 +249,16 @@ export class CourseOfferingScheduleController {
   @Delete(':id')
   @HttpCode(204)
   async deleteCourseOfferingSchedule(
-    @CurrentUser() _user: User,
+    @CurrentUser() user: AuthzUser,
     @Param('id') id: string,
   ) {
     this.logger.debug(
       'delegating delete course offering schedule to DeleteCourseOfferingScheduleUseCase',
       { id },
     )
-    const result = await this.deleteCourseOfferingScheduleUseCase.execute(id)
+    const result = await this.deleteCourseOfferingScheduleUseCase.execute(
+      new DeleteCourseOfferingScheduleParams({ id, actor: user }),
+    )
     if (result.exception) {
       this.logger.debug('failed to delete course offering schedule', {
         error: result.exception,

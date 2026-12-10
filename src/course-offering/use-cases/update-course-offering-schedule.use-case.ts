@@ -1,12 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common'
 import type { PromiseUseCase } from '../../common/base-use-case.js'
 import { AppResult } from '../../common/app-result.js'
+import type { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role } from '../../authz/entities/role.entity.js'
+import {
+  CheckScopeAccessParams,
+  CheckScopeAccessUseCase,
+} from '../../authz/use-cases/check-scope-access.use-case.js'
 import type { CourseOfferingSchedule } from '../entities/course-offering-schedule.entity.js'
 import { CourseOfferingScheduleRepository } from '../repositories/course-offering-schedule.repository.js'
 import { GetCourseOfferingByIdUseCase } from './get-course-offering-by-id.use-case.js'
 import { GetTermByIdUseCase } from '../../academic-calendar/use-cases/get-term-by-id.use-case.js'
 import { GetLecturerByIdUseCase } from '../../lecturer/use-cases/get-lecturer-by-id.use-case.js'
 import { GetRoomByIdUseCase } from '../../facility/use-cases/get-room-by-id.use-case.js'
+import { GetCourseByIdUseCase } from '../../course/use-cases/get-course-by-id.use-case.js'
 import { validateCourseOfferingScheduleReferences } from './course-offering-schedule-validation.helper.js'
 
 type UpdateCourseOfferingScheduleParamsArgs = {
@@ -16,6 +23,7 @@ type UpdateCourseOfferingScheduleParamsArgs = {
   endTime: string
   lecturerId: string
   roomId?: string | null
+  actor: AuthzUser
 }
 
 /**
@@ -29,6 +37,7 @@ export class UpdateCourseOfferingScheduleParams {
     endTime,
     lecturerId,
     roomId = null,
+    actor,
   }: UpdateCourseOfferingScheduleParamsArgs) {
     this.id = id
     this.date = date
@@ -36,6 +45,7 @@ export class UpdateCourseOfferingScheduleParams {
     this.endTime = endTime
     this.lecturerId = lecturerId
     this.roomId = roomId ?? null
+    this.actor = actor
   }
 
   readonly id: string
@@ -44,6 +54,7 @@ export class UpdateCourseOfferingScheduleParams {
   readonly endTime: string
   readonly lecturerId: string
   readonly roomId: string | null
+  readonly actor: AuthzUser
 }
 
 /**
@@ -60,6 +71,8 @@ export class UpdateCourseOfferingScheduleUseCase implements PromiseUseCase<
     private readonly getTermByIdUseCase: GetTermByIdUseCase,
     private readonly getLecturerByIdUseCase: GetLecturerByIdUseCase,
     private readonly getRoomByIdUseCase: GetRoomByIdUseCase,
+    private readonly getCourseByIdUseCase: GetCourseByIdUseCase,
+    private readonly checkScopeAccessUseCase: CheckScopeAccessUseCase,
   ) {
     this.logger = new Logger('UpdateCourseOfferingScheduleUseCase')
   }
@@ -77,6 +90,25 @@ export class UpdateCourseOfferingScheduleUseCase implements PromiseUseCase<
     )
     if (existingResult.exception) {
       return AppResult.failed(existingResult.exception)
+    }
+
+    if (!params.actor.isA(Role.admin)) {
+      const courseResult = await this.getCourseByIdUseCase.execute(
+        existingResult.data!.courseOffering.courseId,
+      )
+      if (courseResult.exception) {
+        return AppResult.failed(courseResult.exception)
+      }
+
+      const scopeResult = await this.checkScopeAccessUseCase.execute(
+        new CheckScopeAccessParams({
+          actor: params.actor,
+          programId: courseResult.data!.programId,
+        }),
+      )
+      if (scopeResult.exception) {
+        return AppResult.failed(scopeResult.exception)
+      }
     }
 
     this.logger.debug('validating course offering schedule references', {

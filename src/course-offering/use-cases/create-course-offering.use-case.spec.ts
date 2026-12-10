@@ -3,8 +3,15 @@ import { AppResult } from '../../common/app-result.js'
 import {
   AppException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '../../common/app-exception.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
+import {
+  CheckScopeAccessParams,
+  CheckScopeAccessUseCase,
+} from '../../authz/use-cases/check-scope-access.use-case.js'
 import {
   Term,
   TermStatus,
@@ -27,11 +34,18 @@ import {
 } from './create-course-offering.use-case.js'
 
 describe('CreateCourseOfferingUseCase', () => {
+  const actor = new AuthzUser({
+    id: 'createdBy',
+    name: 'User',
+    email: 'user@university.ac.id',
+    roles: [new UserRole({ role: Role.adminProgram, programId: 'program-id' })],
+  })
   const params = new CreateCourseOfferingParams({
     termId: 'term-id',
     courseId: 'course-id',
     name: 'A1',
     createdBy: 'createdBy',
+    actor,
   })
   const activeTerm = new Term({
     id: params.termId,
@@ -80,6 +94,7 @@ describe('CreateCourseOfferingUseCase', () => {
   let courseOfferingRepository: { save: ReturnType<typeof vi.fn> }
   let getTermByIdUseCase: { execute: ReturnType<typeof vi.fn> }
   let getCourseByIdUseCase: { execute: ReturnType<typeof vi.fn> }
+  let checkScopeAccessUseCase: { execute: ReturnType<typeof vi.fn> }
   let createCourseOfferingUseCase: CreateCourseOfferingUseCase
 
   beforeEach(async () => {
@@ -103,6 +118,12 @@ describe('CreateCourseOfferingUseCase', () => {
             execute: vi.fn().mockResolvedValue(AppResult.success(course)),
           },
         },
+        {
+          provide: CheckScopeAccessUseCase,
+          useValue: {
+            execute: vi.fn().mockResolvedValue(AppResult.success(null)),
+          },
+        },
         CreateCourseOfferingUseCase,
       ],
     }).compile()
@@ -110,10 +131,11 @@ describe('CreateCourseOfferingUseCase', () => {
     courseOfferingRepository = moduleRef.get(CourseOfferingRepository)
     getTermByIdUseCase = moduleRef.get(GetTermByIdUseCase)
     getCourseByIdUseCase = moduleRef.get(GetCourseByIdUseCase)
+    checkScopeAccessUseCase = moduleRef.get(CheckScopeAccessUseCase)
     createCourseOfferingUseCase = moduleRef.get(CreateCourseOfferingUseCase)
   })
 
-  it('should validate references and save when term is active', async () => {
+  it('should validate references, check scope, and save when term is active', async () => {
     const result = await createCourseOfferingUseCase.execute(params)
 
     expect(getTermByIdUseCase.execute).toHaveBeenCalledExactlyOnceWith(
@@ -121,6 +143,12 @@ describe('CreateCourseOfferingUseCase', () => {
     )
     expect(getCourseByIdUseCase.execute).toHaveBeenCalledExactlyOnceWith(
       params.courseId,
+    )
+    expect(checkScopeAccessUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+      new CheckScopeAccessParams({
+        actor,
+        programId: course.programId,
+      }),
     )
     expect(courseOfferingRepository.save).toHaveBeenCalledExactlyOnceWith(
       params,
@@ -150,6 +178,7 @@ describe('CreateCourseOfferingUseCase', () => {
 
     expect(courseOfferingRepository.save).not.toHaveBeenCalled()
     expect(getCourseByIdUseCase.execute).not.toHaveBeenCalled()
+    expect(checkScopeAccessUseCase.execute).not.toHaveBeenCalled()
     expect(result).toStrictEqual(
       AppResult.failed(
         new ConflictException(
@@ -183,8 +212,21 @@ describe('CreateCourseOfferingUseCase', () => {
 
     const result = await createCourseOfferingUseCase.execute(params)
 
+    expect(checkScopeAccessUseCase.execute).not.toHaveBeenCalled()
     expect(courseOfferingRepository.save).not.toHaveBeenCalled()
     expect(result).toStrictEqual(AppResult.failed(e))
+  })
+
+  it('should fail with ForbiddenException without saving when scope check fails', async () => {
+    const forbidden = new ForbiddenException()
+    checkScopeAccessUseCase.execute.mockResolvedValueOnce(
+      AppResult.failed(forbidden),
+    )
+
+    const result = await createCourseOfferingUseCase.execute(params)
+
+    expect(courseOfferingRepository.save).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(AppResult.failed(forbidden))
   })
 
   it('should return failed with exception when CourseOfferingRepository.save fails', async () => {

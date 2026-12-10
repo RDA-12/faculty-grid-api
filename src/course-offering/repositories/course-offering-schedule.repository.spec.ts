@@ -34,6 +34,8 @@ import {
 import { CreateCourseOfferingScheduleParams } from '../use-cases/create-course-offering-schedule.use-case.js'
 import { GetCourseOfferingSchedulesParams } from '../use-cases/get-course-offering-schedules.use-case.js'
 import { UpdateCourseOfferingScheduleParams } from '../use-cases/update-course-offering-schedule.use-case.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
 import { AppResult } from '../../common/app-result.js'
 import {
   AlreadyExistsException,
@@ -47,6 +49,7 @@ import {
 } from '../../common/pagination.js'
 
 describe('CourseOfferingScheduleRepository', () => {
+  let adminActor: AuthzUser
   let userDb: UserDBEntity
   let programDb: ProgramDBEntity
   let courseDb: CourseDBEntity
@@ -81,6 +84,12 @@ describe('CourseOfferingScheduleRepository', () => {
     insertUserDb.name = 'Admin'
     insertUserDb.email = 'admin@example.com'
     userDb = await dataSource.manager.save(insertUserDb)
+    adminActor = new AuthzUser({
+      id: userDb.id,
+      name: userDb.name,
+      email: userDb.email,
+      roles: [new UserRole({ role: Role.admin })],
+    })
 
     const facultyInsertDb = new FacultyDBEntity()
     facultyInsertDb.name = 'Engineering'
@@ -249,6 +258,7 @@ describe('CourseOfferingScheduleRepository', () => {
     it('should save a valid schedule with room and with null roomId', async () => {
       const resultOne = await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringOneDb.id,
           weekNumber: 1,
           date: '2026-09-07',
@@ -287,6 +297,7 @@ describe('CourseOfferingScheduleRepository', () => {
 
       const resultTwo = await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringOneDb.id,
           weekNumber: 2,
           date: '2026-09-14',
@@ -324,6 +335,7 @@ describe('CourseOfferingScheduleRepository', () => {
     it('should fail with AlreadyExistsException when saving duplicate (courseOfferingId, weekNumber)', async () => {
       await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringOneDb.id,
           weekNumber: 1,
           date: '2026-09-07',
@@ -337,6 +349,7 @@ describe('CourseOfferingScheduleRepository', () => {
 
       const duplicate = await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringOneDb.id,
           weekNumber: 1,
           date: '2026-09-08',
@@ -360,6 +373,7 @@ describe('CourseOfferingScheduleRepository', () => {
     it('should allow creating the same weekNumber after the previous one was soft-deleted', async () => {
       const created = await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringOneDb.id,
           weekNumber: 1,
           date: '2026-09-07',
@@ -374,6 +388,7 @@ describe('CourseOfferingScheduleRepository', () => {
 
       const recreated = await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringOneDb.id,
           weekNumber: 1,
           date: '2026-09-07',
@@ -397,6 +412,7 @@ describe('CourseOfferingScheduleRepository', () => {
     it('should enforce adjacent week date ordering on save', async () => {
       await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringOneDb.id,
           weekNumber: 1,
           date: '2026-09-07',
@@ -409,6 +425,7 @@ describe('CourseOfferingScheduleRepository', () => {
       )
       await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringOneDb.id,
           weekNumber: 3,
           date: '2026-09-21',
@@ -422,6 +439,7 @@ describe('CourseOfferingScheduleRepository', () => {
 
       const beforePrev = await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringOneDb.id,
           weekNumber: 2,
           date: '2026-09-07',
@@ -442,6 +460,7 @@ describe('CourseOfferingScheduleRepository', () => {
 
       const afterNext = await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringOneDb.id,
           weekNumber: 2,
           date: '2026-09-21',
@@ -462,6 +481,7 @@ describe('CourseOfferingScheduleRepository', () => {
 
       const strictlyBetween = await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringOneDb.id,
           weekNumber: 2,
           date: '2026-09-14',
@@ -478,6 +498,7 @@ describe('CourseOfferingScheduleRepository', () => {
     it('should reject overlapping room bookings while allowing back-to-back and concurrent online sessions', async () => {
       await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringOneDb.id,
           weekNumber: 1,
           date: '2026-09-07',
@@ -491,6 +512,7 @@ describe('CourseOfferingScheduleRepository', () => {
 
       const overlapRoom = await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringTwoDb.id,
           weekNumber: 1,
           date: '2026-09-07',
@@ -511,6 +533,7 @@ describe('CourseOfferingScheduleRepository', () => {
 
       const backToBack = await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringTwoDb.id,
           weekNumber: 1,
           date: '2026-09-07',
@@ -526,6 +549,7 @@ describe('CourseOfferingScheduleRepository', () => {
       // Online sessions (roomId: null) should never collide with each other on room
       const onlineOne = await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringOneDb.id,
           weekNumber: 2,
           date: '2026-09-14',
@@ -538,6 +562,7 @@ describe('CourseOfferingScheduleRepository', () => {
       )
       const onlineTwo = await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringTwoDb.id,
           weekNumber: 2,
           date: '2026-09-14',
@@ -555,6 +580,7 @@ describe('CourseOfferingScheduleRepository', () => {
     it('should reject overlapping lecturer bookings while allowing back-to-back sessions', async () => {
       await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringOneDb.id,
           weekNumber: 1,
           date: '2026-09-07',
@@ -568,6 +594,7 @@ describe('CourseOfferingScheduleRepository', () => {
 
       const overlapLecturer = await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringTwoDb.id,
           weekNumber: 1,
           date: '2026-09-07',
@@ -588,6 +615,7 @@ describe('CourseOfferingScheduleRepository', () => {
 
       const backToBack = await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringTwoDb.id,
           weekNumber: 1,
           date: '2026-09-07',
@@ -604,6 +632,7 @@ describe('CourseOfferingScheduleRepository', () => {
     it('should fail with NotFoundException when foreign key does not exist', async () => {
       const result = await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: 'missing-offering-id',
           weekNumber: 1,
           date: '2026-09-07',
@@ -630,6 +659,7 @@ describe('CourseOfferingScheduleRepository', () => {
       const s2 = (
         await scheduleRepository.save(
           new CreateCourseOfferingScheduleParams({
+            actor: adminActor,
             courseOfferingId: offeringOneDb.id,
             weekNumber: 2,
             date: '2026-09-14',
@@ -644,6 +674,7 @@ describe('CourseOfferingScheduleRepository', () => {
       const s1 = (
         await scheduleRepository.save(
           new CreateCourseOfferingScheduleParams({
+            actor: adminActor,
             courseOfferingId: offeringOneDb.id,
             weekNumber: 1,
             date: '2026-09-07',
@@ -658,6 +689,7 @@ describe('CourseOfferingScheduleRepository', () => {
       const s3 = (
         await scheduleRepository.save(
           new CreateCourseOfferingScheduleParams({
+            actor: adminActor,
             courseOfferingId: offeringTwoDb.id,
             weekNumber: 1,
             date: '2026-09-14',
@@ -721,6 +753,7 @@ describe('CourseOfferingScheduleRepository', () => {
       const sAlgo = (
         await scheduleRepository.save(
           new CreateCourseOfferingScheduleParams({
+            actor: adminActor,
             courseOfferingId: offeringOneDb.id,
             weekNumber: 1,
             date: '2026-09-07',
@@ -735,6 +768,7 @@ describe('CourseOfferingScheduleRepository', () => {
       const sAlgoEven = (
         await scheduleRepository.save(
           new CreateCourseOfferingScheduleParams({
+            actor: adminActor,
             courseOfferingId: offeringTwoDb.id,
             weekNumber: 1,
             date: '2026-09-14',
@@ -749,6 +783,7 @@ describe('CourseOfferingScheduleRepository', () => {
       const sDbOnline = (
         await scheduleRepository.save(
           new CreateCourseOfferingScheduleParams({
+            actor: adminActor,
             courseOfferingId: offeringThreeDb.id,
             weekNumber: 1,
             date: '2026-09-08',
@@ -763,6 +798,7 @@ describe('CourseOfferingScheduleRepository', () => {
       const sDbInRoomTwo = (
         await scheduleRepository.save(
           new CreateCourseOfferingScheduleParams({
+            actor: adminActor,
             courseOfferingId: offeringThreeDb.id,
             weekNumber: 2,
             date: '2026-09-15',
@@ -906,6 +942,7 @@ describe('CourseOfferingScheduleRepository', () => {
       const created = (
         await scheduleRepository.save(
           new CreateCourseOfferingScheduleParams({
+            actor: adminActor,
             courseOfferingId: tempOffering.id,
             weekNumber: 1,
             date: '2026-09-07',
@@ -946,6 +983,7 @@ describe('CourseOfferingScheduleRepository', () => {
       const created = (
         await scheduleRepository.save(
           new CreateCourseOfferingScheduleParams({
+            actor: adminActor,
             courseOfferingId: offeringOneDb.id,
             weekNumber: 1,
             date: '2026-09-07',
@@ -1012,6 +1050,7 @@ describe('CourseOfferingScheduleRepository', () => {
       const created = (
         await scheduleRepository.save(
           new CreateCourseOfferingScheduleParams({
+            actor: adminActor,
             courseOfferingId: tempOffering.id,
             weekNumber: 1,
             date: '2026-09-07',
@@ -1037,6 +1076,7 @@ describe('CourseOfferingScheduleRepository', () => {
       const w3 = (
         await scheduleRepository.save(
           new CreateCourseOfferingScheduleParams({
+            actor: adminActor,
             courseOfferingId: offeringOneDb.id,
             weekNumber: 3,
             date: '2026-09-21',
@@ -1051,6 +1091,7 @@ describe('CourseOfferingScheduleRepository', () => {
       const w4 = (
         await scheduleRepository.save(
           new CreateCourseOfferingScheduleParams({
+            actor: adminActor,
             courseOfferingId: offeringOneDb.id,
             weekNumber: 4,
             date: '2026-09-28',
@@ -1065,6 +1106,7 @@ describe('CourseOfferingScheduleRepository', () => {
       const w5 = (
         await scheduleRepository.save(
           new CreateCourseOfferingScheduleParams({
+            actor: adminActor,
             courseOfferingId: offeringOneDb.id,
             weekNumber: 5,
             date: '2026-10-05',
@@ -1080,6 +1122,7 @@ describe('CourseOfferingScheduleRepository', () => {
       // Push week 4 forward validly (between 2026-09-21 and 2026-10-05) and switch lecturer/room
       const pushed = await scheduleRepository.update(
         new UpdateCourseOfferingScheduleParams({
+          actor: adminActor,
           id: w4.id,
           date: '2026-09-23',
           startTime: '09:00',
@@ -1113,6 +1156,7 @@ describe('CourseOfferingScheduleRepository', () => {
       // Delay week 4 validly (still < w5 2026-10-05)
       const delayed = await scheduleRepository.update(
         new UpdateCourseOfferingScheduleParams({
+          actor: adminActor,
           id: w4.id,
           date: '2026-10-02',
           startTime: '08:00',
@@ -1149,6 +1193,7 @@ describe('CourseOfferingScheduleRepository', () => {
       // Pushing week 4 on or before week 3 fails
       const pushTooFar = await scheduleRepository.update(
         new UpdateCourseOfferingScheduleParams({
+          actor: adminActor,
           id: w4.id,
           date: w3.date,
           startTime: '13:00',
@@ -1168,6 +1213,7 @@ describe('CourseOfferingScheduleRepository', () => {
       // Delaying week 4 on or after week 5 fails
       const delayTooFar = await scheduleRepository.update(
         new UpdateCourseOfferingScheduleParams({
+          actor: adminActor,
           id: w4.id,
           date: w5.date,
           startTime: '13:00',
@@ -1188,6 +1234,7 @@ describe('CourseOfferingScheduleRepository', () => {
       await scheduleRepository.deleteById(w4.id)
       const gapConflict = await scheduleRepository.update(
         new UpdateCourseOfferingScheduleParams({
+          actor: adminActor,
           id: w5.id,
           date: '2026-09-20',
           startTime: '08:00',
@@ -1209,6 +1256,7 @@ describe('CourseOfferingScheduleRepository', () => {
       const s1 = (
         await scheduleRepository.save(
           new CreateCourseOfferingScheduleParams({
+            actor: adminActor,
             courseOfferingId: offeringOneDb.id,
             weekNumber: 1,
             date: '2026-09-07',
@@ -1222,6 +1270,7 @@ describe('CourseOfferingScheduleRepository', () => {
       ).data!
       await scheduleRepository.save(
         new CreateCourseOfferingScheduleParams({
+          actor: adminActor,
           courseOfferingId: offeringTwoDb.id,
           weekNumber: 1,
           date: '2026-09-07',
@@ -1236,6 +1285,7 @@ describe('CourseOfferingScheduleRepository', () => {
       // Extending own time without hitting s2 works (no self-conflict)
       const selfEdit = await scheduleRepository.update(
         new UpdateCourseOfferingScheduleParams({
+          actor: adminActor,
           id: s1.id,
           date: '2026-09-07',
           startTime: '08:30',
@@ -1249,6 +1299,7 @@ describe('CourseOfferingScheduleRepository', () => {
       // Extending into s2's room slot fails
       const conflictRoom = await scheduleRepository.update(
         new UpdateCourseOfferingScheduleParams({
+          actor: adminActor,
           id: s1.id,
           date: '2026-09-07',
           startTime: '09:00',
@@ -1268,6 +1319,7 @@ describe('CourseOfferingScheduleRepository', () => {
       // Switching to lecturerTwo during lecturerTwo's slot fails
       const conflictLecturer = await scheduleRepository.update(
         new UpdateCourseOfferingScheduleParams({
+          actor: adminActor,
           id: s1.id,
           date: '2026-09-07',
           startTime: '09:00',
@@ -1288,6 +1340,7 @@ describe('CourseOfferingScheduleRepository', () => {
     it('should return NotFoundException when schedule does not exist', async () => {
       const result = await scheduleRepository.update(
         new UpdateCourseOfferingScheduleParams({
+          actor: adminActor,
           id: 'missing-id',
           date: '2026-09-07',
           startTime: '08:00',
@@ -1310,6 +1363,7 @@ describe('CourseOfferingScheduleRepository', () => {
       const created = (
         await scheduleRepository.save(
           new CreateCourseOfferingScheduleParams({
+            actor: adminActor,
             courseOfferingId: offeringOneDb.id,
             weekNumber: 1,
             date: '2026-09-07',

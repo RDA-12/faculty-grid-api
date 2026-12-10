@@ -8,6 +8,7 @@ import { DatabaseModule } from '../../src/common/database/database.module.js'
 import { TestDatabaseModule } from '../common/database/test-database.js'
 import { TestConfig } from '../common/test-config.js'
 import { createUserMock } from '../common/mock/db-mock-data.js'
+import { Role } from '../../src/authz/entities/role.entity.js'
 import {
   createTestingApp,
   excpectResponseInvalidAuth,
@@ -746,6 +747,340 @@ describe('CourseOffering', () => {
         .set('Authorization', 'Bearer invalid')
 
       excpectResponseInvalidAuth(response)
+    })
+  })
+
+  describe('scoped authorization', () => {
+    let facultyAdminToken: string
+    let programAdminToken: string
+    let termId: string
+    let prog1CourseId: string
+    let siblingCourseId: string
+    let otherFacCourseId: string
+
+    beforeAll(async () => {
+      for (const table of [
+        'course_offerings',
+        'terms',
+        'academic_years',
+        'courses',
+        'programs',
+        'faculties',
+      ]) {
+        await dataSource.query(`DELETE FROM "${table}"`)
+      }
+
+      const fac1Res = await request(app.getHttpServer())
+        .post('/faculties')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Scoped Engineering' })
+      const fac1Id = fac1Res.body.data.id as string
+
+      const fac2Res = await request(app.getHttpServer())
+        .post('/faculties')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Scoped Economics' })
+      const fac2Id = fac2Res.body.data.id as string
+
+      const prog1Res = await request(app.getHttpServer())
+        .post('/programs')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Informatics',
+          degreeLevel: 'bachelor',
+          facultyId: fac1Id,
+        })
+      const prog1Id = prog1Res.body.data.id as string
+
+      const siblingProgRes = await request(app.getHttpServer())
+        .post('/programs')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Information Systems',
+          degreeLevel: 'bachelor',
+          facultyId: fac1Id,
+        })
+      const siblingProgId = siblingProgRes.body.data.id as string
+
+      const prog2Res = await request(app.getHttpServer())
+        .post('/programs')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Management',
+          degreeLevel: 'bachelor',
+          facultyId: fac2Id,
+        })
+      const prog2Id = prog2Res.body.data.id as string
+
+      prog1CourseId = (
+        await request(app.getHttpServer())
+          .post('/courses')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            code: 'CS101',
+            name: 'Algorithms',
+            credits: 3,
+            semester: 1,
+            courseType: 'mandatory',
+            deliveryType: 'theory',
+            programId: prog1Id,
+          })
+      ).body.data.id as string
+
+      siblingCourseId = (
+        await request(app.getHttpServer())
+          .post('/courses')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            code: 'IS101',
+            name: 'Enterprise Systems',
+            credits: 3,
+            semester: 1,
+            courseType: 'mandatory',
+            deliveryType: 'theory',
+            programId: siblingProgId,
+          })
+      ).body.data.id as string
+
+      otherFacCourseId = (
+        await request(app.getHttpServer())
+          .post('/courses')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            code: 'EC101',
+            name: 'Macroeconomics',
+            credits: 3,
+            semester: 1,
+            courseType: 'mandatory',
+            deliveryType: 'theory',
+            programId: prog2Id,
+          })
+      ).body.data.id as string
+
+      const yearId = (
+        await request(app.getHttpServer())
+          .post('/academic-years')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: '2026/2027',
+            startDate: '2026-08-01',
+            endDate: '2027-07-31',
+            status: 'active',
+          })
+      ).body.data.id as string
+
+      termId = (
+        await request(app.getHttpServer())
+          .post('/terms')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            academicYearId: yearId,
+            name: 'Odd Semester',
+            startDate: '2026-08-15',
+            endDate: '2026-12-20',
+            status: 'active',
+          })
+      ).body.data.id as string
+
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Offering Fac Admin',
+          email: 'offering-fac-admin@university.ac.id',
+          password: 'password1234',
+          roles: [{ role: Role.adminFaculty, facultyId: fac1Id }],
+        })
+      facultyAdminToken = (
+        await request(app.getHttpServer()).post('/auth/login').send({
+          email: 'offering-fac-admin@university.ac.id',
+          password: 'password1234',
+        })
+      ).body.data.accessToken as string
+
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Offering Prog Admin',
+          email: 'offering-prog-admin@university.ac.id',
+          password: 'password1234',
+          roles: [{ role: Role.adminProgram, programId: prog1Id }],
+        })
+      programAdminToken = (
+        await request(app.getHttpServer()).post('/auth/login').send({
+          email: 'offering-prog-admin@university.ac.id',
+          password: 'password1234',
+        })
+      ).body.data.accessToken as string
+    })
+
+    beforeEach(async () => {
+      await dataSource.query(`DELETE FROM "course_offerings"`)
+    })
+
+    it('should scope POST /course-offerings for admin-faculty and admin-program', async () => {
+      const facProg1Res = await request(app.getHttpServer())
+        .post('/course-offerings')
+        .set('Authorization', `Bearer ${facultyAdminToken}`)
+        .send({ termId, courseId: prog1CourseId, name: 'F1' })
+      expect(facProg1Res.statusCode).toBe(201)
+
+      const facSiblingRes = await request(app.getHttpServer())
+        .post('/course-offerings')
+        .set('Authorization', `Bearer ${facultyAdminToken}`)
+        .send({ termId, courseId: siblingCourseId, name: 'S1' })
+      expect(facSiblingRes.statusCode).toBe(201)
+
+      const facOtherRes = await request(app.getHttpServer())
+        .post('/course-offerings')
+        .set('Authorization', `Bearer ${facultyAdminToken}`)
+        .send({ termId, courseId: otherFacCourseId, name: 'O1' })
+      expect(facOtherRes.statusCode).toBe(403)
+
+      const progOkRes = await request(app.getHttpServer())
+        .post('/course-offerings')
+        .set('Authorization', `Bearer ${programAdminToken}`)
+        .send({ termId, courseId: prog1CourseId, name: 'P1' })
+      expect(progOkRes.statusCode).toBe(201)
+
+      const progSiblingRes = await request(app.getHttpServer())
+        .post('/course-offerings')
+        .set('Authorization', `Bearer ${programAdminToken}`)
+        .send({ termId, courseId: siblingCourseId, name: 'P2' })
+      expect(progSiblingRes.statusCode).toBe(403)
+
+      const progOtherRes = await request(app.getHttpServer())
+        .post('/course-offerings')
+        .set('Authorization', `Bearer ${programAdminToken}`)
+        .send({ termId, courseId: otherFacCourseId, name: 'P3' })
+      expect(progOtherRes.statusCode).toBe(403)
+    })
+
+    it('should scope PUT /course-offerings/:id for admin-faculty and admin-program', async () => {
+      const prog1OfferingId = (
+        await request(app.getHttpServer())
+          .post('/course-offerings')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ termId, courseId: prog1CourseId, name: 'A1' })
+      ).body.data.id as string
+      const siblingOfferingId = (
+        await request(app.getHttpServer())
+          .post('/course-offerings')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ termId, courseId: siblingCourseId, name: 'B1' })
+      ).body.data.id as string
+      const otherFacOfferingId = (
+        await request(app.getHttpServer())
+          .post('/course-offerings')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ termId, courseId: otherFacCourseId, name: 'C1' })
+      ).body.data.id as string
+
+      const progOkRes = await request(app.getHttpServer())
+        .put(`/course-offerings/${prog1OfferingId}`)
+        .set('Authorization', `Bearer ${programAdminToken}`)
+        .send({ termId, courseId: prog1CourseId, name: 'A1-Updated' })
+      expect(progOkRes.statusCode).toBe(200)
+
+      const progMoveRes = await request(app.getHttpServer())
+        .put(`/course-offerings/${prog1OfferingId}`)
+        .set('Authorization', `Bearer ${programAdminToken}`)
+        .send({ termId, courseId: siblingCourseId, name: 'A1-Moved' })
+      expect(progMoveRes.statusCode).toBe(403)
+
+      const progEditSiblingRes = await request(app.getHttpServer())
+        .put(`/course-offerings/${siblingOfferingId}`)
+        .set('Authorization', `Bearer ${programAdminToken}`)
+        .send({ termId, courseId: siblingCourseId, name: 'B1-Hack' })
+      expect(progEditSiblingRes.statusCode).toBe(403)
+
+      const facMoveWithinRes = await request(app.getHttpServer())
+        .put(`/course-offerings/${prog1OfferingId}`)
+        .set('Authorization', `Bearer ${facultyAdminToken}`)
+        .send({ termId, courseId: siblingCourseId, name: 'Moved-In-Fac' })
+      expect(facMoveWithinRes.statusCode).toBe(200)
+
+      const facMoveOutRes = await request(app.getHttpServer())
+        .put(`/course-offerings/${prog1OfferingId}`)
+        .set('Authorization', `Bearer ${facultyAdminToken}`)
+        .send({ termId, courseId: otherFacCourseId, name: 'Moved-Out-Fac' })
+      expect(facMoveOutRes.statusCode).toBe(403)
+
+      const facEditOtherRes = await request(app.getHttpServer())
+        .put(`/course-offerings/${otherFacOfferingId}`)
+        .set('Authorization', `Bearer ${facultyAdminToken}`)
+        .send({ termId, courseId: otherFacCourseId, name: 'C1-Hack' })
+      expect(facEditOtherRes.statusCode).toBe(403)
+    })
+
+    it('should scope DELETE /course-offerings/:id for admin-faculty and admin-program', async () => {
+      const prog1OfferingId = (
+        await request(app.getHttpServer())
+          .post('/course-offerings')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ termId, courseId: prog1CourseId, name: 'A1' })
+      ).body.data.id as string
+      const siblingOfferingId = (
+        await request(app.getHttpServer())
+          .post('/course-offerings')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ termId, courseId: siblingCourseId, name: 'B1' })
+      ).body.data.id as string
+      const otherFacOfferingId = (
+        await request(app.getHttpServer())
+          .post('/course-offerings')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ termId, courseId: otherFacCourseId, name: 'C1' })
+      ).body.data.id as string
+
+      expect(
+        (
+          await request(app.getHttpServer())
+            .delete(`/course-offerings/${siblingOfferingId}`)
+            .set('Authorization', `Bearer ${programAdminToken}`)
+        ).statusCode,
+      ).toBe(403)
+
+      expect(
+        (
+          await request(app.getHttpServer())
+            .delete(`/course-offerings/${otherFacOfferingId}`)
+            .set('Authorization', `Bearer ${facultyAdminToken}`)
+        ).statusCode,
+      ).toBe(403)
+
+      expect(
+        (
+          await request(app.getHttpServer())
+            .delete('/course-offerings/non-existent-id')
+            .set('Authorization', `Bearer ${programAdminToken}`)
+        ).statusCode,
+      ).toBe(204)
+
+      expect(
+        (
+          await request(app.getHttpServer())
+            .delete('/course-offerings/non-existent-id')
+            .set('Authorization', `Bearer ${facultyAdminToken}`)
+        ).statusCode,
+      ).toBe(204)
+
+      expect(
+        (
+          await request(app.getHttpServer())
+            .delete(`/course-offerings/${prog1OfferingId}`)
+            .set('Authorization', `Bearer ${programAdminToken}`)
+        ).statusCode,
+      ).toBe(204)
+
+      expect(
+        (
+          await request(app.getHttpServer())
+            .delete(`/course-offerings/${siblingOfferingId}`)
+            .set('Authorization', `Bearer ${facultyAdminToken}`)
+        ).statusCode,
+      ).toBe(204)
     })
   })
 })

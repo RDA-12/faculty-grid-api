@@ -8,6 +8,7 @@ import { DatabaseModule } from '../../src/common/database/database.module.js'
 import { TestDatabaseModule } from '../common/database/test-database.js'
 import { TestConfig } from '../common/test-config.js'
 import { createUserMock } from '../common/mock/db-mock-data.js'
+import { Role } from '../../src/authz/entities/role.entity.js'
 import {
   createTestingApp,
   excpectResponseInvalidAuth,
@@ -1027,6 +1028,536 @@ describe('CourseOfferingSchedule', () => {
         .delete('/course-offering-schedules/id')
         .set('Authorization', 'Bearer invalid-token')
       excpectResponseInvalidAuth(invalidRes)
+    })
+  })
+
+  describe('scoped authorization', () => {
+    let facultyAdminToken: string
+    let programAdminToken: string
+    let prog1OfferingId: string
+    let siblingOfferingId: string
+    let otherFacOfferingId: string
+    let crossProgramLecturerId: string
+    let guestLecturerId: string
+    let sharedRoomId: string
+
+    beforeAll(async () => {
+      for (const table of [
+        'course_offering_schedules',
+        'course_offerings',
+        'terms',
+        'academic_years',
+        'lecturers',
+        'rooms',
+        'buildings',
+        'courses',
+        'programs',
+        'faculties',
+      ]) {
+        await dataSource.query(`DELETE FROM "${table}"`)
+      }
+
+      const fac1Id = (
+        await request(app.getHttpServer())
+          .post('/faculties')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ name: 'Scoped Engineering' })
+      ).body.data.id as string
+
+      const fac2Id = (
+        await request(app.getHttpServer())
+          .post('/faculties')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ name: 'Scoped Economics' })
+      ).body.data.id as string
+
+      const prog1Id = (
+        await request(app.getHttpServer())
+          .post('/programs')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Informatics',
+            degreeLevel: 'bachelor',
+            facultyId: fac1Id,
+          })
+      ).body.data.id as string
+
+      const siblingProgId = (
+        await request(app.getHttpServer())
+          .post('/programs')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Information Systems',
+            degreeLevel: 'bachelor',
+            facultyId: fac1Id,
+          })
+      ).body.data.id as string
+
+      const prog2Id = (
+        await request(app.getHttpServer())
+          .post('/programs')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Management',
+            degreeLevel: 'bachelor',
+            facultyId: fac2Id,
+          })
+      ).body.data.id as string
+
+      const prog1CourseId = (
+        await request(app.getHttpServer())
+          .post('/courses')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            code: 'CS101',
+            name: 'Algorithms',
+            credits: 3,
+            semester: 1,
+            courseType: 'mandatory',
+            deliveryType: 'theory',
+            programId: prog1Id,
+          })
+      ).body.data.id as string
+
+      const siblingCourseId = (
+        await request(app.getHttpServer())
+          .post('/courses')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            code: 'IS101',
+            name: 'Enterprise Systems',
+            credits: 3,
+            semester: 1,
+            courseType: 'mandatory',
+            deliveryType: 'theory',
+            programId: siblingProgId,
+          })
+      ).body.data.id as string
+
+      const otherFacCourseId = (
+        await request(app.getHttpServer())
+          .post('/courses')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            code: 'EC101',
+            name: 'Macroeconomics',
+            credits: 3,
+            semester: 1,
+            courseType: 'mandatory',
+            deliveryType: 'theory',
+            programId: prog2Id,
+          })
+      ).body.data.id as string
+
+      const yearId = (
+        await request(app.getHttpServer())
+          .post('/academic-years')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: '2026/2027',
+            startDate: '2026-08-01',
+            endDate: '2027-07-31',
+            status: 'active',
+          })
+      ).body.data.id as string
+
+      const termId = (
+        await request(app.getHttpServer())
+          .post('/terms')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            academicYearId: yearId,
+            name: 'Odd Semester',
+            startDate: '2026-08-15',
+            endDate: '2026-12-20',
+            status: 'active',
+          })
+      ).body.data.id as string
+
+      prog1OfferingId = (
+        await request(app.getHttpServer())
+          .post('/course-offerings')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ termId, courseId: prog1CourseId, name: 'A1' })
+      ).body.data.id as string
+
+      siblingOfferingId = (
+        await request(app.getHttpServer())
+          .post('/course-offerings')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ termId, courseId: siblingCourseId, name: 'B1' })
+      ).body.data.id as string
+
+      otherFacOfferingId = (
+        await request(app.getHttpServer())
+          .post('/course-offerings')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ termId, courseId: otherFacCourseId, name: 'C1' })
+      ).body.data.id as string
+
+      crossProgramLecturerId = (
+        await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'internal',
+            name: 'Cross Program Lecturer',
+            displayName: 'Dr. Cross',
+            programId: prog2Id,
+            employmentStatus: 'contract',
+            academicDegree: 'doctorate',
+          })
+      ).body.data.id as string
+
+      guestLecturerId = (
+        await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'guest',
+            name: 'Guest Lecturer',
+            displayName: 'Dr. Guest',
+            academicDegree: 'master',
+          })
+      ).body.data.id as string
+
+      const buildingId = (
+        await request(app.getHttpServer())
+          .post('/buildings')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ name: 'Scoped Building' })
+      ).body.data.id as string
+
+      sharedRoomId = (
+        await request(app.getHttpServer())
+          .post('/rooms')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ buildingId, name: 'R201', type: 'classroom' })
+      ).body.data.id as string
+
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Schedule Fac Admin',
+          email: 'sched-fac-admin@university.ac.id',
+          password: 'password1234',
+          roles: [{ role: Role.adminFaculty, facultyId: fac1Id }],
+        })
+      facultyAdminToken = (
+        await request(app.getHttpServer()).post('/auth/login').send({
+          email: 'sched-fac-admin@university.ac.id',
+          password: 'password1234',
+        })
+      ).body.data.accessToken as string
+
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          name: 'Schedule Prog Admin',
+          email: 'sched-prog-admin@university.ac.id',
+          password: 'password1234',
+          roles: [{ role: Role.adminProgram, programId: prog1Id }],
+        })
+      programAdminToken = (
+        await request(app.getHttpServer()).post('/auth/login').send({
+          email: 'sched-prog-admin@university.ac.id',
+          password: 'password1234',
+        })
+      ).body.data.accessToken as string
+    })
+
+    beforeEach(async () => {
+      await dataSource.query(`DELETE FROM "course_offering_schedules"`)
+    })
+
+    it('should scope POST /course-offering-schedules while allowing cross-program/guest lecturers and shared rooms', async () => {
+      const progOkRes = await request(app.getHttpServer())
+        .post('/course-offering-schedules')
+        .set('Authorization', `Bearer ${programAdminToken}`)
+        .send({
+          courseOfferingId: prog1OfferingId,
+          weekNumber: 1,
+          date: '2026-09-07',
+          startTime: '08:00',
+          endTime: '10:00',
+          lecturerId: crossProgramLecturerId,
+          roomId: sharedRoomId,
+        })
+      expect(progOkRes.statusCode).toBe(201)
+
+      const progGuestRes = await request(app.getHttpServer())
+        .post('/course-offering-schedules')
+        .set('Authorization', `Bearer ${programAdminToken}`)
+        .send({
+          courseOfferingId: prog1OfferingId,
+          weekNumber: 2,
+          date: '2026-09-14',
+          startTime: '08:00',
+          endTime: '10:00',
+          lecturerId: guestLecturerId,
+          roomId: null,
+        })
+      expect(progGuestRes.statusCode).toBe(201)
+
+      const progSiblingDenied = await request(app.getHttpServer())
+        .post('/course-offering-schedules')
+        .set('Authorization', `Bearer ${programAdminToken}`)
+        .send({
+          courseOfferingId: siblingOfferingId,
+          weekNumber: 1,
+          date: '2026-09-07',
+          startTime: '10:00',
+          endTime: '12:00',
+          lecturerId: guestLecturerId,
+          roomId: sharedRoomId,
+        })
+      expect(progSiblingDenied.statusCode).toBe(403)
+
+      const progOtherFacDenied = await request(app.getHttpServer())
+        .post('/course-offering-schedules')
+        .set('Authorization', `Bearer ${programAdminToken}`)
+        .send({
+          courseOfferingId: otherFacOfferingId,
+          weekNumber: 1,
+          date: '2026-09-07',
+          startTime: '10:00',
+          endTime: '12:00',
+          lecturerId: guestLecturerId,
+          roomId: sharedRoomId,
+        })
+      expect(progOtherFacDenied.statusCode).toBe(403)
+
+      const facSiblingOk = await request(app.getHttpServer())
+        .post('/course-offering-schedules')
+        .set('Authorization', `Bearer ${facultyAdminToken}`)
+        .send({
+          courseOfferingId: siblingOfferingId,
+          weekNumber: 1,
+          date: '2026-09-07',
+          startTime: '10:00',
+          endTime: '12:00',
+          lecturerId: guestLecturerId,
+          roomId: sharedRoomId,
+        })
+      expect(facSiblingOk.statusCode).toBe(201)
+
+      const facOtherDenied = await request(app.getHttpServer())
+        .post('/course-offering-schedules')
+        .set('Authorization', `Bearer ${facultyAdminToken}`)
+        .send({
+          courseOfferingId: otherFacOfferingId,
+          weekNumber: 1,
+          date: '2026-09-07',
+          startTime: '12:00',
+          endTime: '14:00',
+          lecturerId: guestLecturerId,
+          roomId: sharedRoomId,
+        })
+      expect(facOtherDenied.statusCode).toBe(403)
+    })
+
+    it('should scope PUT /course-offering-schedules/:id for admin-faculty and admin-program', async () => {
+      const prog1SchedId = (
+        await request(app.getHttpServer())
+          .post('/course-offering-schedules')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            courseOfferingId: prog1OfferingId,
+            weekNumber: 1,
+            date: '2026-09-07',
+            startTime: '08:00',
+            endTime: '10:00',
+            lecturerId: crossProgramLecturerId,
+            roomId: sharedRoomId,
+          })
+      ).body.data.id as string
+
+      const siblingSchedId = (
+        await request(app.getHttpServer())
+          .post('/course-offering-schedules')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            courseOfferingId: siblingOfferingId,
+            weekNumber: 1,
+            date: '2026-09-07',
+            startTime: '10:00',
+            endTime: '12:00',
+            lecturerId: guestLecturerId,
+            roomId: sharedRoomId,
+          })
+      ).body.data.id as string
+
+      const otherFacSchedId = (
+        await request(app.getHttpServer())
+          .post('/course-offering-schedules')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            courseOfferingId: otherFacOfferingId,
+            weekNumber: 1,
+            date: '2026-09-07',
+            startTime: '12:00',
+            endTime: '14:00',
+            lecturerId: guestLecturerId,
+            roomId: sharedRoomId,
+          })
+      ).body.data.id as string
+
+      expect(
+        (
+          await request(app.getHttpServer())
+            .put(`/course-offering-schedules/${prog1SchedId}`)
+            .set('Authorization', `Bearer ${programAdminToken}`)
+            .send({
+              date: '2026-09-08',
+              startTime: '08:00',
+              endTime: '10:00',
+              lecturerId: guestLecturerId,
+              roomId: null,
+            })
+        ).statusCode,
+      ).toBe(200)
+
+      expect(
+        (
+          await request(app.getHttpServer())
+            .put(`/course-offering-schedules/${siblingSchedId}`)
+            .set('Authorization', `Bearer ${programAdminToken}`)
+            .send({
+              date: '2026-09-08',
+              startTime: '10:00',
+              endTime: '12:00',
+              lecturerId: guestLecturerId,
+              roomId: sharedRoomId,
+            })
+        ).statusCode,
+      ).toBe(403)
+
+      expect(
+        (
+          await request(app.getHttpServer())
+            .put(`/course-offering-schedules/${siblingSchedId}`)
+            .set('Authorization', `Bearer ${facultyAdminToken}`)
+            .send({
+              date: '2026-09-08',
+              startTime: '10:00',
+              endTime: '12:00',
+              lecturerId: crossProgramLecturerId,
+              roomId: sharedRoomId,
+            })
+        ).statusCode,
+      ).toBe(200)
+
+      expect(
+        (
+          await request(app.getHttpServer())
+            .put(`/course-offering-schedules/${otherFacSchedId}`)
+            .set('Authorization', `Bearer ${facultyAdminToken}`)
+            .send({
+              date: '2026-09-08',
+              startTime: '12:00',
+              endTime: '14:00',
+              lecturerId: guestLecturerId,
+              roomId: sharedRoomId,
+            })
+        ).statusCode,
+      ).toBe(403)
+    })
+
+    it('should scope DELETE /course-offering-schedules/:id for admin-faculty and admin-program', async () => {
+      const prog1SchedId = (
+        await request(app.getHttpServer())
+          .post('/course-offering-schedules')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            courseOfferingId: prog1OfferingId,
+            weekNumber: 1,
+            date: '2026-09-07',
+            startTime: '08:00',
+            endTime: '10:00',
+            lecturerId: crossProgramLecturerId,
+            roomId: sharedRoomId,
+          })
+      ).body.data.id as string
+
+      const siblingSchedId = (
+        await request(app.getHttpServer())
+          .post('/course-offering-schedules')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            courseOfferingId: siblingOfferingId,
+            weekNumber: 1,
+            date: '2026-09-07',
+            startTime: '10:00',
+            endTime: '12:00',
+            lecturerId: guestLecturerId,
+            roomId: sharedRoomId,
+          })
+      ).body.data.id as string
+
+      const otherFacSchedId = (
+        await request(app.getHttpServer())
+          .post('/course-offering-schedules')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            courseOfferingId: otherFacOfferingId,
+            weekNumber: 1,
+            date: '2026-09-07',
+            startTime: '12:00',
+            endTime: '14:00',
+            lecturerId: guestLecturerId,
+            roomId: sharedRoomId,
+          })
+      ).body.data.id as string
+
+      expect(
+        (
+          await request(app.getHttpServer())
+            .delete(`/course-offering-schedules/${siblingSchedId}`)
+            .set('Authorization', `Bearer ${programAdminToken}`)
+        ).statusCode,
+      ).toBe(403)
+
+      expect(
+        (
+          await request(app.getHttpServer())
+            .delete(`/course-offering-schedules/${otherFacSchedId}`)
+            .set('Authorization', `Bearer ${facultyAdminToken}`)
+        ).statusCode,
+      ).toBe(403)
+
+      expect(
+        (
+          await request(app.getHttpServer())
+            .delete('/course-offering-schedules/non-existent-id')
+            .set('Authorization', `Bearer ${programAdminToken}`)
+        ).statusCode,
+      ).toBe(204)
+
+      expect(
+        (
+          await request(app.getHttpServer())
+            .delete('/course-offering-schedules/non-existent-id')
+            .set('Authorization', `Bearer ${facultyAdminToken}`)
+        ).statusCode,
+      ).toBe(204)
+
+      expect(
+        (
+          await request(app.getHttpServer())
+            .delete(`/course-offering-schedules/${prog1SchedId}`)
+            .set('Authorization', `Bearer ${programAdminToken}`)
+        ).statusCode,
+      ).toBe(204)
+
+      expect(
+        (
+          await request(app.getHttpServer())
+            .delete(`/course-offering-schedules/${siblingSchedId}`)
+            .set('Authorization', `Bearer ${facultyAdminToken}`)
+        ).statusCode,
+      ).toBe(204)
     })
   })
 })

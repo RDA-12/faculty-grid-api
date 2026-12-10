@@ -2,6 +2,7 @@ import { ConflictException } from '../../common/app-exception.js'
 import { AppResult } from '../../common/app-result.js'
 import { TermStatus } from '../../academic-calendar/entities/term.entity.js'
 import type { GetTermByIdUseCase } from '../../academic-calendar/use-cases/get-term-by-id.use-case.js'
+import type { Course } from '../../course/entities/course.entity.js'
 import type { GetCourseByIdUseCase } from '../../course/use-cases/get-course-by-id.use-case.js'
 
 export async function validateCourseOfferingReferences(
@@ -11,7 +12,7 @@ export async function validateCourseOfferingReferences(
   },
   getTermByIdUseCase: GetTermByIdUseCase,
   getCourseByIdUseCase: GetCourseByIdUseCase,
-): Promise<AppResult<null>> {
+): Promise<AppResult<Course>> {
   const termResult = await getTermByIdUseCase.execute(params.termId)
   if (termResult.exception) {
     return AppResult.failed(termResult.exception)
@@ -29,5 +30,5 @@ export async function validateCourseOfferingReferences(
     return AppResult.failed(courseResult.exception)
   }
 
-  return AppResult.success(null)
+  return AppResult.success(courseResult.data!)
 }
