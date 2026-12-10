@@ -161,6 +161,19 @@ export class NotFoundException extends AppException {
   }
 }
 
+/** Exception when authenticated user does not have permission for target resource */
+export class ForbiddenException extends AppException {
+  constructor(
+    detail = 'Anda tidak memiliki izin untuk mengakses sumber daya ini.',
+  ) {
+    super({
+      status: 403,
+      title: 'Akses ditolak',
+      detail: detail,
+    })
+  }
+}
+
 /**
  * Exception when client trying to refresh their token with
  * invalid refresh token

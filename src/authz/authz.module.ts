@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 import { UserRoleRepository } from './repositories/user-role.repository.js'
 import { AssignRoleUseCase } from './use-cases/assign-role.use-case.js'
+import { CheckScopeAccessUseCase } from './use-cases/check-scope-access.use-case.js'
 import { AuthorizationModule } from '@nestjs/authorization'
 import { GetRolesByUserIdUseCase } from './use-cases/get-roles-by-user-id.use-case.js'
 import type { AuthzUser } from './entities/authz-user.js'
@@ -55,7 +56,16 @@ import { UserPolicy } from '../user/policies/user.policy.js'
       },
     }),
   ],
-  providers: [UserRoleRepository, AssignRoleUseCase, GetRolesByUserIdUseCase],
-  exports: [AssignRoleUseCase, GetRolesByUserIdUseCase],
+  providers: [
+    UserRoleRepository,
+    AssignRoleUseCase,
+    GetRolesByUserIdUseCase,
+    CheckScopeAccessUseCase,
+  ],
+  exports: [
+    AssignRoleUseCase,
+    GetRolesByUserIdUseCase,
+    CheckScopeAccessUseCase,
+  ],
 })
 export class AuthzModule {}
