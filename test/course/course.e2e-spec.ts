@@ -8,6 +8,7 @@ import { DatabaseModule } from '../../src/common/database/database.module.js'
 import { TestDatabaseModule } from '../common/database/test-database.js'
 import { TestConfig } from '../common/test-config.js'
 import { createUserMock } from '../common/mock/db-mock-data.js'
+import { Role } from '../../src/authz/entities/role.entity.js'
 import {
   createTestingApp,
   excpectResponseInvalidAuth,
@@ -18,9 +19,12 @@ import {
 describe('Course', () => {
   let dataSource: DataSource
   let accessToken: string
+  let facultyAdminToken: string
+  let programAdminToken: string
   let app: INestApplication
   let program: { id: string }
   let otherProgram: { id: string }
+  let otherFacultyProgram: { id: string }
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -64,6 +68,56 @@ describe('Course', () => {
         facultyId,
       })
     otherProgram = otherProgramRes.body.data
+
+    const otherFacultyRes = await request(app.getHttpServer())
+      .post('/faculties')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ name: 'Economics' })
+    const otherFacultyId = otherFacultyRes.body.data.id
+
+    const otherFacultyProgramRes = await request(app.getHttpServer())
+      .post('/programs')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        name: 'Management',
+        degreeLevel: 'bachelor',
+        facultyId: otherFacultyId,
+      })
+    otherFacultyProgram = otherFacultyProgramRes.body.data
+
+    await request(app.getHttpServer())
+      .post('/auth/register')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        name: 'Faculty Admin',
+        email: 'course-fac-admin@university.ac.id',
+        password: 'password1234',
+        roles: [{ role: Role.adminFaculty, facultyId }],
+      })
+    const facLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: 'course-fac-admin@university.ac.id',
+        password: 'password1234',
+      })
+    facultyAdminToken = facLogin.body.data.accessToken as string
+
+    await request(app.getHttpServer())
+      .post('/auth/register')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        name: 'Program Admin',
+        email: 'course-prog-admin@university.ac.id',
+        password: 'password1234',
+        roles: [{ role: Role.adminProgram, programId: program.id }],
+      })
+    const progLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: 'course-prog-admin@university.ac.id',
+        password: 'password1234',
+      })
+    programAdminToken = progLogin.body.data.accessToken as string
   })
 
   afterAll(async () => {
@@ -227,6 +281,78 @@ describe('Course', () => {
         })
 
       excpectResponseMissingAuth(response)
+    })
+
+    it('should allow admin-faculty and admin-program to create in scope and return 403 out of scope', async () => {
+      const facOkRes = await request(app.getHttpServer())
+        .post('/courses')
+        .set('Authorization', `Bearer ${facultyAdminToken}`)
+        .send({
+          code: 'CS201',
+          name: 'Fac Course',
+          credits: 3,
+          semester: 2,
+          courseType: 'mandatory',
+          deliveryType: 'theory',
+          programId: program.id,
+        })
+      expect(facOkRes.statusCode).toBe(201)
+
+      const facDeniedRes = await request(app.getHttpServer())
+        .post('/courses')
+        .set('Authorization', `Bearer ${facultyAdminToken}`)
+        .send({
+          code: 'EC101',
+          name: 'Other Fac Course',
+          credits: 3,
+          semester: 1,
+          courseType: 'mandatory',
+          deliveryType: 'theory',
+          programId: otherFacultyProgram.id,
+        })
+      expect(facDeniedRes.statusCode).toBe(403)
+
+      const progOkRes = await request(app.getHttpServer())
+        .post('/courses')
+        .set('Authorization', `Bearer ${programAdminToken}`)
+        .send({
+          code: 'CS202',
+          name: 'Prog Course',
+          credits: 3,
+          semester: 2,
+          courseType: 'mandatory',
+          deliveryType: 'theory',
+          programId: program.id,
+        })
+      expect(progOkRes.statusCode).toBe(201)
+
+      const progSiblingDeniedRes = await request(app.getHttpServer())
+        .post('/courses')
+        .set('Authorization', `Bearer ${programAdminToken}`)
+        .send({
+          code: 'IS201',
+          name: 'Sibling Prog Course',
+          credits: 3,
+          semester: 2,
+          courseType: 'mandatory',
+          deliveryType: 'theory',
+          programId: otherProgram.id,
+        })
+      expect(progSiblingDeniedRes.statusCode).toBe(403)
+
+      const progOtherFacDeniedRes = await request(app.getHttpServer())
+        .post('/courses')
+        .set('Authorization', `Bearer ${programAdminToken}`)
+        .send({
+          code: 'EC102',
+          name: 'Other Fac Prog Course',
+          credits: 3,
+          semester: 1,
+          courseType: 'mandatory',
+          deliveryType: 'theory',
+          programId: otherFacultyProgram.id,
+        })
+      expect(progOtherFacDeniedRes.statusCode).toBe(403)
     })
 
     it('should return 401 when Auth header is invalid', async () => {
@@ -624,6 +750,106 @@ describe('Course', () => {
       excpectResponseMissingAuth(response)
     })
 
+    it('should allow admin-faculty and admin-program to update in scope and return 403 out of scope or when moving out of scope', async () => {
+      const otherFacCourseRes = await request(app.getHttpServer())
+        .post('/courses')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          code: 'EC101',
+          name: 'Macroeconomics',
+          credits: 3,
+          semester: 1,
+          courseType: 'mandatory',
+          deliveryType: 'theory',
+          programId: otherFacultyProgram.id,
+        })
+      const otherFacCourse = otherFacCourseRes.body.data
+
+      const progOkRes = await request(app.getHttpServer())
+        .put(`/courses/${createdCourse.id}`)
+        .set('Authorization', `Bearer ${programAdminToken}`)
+        .send({
+          code: 'CS101',
+          name: 'Data Structures Prog Updated',
+          credits: 3,
+          semester: 1,
+          courseType: 'mandatory',
+          deliveryType: 'theory',
+          programId: program.id,
+        })
+      expect(progOkRes.statusCode).toBe(200)
+
+      const progMoveDeniedRes = await request(app.getHttpServer())
+        .put(`/courses/${createdCourse.id}`)
+        .set('Authorization', `Bearer ${programAdminToken}`)
+        .send({
+          code: 'CS101',
+          name: 'Move to Sibling',
+          credits: 3,
+          semester: 1,
+          courseType: 'mandatory',
+          deliveryType: 'theory',
+          programId: otherProgram.id,
+        })
+      expect(progMoveDeniedRes.statusCode).toBe(403)
+
+      const progEditSiblingDeniedRes = await request(app.getHttpServer())
+        .put(`/courses/${secondCourse.id}`)
+        .set('Authorization', `Bearer ${programAdminToken}`)
+        .send({
+          code: secondCourse.code,
+          name: 'Hack Sibling',
+          credits: 3,
+          semester: 2,
+          courseType: 'mandatory',
+          deliveryType: 'theory',
+          programId: otherProgram.id,
+        })
+      expect(progEditSiblingDeniedRes.statusCode).toBe(403)
+
+      const facMoveInFacRes = await request(app.getHttpServer())
+        .put(`/courses/${createdCourse.id}`)
+        .set('Authorization', `Bearer ${facultyAdminToken}`)
+        .send({
+          code: 'CS101-MOVED',
+          name: 'Moved Within Faculty',
+          credits: 3,
+          semester: 1,
+          courseType: 'mandatory',
+          deliveryType: 'theory',
+          programId: otherProgram.id,
+        })
+      expect(facMoveInFacRes.statusCode).toBe(200)
+
+      const facMoveOutDeniedRes = await request(app.getHttpServer())
+        .put(`/courses/${createdCourse.id}`)
+        .set('Authorization', `Bearer ${facultyAdminToken}`)
+        .send({
+          code: 'CS101-MOVED',
+          name: 'Move Out of Faculty',
+          credits: 3,
+          semester: 1,
+          courseType: 'mandatory',
+          deliveryType: 'theory',
+          programId: otherFacultyProgram.id,
+        })
+      expect(facMoveOutDeniedRes.statusCode).toBe(403)
+
+      const facEditOtherDeniedRes = await request(app.getHttpServer())
+        .put(`/courses/${otherFacCourse.id}`)
+        .set('Authorization', `Bearer ${facultyAdminToken}`)
+        .send({
+          code: 'EC101',
+          name: 'Hack Other Faculty',
+          credits: 3,
+          semester: 1,
+          courseType: 'mandatory',
+          deliveryType: 'theory',
+          programId: otherFacultyProgram.id,
+        })
+      expect(facEditOtherDeniedRes.statusCode).toBe(403)
+    })
+
     it('should return 401 when Auth header is invalid', async () => {
       const response = await request(app.getHttpServer())
         .put(`/courses/${createdCourse.id}`)
@@ -691,6 +917,66 @@ describe('Course', () => {
       )
 
       excpectResponseMissingAuth(response)
+    })
+
+    it('should allow admin-faculty and admin-program to delete in scope, keep 204 on missing, and return 403 out of scope', async () => {
+      const siblingCourseRes = await request(app.getHttpServer())
+        .post('/courses')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          code: 'IS101',
+          name: 'Sibling Course',
+          credits: 3,
+          semester: 1,
+          courseType: 'mandatory',
+          deliveryType: 'theory',
+          programId: otherProgram.id,
+        })
+      const siblingCourseId = siblingCourseRes.body.data.id as string
+
+      const otherFacCourseRes = await request(app.getHttpServer())
+        .post('/courses')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          code: 'EC101',
+          name: 'Other Fac Course',
+          credits: 3,
+          semester: 1,
+          courseType: 'mandatory',
+          deliveryType: 'theory',
+          programId: otherFacultyProgram.id,
+        })
+      const otherFacCourseId = otherFacCourseRes.body.data.id as string
+
+      const progDeniedRes = await request(app.getHttpServer())
+        .delete(`/courses/${siblingCourseId}`)
+        .set('Authorization', `Bearer ${programAdminToken}`)
+      expect(progDeniedRes.statusCode).toBe(403)
+
+      const facDeniedRes = await request(app.getHttpServer())
+        .delete(`/courses/${otherFacCourseId}`)
+        .set('Authorization', `Bearer ${facultyAdminToken}`)
+      expect(facDeniedRes.statusCode).toBe(403)
+
+      const progMissingRes = await request(app.getHttpServer())
+        .delete('/courses/non-existent-id')
+        .set('Authorization', `Bearer ${programAdminToken}`)
+      expect(progMissingRes.statusCode).toBe(204)
+
+      const facMissingRes = await request(app.getHttpServer())
+        .delete('/courses/non-existent-id')
+        .set('Authorization', `Bearer ${facultyAdminToken}`)
+      expect(facMissingRes.statusCode).toBe(204)
+
+      const progDeleteOk = await request(app.getHttpServer())
+        .delete(`/courses/${toBeDeleted.id}`)
+        .set('Authorization', `Bearer ${programAdminToken}`)
+      expect(progDeleteOk.statusCode).toBe(204)
+
+      const facDeleteOk = await request(app.getHttpServer())
+        .delete(`/courses/${siblingCourseId}`)
+        .set('Authorization', `Bearer ${facultyAdminToken}`)
+      expect(facDeleteOk.statusCode).toBe(204)
     })
 
     it('should return 401 when Auth header is invalid', async () => {

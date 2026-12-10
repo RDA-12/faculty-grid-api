@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing'
 import { ConfigService } from '@nestjs/config'
-import { User } from '../../user/entities/user.entity.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
 import {
   Course,
   CourseDeliveryType,
@@ -26,16 +27,20 @@ import {
   UpdateCourseParams,
   UpdateCourseUseCase,
 } from '../use-cases/update-course.use-case.js'
-import { DeleteCourseUseCase } from '../use-cases/delete-course.use-case.js'
+import {
+  DeleteCourseParams,
+  DeleteCourseUseCase,
+} from '../use-cases/delete-course.use-case.js'
 import { AppResult } from '../../common/app-result.js'
 import { AppException } from '../../common/app-exception.js'
 import { PaginatedResult, PaginationResult } from '../../common/pagination.js'
 
 describe('CourseController', () => {
-  const user = new User({
+  const user = new AuthzUser({
     id: 'user-id',
     name: 'name',
     email: 'email',
+    roles: [new UserRole({ role: Role.admin })],
   })
   const course = new Course({
     id: 'course-id',
@@ -138,6 +143,7 @@ describe('CourseController', () => {
       deliveryType: createCourseRequest.deliveryType,
       programId: createCourseRequest.programId,
       createdBy: user.id,
+      actor: user,
     })
 
     it('calls CreateCourseUseCase once', async () => {
@@ -281,6 +287,7 @@ describe('CourseController', () => {
       courseType: updateCourseRequest.courseType,
       deliveryType: updateCourseRequest.deliveryType,
       programId: updateCourseRequest.programId,
+      actor: user,
     })
 
     it('calls UpdateCourseUseCase once', async () => {
@@ -326,7 +333,7 @@ describe('CourseController', () => {
       await courseController.deleteCourse(user, 'course-id')
 
       expect(deleteCourseUseCase.execute).toHaveBeenCalledExactlyOnceWith(
-        'course-id',
+        new DeleteCourseParams({ id: 'course-id', actor: user }),
       )
     })
 

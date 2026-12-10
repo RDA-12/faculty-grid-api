@@ -15,6 +15,8 @@ import {
 import { CreateCourseParams } from '../use-cases/create-course.use-case.js'
 import { GetCoursesParams } from '../use-cases/get-courses.use-case.js'
 import { UpdateCourseParams } from '../use-cases/update-course.use-case.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
 import { AppResult } from '../../common/app-result.js'
 import {
   AlreadyExistsException,
@@ -28,6 +30,7 @@ import {
 
 describe('CourseRepository', () => {
   let params: CreateCourseParams
+  let adminActor: AuthzUser
   let userDb: UserDBEntity
   let programDb: ProgramDBEntity
   let otherProgramDb: ProgramDBEntity
@@ -50,6 +53,12 @@ describe('CourseRepository', () => {
     insertUserDb.name = 'Admin User'
     insertUserDb.email = 'admin@example.com'
     userDb = await dataSource.manager.save(insertUserDb)
+    adminActor = new AuthzUser({
+      id: userDb.id,
+      name: userDb.name,
+      email: userDb.email,
+      roles: [new UserRole({ role: Role.admin })],
+    })
 
     const insertFacultyDb = new FacultyDBEntity()
     insertFacultyDb.name = 'Engineering'
@@ -90,6 +99,7 @@ describe('CourseRepository', () => {
         deliveryType: CourseDeliveryType.theory,
         programId: programDb.id,
         createdBy: userDb.id,
+        actor: adminActor,
       })
     })
 
@@ -147,6 +157,7 @@ describe('CourseRepository', () => {
           deliveryType: params.deliveryType,
           programId: otherProgramDb.id,
           createdBy: params.createdBy,
+          actor: adminActor,
         }),
       )
 
@@ -177,6 +188,7 @@ describe('CourseRepository', () => {
           deliveryType: params.deliveryType,
           programId: 'not-found',
           createdBy: params.createdBy,
+          actor: adminActor,
         }),
       )
 
@@ -198,6 +210,7 @@ describe('CourseRepository', () => {
           deliveryType: params.deliveryType,
           programId: params.programId,
           createdBy: 'not-found',
+          actor: adminActor,
         }),
       )
 
@@ -536,6 +549,7 @@ describe('CourseRepository', () => {
           courseType: CourseType.elective,
           deliveryType: CourseDeliveryType.labwork,
           programId: otherProgramDb.id,
+          actor: adminActor,
         }),
       )
 
@@ -577,6 +591,7 @@ describe('CourseRepository', () => {
           courseType: CourseType.elective,
           deliveryType: CourseDeliveryType.labwork,
           programId: savedCourse.programId,
+          actor: adminActor,
         }),
       )
 
@@ -603,6 +618,7 @@ describe('CourseRepository', () => {
           courseType: savedCourse.courseType,
           deliveryType: savedCourse.deliveryType,
           programId: otherCourse.programId,
+          actor: adminActor,
         }),
       )
 
@@ -626,6 +642,7 @@ describe('CourseRepository', () => {
           courseType: CourseType.mandatory,
           deliveryType: CourseDeliveryType.theory,
           programId: programDb.id,
+          actor: adminActor,
         }),
       )
 
@@ -645,6 +662,7 @@ describe('CourseRepository', () => {
           courseType: savedCourse.courseType,
           deliveryType: savedCourse.deliveryType,
           programId: 'not-found',
+          actor: adminActor,
         }),
       )
 

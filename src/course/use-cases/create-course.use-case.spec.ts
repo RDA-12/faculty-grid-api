@@ -1,5 +1,12 @@
 import { Test } from '@nestjs/testing'
 import { AppResult } from '../../common/app-result.js'
+import { AppException, ForbiddenException } from '../../common/app-exception.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
+import {
+  CheckScopeAccessParams,
+  CheckScopeAccessUseCase,
+} from '../../authz/use-cases/check-scope-access.use-case.js'
 import {
   Course,
   CourseDeliveryType,
@@ -10,9 +17,14 @@ import {
   CreateCourseParams,
   CreateCourseUseCase,
 } from './create-course.use-case.js'
-import { AppException } from '../../common/app-exception.js'
 
 describe('CreateCourseUseCase', () => {
+  const actor = new AuthzUser({
+    id: 'createdBy',
+    name: 'User',
+    email: 'user@university.ac.id',
+    roles: [new UserRole({ role: Role.adminProgram, programId: 'program-id' })],
+  })
   const params = new CreateCourseParams({
     code: 'CS101',
     name: 'Data Structures',
@@ -22,6 +34,7 @@ describe('CreateCourseUseCase', () => {
     deliveryType: CourseDeliveryType.theory,
     programId: 'program-id',
     createdBy: 'createdBy',
+    actor,
   })
   const course = new Course({
     id: 'id',
@@ -36,6 +49,9 @@ describe('CreateCourseUseCase', () => {
   let courseRepository: {
     save: ReturnType<typeof vi.fn>
   }
+  let checkScopeAccessUseCase: {
+    execute: ReturnType<typeof vi.fn>
+  }
   let createCourseUseCase: CreateCourseUseCase
 
   beforeEach(async () => {
@@ -47,17 +63,30 @@ describe('CreateCourseUseCase', () => {
             save: vi.fn().mockResolvedValue(AppResult.success(course)),
           },
         },
+        {
+          provide: CheckScopeAccessUseCase,
+          useValue: {
+            execute: vi.fn().mockResolvedValue(AppResult.success(null)),
+          },
+        },
         CreateCourseUseCase,
       ],
     }).compile()
 
     courseRepository = moduleRef.get(CourseRepository)
+    checkScopeAccessUseCase = moduleRef.get(CheckScopeAccessUseCase)
     createCourseUseCase = moduleRef.get(CreateCourseUseCase)
   })
 
-  it('should call CourseRepository.save once', async () => {
+  it('should call CheckScopeAccessUseCase and CourseRepository.save once', async () => {
     await createCourseUseCase.execute(params)
 
+    expect(checkScopeAccessUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+      new CheckScopeAccessParams({
+        actor,
+        programId: params.programId,
+      }),
+    )
     expect(courseRepository.save).toHaveBeenCalledExactlyOnceWith(params)
   })
 
@@ -65,6 +94,18 @@ describe('CreateCourseUseCase', () => {
     const result = await createCourseUseCase.execute(params)
 
     expect(result).toStrictEqual(AppResult.success(course))
+  })
+
+  it('should return failed without calling CourseRepository.save when CheckScopeAccessUseCase fails', async () => {
+    const forbidden = new ForbiddenException()
+    checkScopeAccessUseCase.execute.mockResolvedValueOnce(
+      AppResult.failed(forbidden),
+    )
+
+    const result = await createCourseUseCase.execute(params)
+
+    expect(result).toStrictEqual(AppResult.failed(forbidden))
+    expect(courseRepository.save).not.toHaveBeenCalled()
   })
 
   it('should return failed with exception when CourseRepository.save fails', async () => {

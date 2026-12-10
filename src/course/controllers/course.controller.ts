@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common'
 import { ApiNoContentResponse, ApiTags } from '@nestjs/swagger'
 import { User } from '../../user/entities/user.entity.js'
+import type { AuthzUser } from '../../authz/entities/authz-user.js'
 import { RequiredPermisson } from '../../authz/decorators/required-permission.decorator.js'
 import { Anyone } from '../../authz/decorators/anyone.decorator.js'
 import {
@@ -36,7 +37,10 @@ import {
   UpdateCourseParams,
   UpdateCourseUseCase,
 } from '../use-cases/update-course.use-case.js'
-import { DeleteCourseUseCase } from '../use-cases/delete-course.use-case.js'
+import {
+  DeleteCourseParams,
+  DeleteCourseUseCase,
+} from '../use-cases/delete-course.use-case.js'
 import {
   CourseOut,
   CoursesQuery,
@@ -78,7 +82,7 @@ export class CourseController {
   @RequiredPermisson(CoursePolicy, 'create')
   @Post()
   async createCourse(
-    @CurrentUser() user: User,
+    @CurrentUser() user: AuthzUser,
     @Body() body: CreateCourseDTO,
   ): Promise<AppResult<CourseOut>> {
     this.logger.debug('delegating create new course to CreateCourseUseCase', {
@@ -94,6 +98,7 @@ export class CourseController {
         deliveryType: body.deliveryType,
         programId: body.programId,
         createdBy: user.id,
+        actor: user,
       }),
     )
     if (result.exception) {
@@ -180,7 +185,7 @@ export class CourseController {
   @RequiredPermisson(CoursePolicy, 'update')
   @Put(':id')
   async updateCourse(
-    @CurrentUser() _user: User,
+    @CurrentUser() user: AuthzUser,
     @Param('id') id: string,
     @Body() body: UpdateCourseDTO,
   ): Promise<AppResult<CourseOut>> {
@@ -198,6 +203,7 @@ export class CourseController {
         courseType: body.courseType,
         deliveryType: body.deliveryType,
         programId: body.programId,
+        actor: user,
       }),
     )
     if (result.exception) {
@@ -212,11 +218,13 @@ export class CourseController {
   @RequiredPermisson(CoursePolicy, 'delete')
   @Delete(':id')
   @HttpCode(204)
-  async deleteCourse(@CurrentUser() _user: User, @Param('id') id: string) {
+  async deleteCourse(@CurrentUser() user: AuthzUser, @Param('id') id: string) {
     this.logger.debug('delegating delete course to DeleteCourseUseCase', {
       id,
     })
-    const result = await this.deleteCourseUseCase.execute(id)
+    const result = await this.deleteCourseUseCase.execute(
+      new DeleteCourseParams({ id, actor: user }),
+    )
     if (result.exception) {
       this.logger.debug('failed to delete course', { error: result.exception })
       return result

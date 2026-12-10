@@ -1,6 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common'
 import type { PromiseUseCase } from '../../common/base-use-case.js'
-import type { AppResult } from '../../common/app-result.js'
+import { AppResult } from '../../common/app-result.js'
+import type { AuthzUser } from '../../authz/entities/authz-user.js'
+import {
+  CheckScopeAccessParams,
+  CheckScopeAccessUseCase,
+} from '../../authz/use-cases/check-scope-access.use-case.js'
 import type {
   Course,
   CourseDeliveryType,
@@ -21,6 +26,7 @@ export class CreateCourseParams {
     deliveryType,
     programId,
     createdBy,
+    actor,
   }: Required<CreateCourseParams>) {
     this.code = code
     this.name = name
@@ -30,6 +36,7 @@ export class CreateCourseParams {
     this.deliveryType = deliveryType
     this.programId = programId
     this.createdBy = createdBy
+    this.actor = actor
   }
 
   readonly code: string
@@ -40,6 +47,7 @@ export class CreateCourseParams {
   readonly deliveryType: CourseDeliveryType
   readonly programId: string
   readonly createdBy: string
+  readonly actor: AuthzUser
 }
 
 /**
@@ -50,13 +58,26 @@ export class CreateCourseUseCase implements PromiseUseCase<
   CreateCourseParams,
   Course
 > {
-  constructor(private readonly courseRepository: CourseRepository) {
+  constructor(
+    private readonly courseRepository: CourseRepository,
+    private readonly checkScopeAccessUseCase: CheckScopeAccessUseCase,
+  ) {
     this.logger = new Logger('CreateCourseUseCase')
   }
 
   private readonly logger: Logger
 
-  execute(params: CreateCourseParams): Promise<AppResult<Course>> {
+  async execute(params: CreateCourseParams): Promise<AppResult<Course>> {
+    const scopeResult = await this.checkScopeAccessUseCase.execute(
+      new CheckScopeAccessParams({
+        actor: params.actor,
+        programId: params.programId,
+      }),
+    )
+    if (scopeResult.exception) {
+      return AppResult.failed(scopeResult.exception)
+    }
+
     this.logger.debug('delegating save new course to CourseRepository', {
       params,
     })
