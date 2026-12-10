@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing'
 import { ConfigService } from '@nestjs/config'
-import { User } from '../../user/entities/user.entity.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
 import {
   AcademicDegree,
   EmploymentStatus,
@@ -26,7 +27,10 @@ import {
   UpdateStaffParams,
   UpdateStaffUseCase,
 } from '../use-cases/update-staff.use-case.js'
-import { DeleteStaffUseCase } from '../use-cases/delete-staff.use-case.js'
+import {
+  DeleteStaffParams,
+  DeleteStaffUseCase,
+} from '../use-cases/delete-staff.use-case.js'
 import { AppResult } from '../../common/app-result.js'
 import { AppException } from '../../common/app-exception.js'
 import {
@@ -36,10 +40,17 @@ import {
 } from '../../common/pagination.js'
 
 describe('StaffController', () => {
-  const user = new User({
+  const user = new AuthzUser({
     id: 'user-id',
     name: 'Admin',
     email: 'admin@example.com',
+    roles: [
+      new UserRole({
+        role: Role.admin,
+        facultyId: null,
+        programId: null,
+      }),
+    ],
   })
   const staff = new Staff({
     id: 'staff-id',
@@ -145,6 +156,7 @@ describe('StaffController', () => {
       functionalTitleId: createRequest.functionalTitleId,
       academicDegree: createRequest.academicDegree,
       createdBy: user.id,
+      actor: user,
     })
 
     it('calls CreateStaffUseCase once', async () => {
@@ -275,6 +287,7 @@ describe('StaffController', () => {
       rankId: null,
       functionalTitleId: null,
       academicDegree: updateRequest.academicDegree,
+      actor: user,
     })
 
     it('calls UpdateStaffUseCase once', async () => {
@@ -313,7 +326,9 @@ describe('StaffController', () => {
     it('calls DeleteStaffUseCase once', async () => {
       await staffController.deleteStaff(user, 'id')
 
-      expect(deleteStaffUseCase.execute).toHaveBeenCalledExactlyOnceWith('id')
+      expect(deleteStaffUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+        new DeleteStaffParams({ id: 'id', actor: user }),
+      )
     })
 
     it('should return undefined when DeleteStaffUseCase succeeds', async () => {

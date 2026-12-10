@@ -2,10 +2,17 @@ import { Test } from '@nestjs/testing'
 import { AppResult } from '../../common/app-result.js'
 import {
   AppException,
+  ForbiddenException,
   InvalidRequestError,
   InvalidRequestException,
   NotFoundException,
 } from '../../common/app-exception.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
+import {
+  CheckScopeAccessParams,
+  CheckScopeAccessUseCase,
+} from '../../authz/use-cases/check-scope-access.use-case.js'
 import {
   AcademicDegree,
   EmploymentStatus,
@@ -22,6 +29,25 @@ import {
 } from './create-staff.use-case.js'
 
 describe('CreateStaffUseCase', () => {
+  const adminActor = new AuthzUser({
+    id: 'user-id',
+    name: 'Admin',
+    email: 'admin@example.com',
+    roles: [new UserRole({ role: Role.admin })],
+  })
+  const facultyAdminActor = new AuthzUser({
+    id: 'fac-admin-id',
+    name: 'Faculty Admin',
+    email: 'fac@example.com',
+    roles: [new UserRole({ role: Role.adminFaculty, facultyId: 'faculty-id' })],
+  })
+  const programAdminActor = new AuthzUser({
+    id: 'prog-admin-id',
+    name: 'Program Admin',
+    email: 'prog@example.com',
+    roles: [new UserRole({ role: Role.adminProgram, programId: 'program-id' })],
+  })
+
   const asnRank = new Rank({
     id: 'asn-rank-id',
     name: 'Penata Muda (III/a)',
@@ -53,6 +79,7 @@ describe('CreateStaffUseCase', () => {
   let staffRepository: { save: ReturnType<typeof vi.fn> }
   let getRankByIdUseCase: { execute: ReturnType<typeof vi.fn> }
   let getFunctionalTitleByIdUseCase: { execute: ReturnType<typeof vi.fn> }
+  let checkScopeAccessUseCase: { execute: ReturnType<typeof vi.fn> }
   let createStaffUseCase: CreateStaffUseCase
 
   beforeEach(async () => {
@@ -78,6 +105,12 @@ describe('CreateStaffUseCase', () => {
               .mockResolvedValue(AppResult.success(functionalTitle)),
           },
         },
+        {
+          provide: CheckScopeAccessUseCase,
+          useValue: {
+            execute: vi.fn().mockResolvedValue(AppResult.success(null)),
+          },
+        },
         CreateStaffUseCase,
       ],
     }).compile()
@@ -85,6 +118,7 @@ describe('CreateStaffUseCase', () => {
     staffRepository = moduleRef.get(StaffRepository)
     getRankByIdUseCase = moduleRef.get(GetRankByIdUseCase)
     getFunctionalTitleByIdUseCase = moduleRef.get(GetFunctionalTitleByIdUseCase)
+    checkScopeAccessUseCase = moduleRef.get(CheckScopeAccessUseCase)
     createStaffUseCase = moduleRef.get(CreateStaffUseCase)
   })
 
@@ -99,6 +133,7 @@ describe('CreateStaffUseCase', () => {
       functionalTitleId: functionalTitle.id,
       academicDegree: AcademicDegree.bachelor,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createStaffUseCase.execute(params)
@@ -109,6 +144,13 @@ describe('CreateStaffUseCase', () => {
     expect(
       getFunctionalTitleByIdUseCase.execute,
     ).toHaveBeenCalledExactlyOnceWith(functionalTitle.id)
+    expect(checkScopeAccessUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+      new CheckScopeAccessParams({
+        actor: adminActor,
+        facultyId: null,
+        programId: null,
+      }),
+    )
     expect(staffRepository.save).toHaveBeenCalledExactlyOnceWith(params)
     expect(result).toStrictEqual(AppResult.success(staff))
   })
@@ -122,11 +164,19 @@ describe('CreateStaffUseCase', () => {
       employmentStatus: EmploymentStatus.asn,
       rankId: asnRank.id,
       academicDegree: AcademicDegree.master,
-      createdBy: 'user-id',
+      createdBy: facultyAdminActor.id,
+      actor: facultyAdminActor,
     })
 
     const result = await createStaffUseCase.execute(params)
 
+    expect(checkScopeAccessUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+      new CheckScopeAccessParams({
+        actor: facultyAdminActor,
+        facultyId: 'faculty-id',
+        programId: null,
+      }),
+    )
     expect(staffRepository.save).toHaveBeenCalledExactlyOnceWith(params)
     expect(result).toStrictEqual(AppResult.success(staff))
   })
@@ -140,16 +190,53 @@ describe('CreateStaffUseCase', () => {
       employmentStatus: EmploymentStatus.asn,
       rankId: asnRank.id,
       academicDegree: AcademicDegree.doctorate,
-      createdBy: 'user-id',
+      createdBy: programAdminActor.id,
+      actor: programAdminActor,
     })
 
     const result = await createStaffUseCase.execute(params)
 
+    expect(checkScopeAccessUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+      new CheckScopeAccessParams({
+        actor: programAdminActor,
+        facultyId: null,
+        programId: 'program-id',
+      }),
+    )
     expect(staffRepository.save).toHaveBeenCalledExactlyOnceWith(params)
     expect(result).toStrictEqual(AppResult.success(staff))
   })
 
-  it('should fail with InvalidRequestException when both facultyId and programId are set', async () => {
+  it('should propagate ForbiddenException and skip save when staff target is out of scope', async () => {
+    const forbidden = new ForbiddenException()
+    vi.spyOn(checkScopeAccessUseCase, 'execute').mockResolvedValueOnce(
+      AppResult.failed(forbidden),
+    )
+    const params = new CreateStaffParams({
+      name: staff.name,
+      displayName: staff.displayName,
+      facultyId: null,
+      programId: null,
+      employmentStatus: EmploymentStatus.contract,
+      academicDegree: AcademicDegree.bachelor,
+      createdBy: programAdminActor.id,
+      actor: programAdminActor,
+    })
+
+    const result = await createStaffUseCase.execute(params)
+
+    expect(checkScopeAccessUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+      new CheckScopeAccessParams({
+        actor: programAdminActor,
+        facultyId: null,
+        programId: null,
+      }),
+    )
+    expect(staffRepository.save).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(AppResult.failed(forbidden))
+  })
+
+  it('should fail with InvalidRequestException when both facultyId and programId are set without checking scope', async () => {
     const params = new CreateStaffParams({
       name: staff.name,
       displayName: staff.displayName,
@@ -159,12 +246,14 @@ describe('CreateStaffUseCase', () => {
       rankId: asnRank.id,
       academicDegree: AcademicDegree.bachelor,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createStaffUseCase.execute(params)
 
     expect(getRankByIdUseCase.execute).not.toHaveBeenCalled()
     expect(getFunctionalTitleByIdUseCase.execute).not.toHaveBeenCalled()
+    expect(checkScopeAccessUseCase.execute).not.toHaveBeenCalled()
     expect(staffRepository.save).not.toHaveBeenCalled()
     expect(result).toStrictEqual(
       AppResult.failed(
@@ -188,10 +277,12 @@ describe('CreateStaffUseCase', () => {
       rankId: null,
       academicDegree: AcademicDegree.doctorate,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createStaffUseCase.execute(params)
 
+    expect(checkScopeAccessUseCase.execute).not.toHaveBeenCalled()
     expect(staffRepository.save).not.toHaveBeenCalled()
     expect(result).toStrictEqual(
       AppResult.failed(
@@ -218,6 +309,7 @@ describe('CreateStaffUseCase', () => {
       rankId: militaryRank.id,
       academicDegree: AcademicDegree.doctorate,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createStaffUseCase.execute(params)
@@ -250,6 +342,7 @@ describe('CreateStaffUseCase', () => {
       rankId: militaryRank.id,
       academicDegree: AcademicDegree.master,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createStaffUseCase.execute(params)
@@ -268,6 +361,7 @@ describe('CreateStaffUseCase', () => {
       rankId: null,
       academicDegree: AcademicDegree.master,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createStaffUseCase.execute(params)
@@ -297,6 +391,7 @@ describe('CreateStaffUseCase', () => {
       rankId: asnRank.id,
       academicDegree: AcademicDegree.master,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createStaffUseCase.execute(params)
@@ -326,6 +421,7 @@ describe('CreateStaffUseCase', () => {
       rankId: null,
       academicDegree: AcademicDegree.bachelor,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createStaffUseCase.execute(params)
@@ -347,6 +443,7 @@ describe('CreateStaffUseCase', () => {
       rankId: militaryRank.id,
       academicDegree: AcademicDegree.bachelor,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createStaffUseCase.execute(params)
@@ -371,6 +468,7 @@ describe('CreateStaffUseCase', () => {
       rankId: 'missing-rank',
       academicDegree: AcademicDegree.doctorate,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createStaffUseCase.execute(params)
@@ -392,6 +490,7 @@ describe('CreateStaffUseCase', () => {
       functionalTitleId: 'missing-functional-title',
       academicDegree: AcademicDegree.doctorate,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createStaffUseCase.execute(params)
@@ -410,6 +509,7 @@ describe('CreateStaffUseCase', () => {
       employmentStatus: EmploymentStatus.contract,
       academicDegree: AcademicDegree.doctorate,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createStaffUseCase.execute(params)

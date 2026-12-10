@@ -8,6 +8,7 @@ import { DatabaseModule } from '../../src/common/database/database.module.js'
 import { TestDatabaseModule } from '../common/database/test-database.js'
 import { TestConfig } from '../common/test-config.js'
 import { createUserMock } from '../common/mock/db-mock-data.js'
+import { Role } from '../../src/authz/entities/role.entity.js'
 import {
   createTestingApp,
   excpectResponseInvalidAuth,
@@ -18,10 +19,14 @@ import {
 describe('Staff', () => {
   let dataSource: DataSource
   let accessToken: string
+  let facultyAdminToken: string
+  let programAdminToken: string
   let app: INestApplication
   let faculty: { id: string }
+  let otherFaculty: { id: string }
   let program: { id: string }
   let otherProgram: { id: string }
+  let otherFacultyProgram: { id: string }
   let asnRank: { id: string }
   let militaryRank: { id: string }
   let functionalTitle: { id: string }
@@ -68,6 +73,56 @@ describe('Staff', () => {
         facultyId: faculty.id,
       })
     otherProgram = otherProgramRes.body.data
+
+    const otherFacultyRes = await request(app.getHttpServer())
+      .post('/faculties')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ name: 'Medicine' })
+    otherFaculty = otherFacultyRes.body.data
+
+    const otherFacultyProgramRes = await request(app.getHttpServer())
+      .post('/programs')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        name: 'General Medicine',
+        degreeLevel: 'bachelor',
+        facultyId: otherFaculty.id,
+      })
+    otherFacultyProgram = otherFacultyProgramRes.body.data
+
+    await request(app.getHttpServer())
+      .post('/auth/register')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        name: 'Faculty Admin',
+        email: 'staff-fac-admin@university.ac.id',
+        password: 'password1234',
+        roles: [{ role: Role.adminFaculty, facultyId: faculty.id }],
+      })
+    const facLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: 'staff-fac-admin@university.ac.id',
+        password: 'password1234',
+      })
+    facultyAdminToken = facLogin.body.data.accessToken as string
+
+    await request(app.getHttpServer())
+      .post('/auth/register')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        name: 'Program Admin',
+        email: 'staff-prog-admin@university.ac.id',
+        password: 'password1234',
+        roles: [{ role: Role.adminProgram, programId: program.id }],
+      })
+    const progLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: 'staff-prog-admin@university.ac.id',
+        password: 'password1234',
+      })
+    programAdminToken = progLogin.body.data.accessToken as string
 
     const asnRankRes = await request(app.getHttpServer())
       .post('/ranks')
@@ -795,6 +850,490 @@ describe('Staff', () => {
         .set('Authorization', 'Bearer invalid')
 
       excpectResponseInvalidAuth(response)
+    })
+  })
+
+  describe('scoped authorization', () => {
+    beforeEach(async () => {
+      await dataSource.query(`TRUNCATE TABLE "staff" RESTART IDENTITY CASCADE`)
+    })
+
+    describe('POST /staff', () => {
+      it('allows admin-faculty to create faculty and in-faculty program staff, but rejects university and other faculties', async () => {
+        const resFac = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            name: 'Fac Staff',
+            displayName: 'Fac Staff',
+            facultyId: faculty.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(resFac.statusCode).toBe(201)
+
+        const resProg = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            name: 'Prog Staff',
+            displayName: 'Prog Staff',
+            programId: program.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(resProg.statusCode).toBe(201)
+
+        const resSiblingProg = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            name: 'Sibling Prog Staff',
+            displayName: 'Sibling Prog Staff',
+            programId: otherProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(resSiblingProg.statusCode).toBe(201)
+
+        const resUni = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            name: 'Uni Staff',
+            displayName: 'Uni Staff',
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(resUni.statusCode).toBe(403)
+
+        const resOtherFac = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            name: 'Other Fac Staff',
+            displayName: 'Other Fac Staff',
+            facultyId: otherFaculty.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(resOtherFac.statusCode).toBe(403)
+
+        const resOtherFacProg = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            name: 'Other Fac Prog Staff',
+            displayName: 'Other Fac Prog Staff',
+            programId: otherFacultyProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(resOtherFacProg.statusCode).toBe(403)
+      })
+
+      it('allows admin-program to create own program staff only, rejecting university, faculty, and other programs', async () => {
+        const resOwnProg = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            name: 'Own Prog Staff',
+            displayName: 'Own Prog Staff',
+            programId: program.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(resOwnProg.statusCode).toBe(201)
+
+        const resUni = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            name: 'Uni Staff',
+            displayName: 'Uni Staff',
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(resUni.statusCode).toBe(403)
+
+        const resFac = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            name: 'Fac Staff',
+            displayName: 'Fac Staff',
+            facultyId: faculty.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(resFac.statusCode).toBe(403)
+
+        const resSiblingProg = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            name: 'Sibling Prog Staff',
+            displayName: 'Sibling Prog Staff',
+            programId: otherProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(resSiblingProg.statusCode).toBe(403)
+      })
+    })
+
+    describe('PUT /staff/:id', () => {
+      it('enforces scope for admin-faculty across moves, university-wide, and other faculties', async () => {
+        const facRes = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Fac Staff',
+            displayName: 'Fac Staff',
+            facultyId: faculty.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        const facId = facRes.body.data.id as string
+
+        const uniRes = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Uni Staff',
+            displayName: 'Uni Staff',
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        const uniId = uniRes.body.data.id as string
+
+        const otherFacRes = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Other Fac Staff',
+            displayName: 'Other Fac Staff',
+            facultyId: otherFaculty.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        const otherFacId = otherFacRes.body.data.id as string
+
+        const moveFacToProg = await request(app.getHttpServer())
+          .put(`/staff/${facId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            name: 'Moved To Prog',
+            displayName: 'Moved To Prog',
+            programId: program.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(moveFacToProg.statusCode).toBe(200)
+
+        const moveProgToSibling = await request(app.getHttpServer())
+          .put(`/staff/${facId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            name: 'Moved To Sibling',
+            displayName: 'Moved To Sibling',
+            programId: otherProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(moveProgToSibling.statusCode).toBe(200)
+
+        const moveToUni = await request(app.getHttpServer())
+          .put(`/staff/${facId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            name: 'Move Uni',
+            displayName: 'Move Uni',
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(moveToUni.statusCode).toBe(403)
+
+        const moveToOtherFac = await request(app.getHttpServer())
+          .put(`/staff/${facId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            name: 'Move Other Fac',
+            displayName: 'Move Other Fac',
+            facultyId: otherFaculty.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(moveToOtherFac.statusCode).toBe(403)
+
+        const updateUni = await request(app.getHttpServer())
+          .put(`/staff/${uniId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            name: 'Hack Uni',
+            displayName: 'Hack Uni',
+            facultyId: faculty.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(updateUni.statusCode).toBe(403)
+
+        const updateOtherFac = await request(app.getHttpServer())
+          .put(`/staff/${otherFacId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            name: 'Hack Other Fac',
+            displayName: 'Hack Other Fac',
+            facultyId: otherFaculty.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(updateOtherFac.statusCode).toBe(403)
+      })
+
+      it('enforces scope for admin-program across own program, moves, faculty, and university-wide', async () => {
+        const ownRes = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Own Prog Staff',
+            displayName: 'Own Prog Staff',
+            programId: program.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        const ownId = ownRes.body.data.id as string
+
+        const facRes = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Fac Staff',
+            displayName: 'Fac Staff',
+            facultyId: faculty.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        const facId = facRes.body.data.id as string
+
+        const uniRes = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Uni Staff',
+            displayName: 'Uni Staff',
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        const uniId = uniRes.body.data.id as string
+
+        const updateOwn = await request(app.getHttpServer())
+          .put(`/staff/${ownId}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            name: 'Own Updated',
+            displayName: 'Own Updated',
+            programId: program.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        expect(updateOwn.statusCode).toBe(200)
+
+        const moveToOtherProg = await request(app.getHttpServer())
+          .put(`/staff/${ownId}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            name: 'Move Sibling',
+            displayName: 'Move Sibling',
+            programId: otherProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        expect(moveToOtherProg.statusCode).toBe(403)
+
+        const moveToFac = await request(app.getHttpServer())
+          .put(`/staff/${ownId}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            name: 'Move Fac',
+            displayName: 'Move Fac',
+            facultyId: faculty.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        expect(moveToFac.statusCode).toBe(403)
+
+        const moveToUni = await request(app.getHttpServer())
+          .put(`/staff/${ownId}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            name: 'Move Uni',
+            displayName: 'Move Uni',
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        expect(moveToUni.statusCode).toBe(403)
+
+        const updateFac = await request(app.getHttpServer())
+          .put(`/staff/${facId}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            name: 'Hack Fac',
+            displayName: 'Hack Fac',
+            programId: program.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(updateFac.statusCode).toBe(403)
+
+        const updateUni = await request(app.getHttpServer())
+          .put(`/staff/${uniId}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            name: 'Hack Uni',
+            displayName: 'Hack Uni',
+            programId: program.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        expect(updateUni.statusCode).toBe(403)
+      })
+    })
+
+    describe('DELETE /staff/:id', () => {
+      it('enforces scope for admin-faculty and preserves idempotent 204', async () => {
+        const facRes = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Fac Staff',
+            displayName: 'Fac Staff',
+            facultyId: faculty.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        const siblingProgRes = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Sibling Prog Staff',
+            displayName: 'Sibling Prog Staff',
+            programId: otherProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        const uniRes = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Uni Staff',
+            displayName: 'Uni Staff',
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        const otherFacRes = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Other Fac Staff',
+            displayName: 'Other Fac Staff',
+            facultyId: otherFaculty.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+
+        const delFac = await request(app.getHttpServer())
+          .delete(`/staff/${facRes.body.data.id}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+        expect(delFac.statusCode).toBe(204)
+
+        const delSiblingProg = await request(app.getHttpServer())
+          .delete(`/staff/${siblingProgRes.body.data.id}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+        expect(delSiblingProg.statusCode).toBe(204)
+
+        const delMissing = await request(app.getHttpServer())
+          .delete(`/staff/${facRes.body.data.id}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+        expect(delMissing.statusCode).toBe(204)
+
+        const delUni = await request(app.getHttpServer())
+          .delete(`/staff/${uniRes.body.data.id}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+        expect(delUni.statusCode).toBe(403)
+
+        const delOtherFac = await request(app.getHttpServer())
+          .delete(`/staff/${otherFacRes.body.data.id}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+        expect(delOtherFac.statusCode).toBe(403)
+      })
+
+      it('enforces scope for admin-program and preserves idempotent 204', async () => {
+        const ownRes = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Own Staff',
+            displayName: 'Own Staff',
+            programId: program.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        const facRes = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Fac Staff',
+            displayName: 'Fac Staff',
+            facultyId: faculty.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        const siblingRes = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Sibling Staff',
+            displayName: 'Sibling Staff',
+            programId: otherProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+        const uniRes = await request(app.getHttpServer())
+          .post('/staff')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            name: 'Uni Staff',
+            displayName: 'Uni Staff',
+            employmentStatus: 'contract',
+            academicDegree: 'bachelor',
+          })
+
+        const delOwn = await request(app.getHttpServer())
+          .delete(`/staff/${ownRes.body.data.id}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+        expect(delOwn.statusCode).toBe(204)
+
+        const delMissing = await request(app.getHttpServer())
+          .delete(`/staff/${ownRes.body.data.id}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+        expect(delMissing.statusCode).toBe(204)
+
+        const delFac = await request(app.getHttpServer())
+          .delete(`/staff/${facRes.body.data.id}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+        expect(delFac.statusCode).toBe(403)
+
+        const delSibling = await request(app.getHttpServer())
+          .delete(`/staff/${siblingRes.body.data.id}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+        expect(delSibling.statusCode).toBe(403)
+
+        const delUni = await request(app.getHttpServer())
+          .delete(`/staff/${uniRes.body.data.id}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+        expect(delUni.statusCode).toBe(403)
+      })
     })
   })
 })

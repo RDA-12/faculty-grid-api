@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common'
 import { ApiNoContentResponse, ApiTags } from '@nestjs/swagger'
 import { User } from '../../user/entities/user.entity.js'
+import type { AuthzUser } from '../../authz/entities/authz-user.js'
 import { RequiredPermisson } from '../../authz/decorators/required-permission.decorator.js'
 import { Anyone } from '../../authz/decorators/anyone.decorator.js'
 import {
@@ -36,7 +37,10 @@ import {
   UpdateStaffParams,
   UpdateStaffUseCase,
 } from '../use-cases/update-staff.use-case.js'
-import { DeleteStaffUseCase } from '../use-cases/delete-staff.use-case.js'
+import {
+  DeleteStaffParams,
+  DeleteStaffUseCase,
+} from '../use-cases/delete-staff.use-case.js'
 import {
   CreateStaffDTO,
   StaffOut,
@@ -74,7 +78,7 @@ export class StaffController {
   @RequiredPermisson(StaffPolicy, 'create')
   @Post()
   async createStaff(
-    @CurrentUser() user: User,
+    @CurrentUser() user: AuthzUser,
     @Body() body: CreateStaffDTO,
   ): Promise<AppResult<StaffOut>> {
     this.logger.debug('delegating create new staff to CreateStaffUseCase', {
@@ -91,6 +95,7 @@ export class StaffController {
         functionalTitleId: body.functionalTitleId ?? null,
         academicDegree: body.academicDegree,
         createdBy: user.id,
+        actor: user,
       }),
     )
     if (result.exception) {
@@ -174,7 +179,7 @@ export class StaffController {
   @RequiredPermisson(StaffPolicy, 'update')
   @Put(':id')
   async updateStaff(
-    @CurrentUser() _user: User,
+    @CurrentUser() user: AuthzUser,
     @Param('id') id: string,
     @Body() body: UpdateStaffDTO,
   ): Promise<AppResult<StaffOut>> {
@@ -193,6 +198,7 @@ export class StaffController {
         rankId: body.rankId ?? null,
         functionalTitleId: body.functionalTitleId ?? null,
         academicDegree: body.academicDegree,
+        actor: user,
       }),
     )
     if (result.exception) {
@@ -207,11 +213,13 @@ export class StaffController {
   @RequiredPermisson(StaffPolicy, 'delete')
   @Delete(':id')
   @HttpCode(204)
-  async deleteStaff(@CurrentUser() _user: User, @Param('id') id: string) {
+  async deleteStaff(@CurrentUser() user: AuthzUser, @Param('id') id: string) {
     this.logger.debug('delegating delete staff to DeleteStaffUseCase', {
       id,
     })
-    const result = await this.deleteStaffUseCase.execute(id)
+    const result = await this.deleteStaffUseCase.execute(
+      new DeleteStaffParams({ id, actor: user }),
+    )
     if (result.exception) {
       this.logger.debug('failed to delete staff', {
         error: result.exception,

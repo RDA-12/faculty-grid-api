@@ -1,5 +1,7 @@
 import { DataSource } from 'typeorm'
 import { Test } from '@nestjs/testing'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
 import { UserDBEntity } from '../../common/database/entities/user.entity.js'
 import { FacultyDBEntity } from '../../common/database/entities/faculty.entity.js'
 import { ProgramDBEntity } from '../../common/database/entities/program.entity.js'
@@ -37,6 +39,18 @@ describe('StaffRepository', () => {
   let functionalTitleDb: FunctionalTitleDBEntity
   let dataSource: DataSource
   let staffRepository: StaffRepository
+  const adminActor = new AuthzUser({
+    id: 'admin-id',
+    name: 'Admin',
+    email: 'admin@example.com',
+    roles: [
+      new UserRole({
+        role: Role.admin,
+        facultyId: null,
+        programId: null,
+      }),
+    ],
+  })
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -128,6 +142,7 @@ describe('StaffRepository', () => {
         functionalTitleId: functionalTitleDb.id,
         academicDegree: AcademicDegree.bachelor,
         createdBy: userDb.id,
+        actor: adminActor,
       })
 
       const result = await staffRepository.save(params)
@@ -165,6 +180,7 @@ describe('StaffRepository', () => {
         functionalTitleId: null,
         academicDegree: AcademicDegree.master,
         createdBy: userDb.id,
+        actor: adminActor,
       })
 
       const result = await staffRepository.save(params)
@@ -192,6 +208,7 @@ describe('StaffRepository', () => {
         functionalTitleId: null,
         academicDegree: AcademicDegree.master,
         createdBy: userDb.id,
+        actor: adminActor,
       })
 
       const result = await staffRepository.save(params)
@@ -216,6 +233,7 @@ describe('StaffRepository', () => {
         employmentStatus: EmploymentStatus.contract,
         academicDegree: AcademicDegree.bachelor,
         createdBy: userDb.id,
+        actor: adminActor,
       })
 
       const result = await staffRepository.save(params)
@@ -239,6 +257,7 @@ describe('StaffRepository', () => {
         functionalTitleId: null,
         academicDegree: AcademicDegree.doctorate,
         createdBy: userDb.id,
+        actor: adminActor,
       })
 
       const result = await staffRepository.save(params)
@@ -260,6 +279,7 @@ describe('StaffRepository', () => {
         rankId: 'not-found',
         academicDegree: AcademicDegree.bachelor,
         createdBy: userDb.id,
+        actor: adminActor,
       })
 
       const result = await staffRepository.save(params)
@@ -281,6 +301,7 @@ describe('StaffRepository', () => {
         functionalTitleId: 'not-found',
         academicDegree: AcademicDegree.bachelor,
         createdBy: userDb.id,
+        actor: adminActor,
       })
 
       const result = await staffRepository.save(params)
@@ -304,6 +325,7 @@ describe('StaffRepository', () => {
         functionalTitleId: null,
         academicDegree: AcademicDegree.bachelor,
         createdBy: 'not-found',
+        actor: adminActor,
       })
 
       const result = await staffRepository.save(params)
@@ -536,6 +558,7 @@ describe('StaffRepository', () => {
           rankId: null,
           functionalTitleId: null,
           academicDegree: AcademicDegree.master,
+          actor: adminActor,
         }),
       )
 
@@ -577,6 +600,7 @@ describe('StaffRepository', () => {
           rankId: null,
           functionalTitleId: null,
           academicDegree: AcademicDegree.master,
+          actor: adminActor,
         }),
       )
       expect(uniResult.data).toMatchObject({
@@ -595,6 +619,7 @@ describe('StaffRepository', () => {
           rankId: null,
           functionalTitleId: null,
           academicDegree: AcademicDegree.master,
+          actor: adminActor,
         }),
       )
       expect(facResult.data).toMatchObject({
@@ -614,6 +639,7 @@ describe('StaffRepository', () => {
           rankId: null,
           functionalTitleId: null,
           academicDegree: AcademicDegree.master,
+          actor: adminActor,
         }),
       )
 
@@ -637,6 +663,7 @@ describe('StaffRepository', () => {
           rankId: null,
           functionalTitleId: null,
           academicDegree: AcademicDegree.master,
+          actor: adminActor,
         }),
       )
 

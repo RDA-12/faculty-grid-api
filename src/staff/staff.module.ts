@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common'
 import { EmploymentModule } from '../employment/employment.module.js'
+import { AuthzModule } from '../authz/authz.module.js'
 import { StaffController } from './controllers/staff.controller.js'
 import { StaffRepository } from './repositories/staff.repository.js'
 import { CreateStaffUseCase } from './use-cases/create-staff.use-case.js'
@@ -12,7 +13,7 @@ import { DeleteStaffUseCase } from './use-cases/delete-staff.use-case.js'
  * Handle staff profiles
  */
 @Module({
-  imports: [EmploymentModule],
+  imports: [EmploymentModule, AuthzModule],
   controllers: [StaffController],
   providers: [
     StaffRepository,

@@ -1,6 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common'
 import type { PromiseUseCase } from '../../common/base-use-case.js'
 import { AppResult } from '../../common/app-result.js'
+import type { AuthzUser } from '../../authz/entities/authz-user.js'
+import {
+  CheckScopeAccessParams,
+  CheckScopeAccessUseCase,
+} from '../../authz/use-cases/check-scope-access.use-case.js'
 import type {
   AcademicDegree,
   EmploymentStatus,
@@ -21,6 +26,7 @@ type CreateStaffParamsArgs = {
   functionalTitleId?: string | null
   academicDegree: AcademicDegree
   createdBy: string
+  actor: AuthzUser
 }
 
 /**
@@ -37,6 +43,7 @@ export class CreateStaffParams {
     functionalTitleId = null,
     academicDegree,
     createdBy,
+    actor,
   }: CreateStaffParamsArgs) {
     this.name = name
     this.displayName = displayName
@@ -47,6 +54,7 @@ export class CreateStaffParams {
     this.functionalTitleId = functionalTitleId ?? null
     this.academicDegree = academicDegree
     this.createdBy = createdBy
+    this.actor = actor
   }
 
   readonly name: string
@@ -58,6 +66,7 @@ export class CreateStaffParams {
   readonly functionalTitleId: string | null
   readonly academicDegree: AcademicDegree
   readonly createdBy: string
+  readonly actor: AuthzUser
 }
 
 /**
@@ -72,6 +81,7 @@ export class CreateStaffUseCase implements PromiseUseCase<
     private readonly staffRepository: StaffRepository,
     private readonly getRankByIdUseCase: GetRankByIdUseCase,
     private readonly getFunctionalTitleByIdUseCase: GetFunctionalTitleByIdUseCase,
+    private readonly checkScopeAccessUseCase: CheckScopeAccessUseCase,
   ) {
     this.logger = new Logger('CreateStaffUseCase')
   }
@@ -87,6 +97,17 @@ export class CreateStaffUseCase implements PromiseUseCase<
     )
     if (validation.exception) {
       return AppResult.failed(validation.exception)
+    }
+
+    const scopeResult = await this.checkScopeAccessUseCase.execute(
+      new CheckScopeAccessParams({
+        actor: params.actor,
+        facultyId: params.facultyId,
+        programId: params.programId,
+      }),
+    )
+    if (scopeResult.exception) {
+      return AppResult.failed(scopeResult.exception)
     }
 
     this.logger.debug('delegating save new staff to StaffRepository', {

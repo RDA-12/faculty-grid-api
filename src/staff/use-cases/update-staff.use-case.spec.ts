@@ -2,10 +2,17 @@ import { Test } from '@nestjs/testing'
 import { AppResult } from '../../common/app-result.js'
 import {
   AppException,
+  ForbiddenException,
   InvalidRequestError,
   InvalidRequestException,
   NotFoundException,
 } from '../../common/app-exception.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
+import {
+  CheckScopeAccessParams,
+  CheckScopeAccessUseCase,
+} from '../../authz/use-cases/check-scope-access.use-case.js'
 import {
   AcademicDegree,
   EmploymentStatus,
@@ -22,6 +29,25 @@ import {
 } from './update-staff.use-case.js'
 
 describe('UpdateStaffUseCase', () => {
+  const adminActor = new AuthzUser({
+    id: 'user-id',
+    name: 'Admin',
+    email: 'admin@example.com',
+    roles: [new UserRole({ role: Role.admin })],
+  })
+  const facultyAdminActor = new AuthzUser({
+    id: 'fac-admin-id',
+    name: 'Faculty Admin',
+    email: 'fac@example.com',
+    roles: [new UserRole({ role: Role.adminFaculty, facultyId: 'faculty-id' })],
+  })
+  const programAdminActor = new AuthzUser({
+    id: 'prog-admin-id',
+    name: 'Program Admin',
+    email: 'prog@example.com',
+    roles: [new UserRole({ role: Role.adminProgram, programId: 'program-id' })],
+  })
+
   const asnRank = new Rank({
     id: 'asn-rank-id',
     name: 'Penata Muda (III/a)',
@@ -50,9 +76,13 @@ describe('UpdateStaffUseCase', () => {
     academicDegree: AcademicDegree.bachelor,
   })
 
-  let staffRepository: { update: ReturnType<typeof vi.fn> }
+  let staffRepository: {
+    getById: ReturnType<typeof vi.fn>
+    update: ReturnType<typeof vi.fn>
+  }
   let getRankByIdUseCase: { execute: ReturnType<typeof vi.fn> }
   let getFunctionalTitleByIdUseCase: { execute: ReturnType<typeof vi.fn> }
+  let checkScopeAccessUseCase: { execute: ReturnType<typeof vi.fn> }
   let updateStaffUseCase: UpdateStaffUseCase
 
   beforeEach(async () => {
@@ -61,6 +91,7 @@ describe('UpdateStaffUseCase', () => {
         {
           provide: StaffRepository,
           useValue: {
+            getById: vi.fn().mockResolvedValue(AppResult.success(staff)),
             update: vi.fn().mockResolvedValue(AppResult.success(staff)),
           },
         },
@@ -78,6 +109,12 @@ describe('UpdateStaffUseCase', () => {
               .mockResolvedValue(AppResult.success(functionalTitle)),
           },
         },
+        {
+          provide: CheckScopeAccessUseCase,
+          useValue: {
+            execute: vi.fn().mockResolvedValue(AppResult.success(null)),
+          },
+        },
         UpdateStaffUseCase,
       ],
     }).compile()
@@ -85,10 +122,11 @@ describe('UpdateStaffUseCase', () => {
     staffRepository = moduleRef.get(StaffRepository)
     getRankByIdUseCase = moduleRef.get(GetRankByIdUseCase)
     getFunctionalTitleByIdUseCase = moduleRef.get(GetFunctionalTitleByIdUseCase)
+    checkScopeAccessUseCase = moduleRef.get(CheckScopeAccessUseCase)
     updateStaffUseCase = moduleRef.get(UpdateStaffUseCase)
   })
 
-  it('should update ASN staff when rank type is asn', async () => {
+  it('should update ASN staff when rank type is asn and bypass scope check for admin', async () => {
     const params = new UpdateStaffParams({
       id: staff.id,
       name: staff.name,
@@ -98,12 +136,159 @@ describe('UpdateStaffUseCase', () => {
       rankId: asnRank.id,
       functionalTitleId: functionalTitle.id,
       academicDegree: AcademicDegree.bachelor,
+      actor: adminActor,
     })
 
     const result = await updateStaffUseCase.execute(params)
 
+    expect(staffRepository.getById).not.toHaveBeenCalled()
+    expect(checkScopeAccessUseCase.execute).not.toHaveBeenCalled()
     expect(staffRepository.update).toHaveBeenCalledExactlyOnceWith(params)
     expect(result).toStrictEqual(AppResult.success(staff))
+  })
+
+  it('should propagate NotFoundException for non-admin when staff does not exist', async () => {
+    const notFound = new NotFoundException('Staf tidak ditemukan.')
+    vi.spyOn(staffRepository, 'getById').mockResolvedValueOnce(
+      AppResult.failed(notFound),
+    )
+    const params = new UpdateStaffParams({
+      id: 'missing-id',
+      name: staff.name,
+      displayName: staff.displayName,
+      programId: staff.programId,
+      employmentStatus: EmploymentStatus.contract,
+      academicDegree: AcademicDegree.bachelor,
+      actor: programAdminActor,
+    })
+
+    const result = await updateStaffUseCase.execute(params)
+
+    expect(checkScopeAccessUseCase.execute).not.toHaveBeenCalled()
+    expect(staffRepository.update).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(AppResult.failed(notFound))
+  })
+
+  it('should check existing scope once and skip target check when non-admin keeps same facultyId and programId', async () => {
+    const params = new UpdateStaffParams({
+      id: staff.id,
+      name: 'Budi Updated',
+      displayName: staff.displayName,
+      facultyId: null,
+      programId: staff.programId,
+      employmentStatus: EmploymentStatus.contract,
+      academicDegree: AcademicDegree.bachelor,
+      actor: programAdminActor,
+    })
+
+    const result = await updateStaffUseCase.execute(params)
+
+    expect(checkScopeAccessUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+      new CheckScopeAccessParams({
+        actor: programAdminActor,
+        facultyId: null,
+        programId: staff.programId,
+      }),
+    )
+    expect(staffRepository.update).toHaveBeenCalledExactlyOnceWith(params)
+    expect(result).toStrictEqual(AppResult.success(staff))
+  })
+
+  it('should fail with ForbiddenException before validating references when existing staff is out of scope', async () => {
+    const forbidden = new ForbiddenException()
+    vi.spyOn(checkScopeAccessUseCase, 'execute').mockResolvedValueOnce(
+      AppResult.failed(forbidden),
+    )
+    const params = new UpdateStaffParams({
+      id: staff.id,
+      name: staff.name,
+      displayName: staff.displayName,
+      programId: staff.programId,
+      employmentStatus: EmploymentStatus.asn,
+      rankId: asnRank.id,
+      functionalTitleId: functionalTitle.id,
+      academicDegree: AcademicDegree.bachelor,
+      actor: programAdminActor,
+    })
+
+    const result = await updateStaffUseCase.execute(params)
+
+    expect(getRankByIdUseCase.execute).not.toHaveBeenCalled()
+    expect(getFunctionalTitleByIdUseCase.execute).not.toHaveBeenCalled()
+    expect(staffRepository.update).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(AppResult.failed(forbidden))
+  })
+
+  it('should check both existing and target scopes when faculty admin moves faculty staff to program within faculty', async () => {
+    vi.spyOn(staffRepository, 'getById').mockResolvedValueOnce(
+      AppResult.success(
+        new Staff({
+          id: staff.id,
+          name: staff.name,
+          displayName: staff.displayName,
+          facultyId: 'faculty-id',
+          programId: null,
+          employmentStatus: EmploymentStatus.contract,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.bachelor,
+        }),
+      ),
+    )
+    const params = new UpdateStaffParams({
+      id: staff.id,
+      name: staff.name,
+      displayName: staff.displayName,
+      facultyId: null,
+      programId: 'program-id',
+      employmentStatus: EmploymentStatus.contract,
+      academicDegree: AcademicDegree.bachelor,
+      actor: facultyAdminActor,
+    })
+
+    const result = await updateStaffUseCase.execute(params)
+
+    expect(checkScopeAccessUseCase.execute).toHaveBeenNthCalledWith(
+      1,
+      new CheckScopeAccessParams({
+        actor: facultyAdminActor,
+        facultyId: 'faculty-id',
+        programId: null,
+      }),
+    )
+    expect(checkScopeAccessUseCase.execute).toHaveBeenNthCalledWith(
+      2,
+      new CheckScopeAccessParams({
+        actor: facultyAdminActor,
+        facultyId: null,
+        programId: 'program-id',
+      }),
+    )
+    expect(staffRepository.update).toHaveBeenCalledExactlyOnceWith(params)
+    expect(result).toStrictEqual(AppResult.success(staff))
+  })
+
+  it('should fail with ForbiddenException when target scope is out of scope on move', async () => {
+    const forbidden = new ForbiddenException()
+    vi.spyOn(checkScopeAccessUseCase, 'execute')
+      .mockResolvedValueOnce(AppResult.success(null))
+      .mockResolvedValueOnce(AppResult.failed(forbidden))
+    const params = new UpdateStaffParams({
+      id: staff.id,
+      name: staff.name,
+      displayName: staff.displayName,
+      facultyId: null,
+      programId: null,
+      employmentStatus: EmploymentStatus.contract,
+      academicDegree: AcademicDegree.bachelor,
+      actor: programAdminActor,
+    })
+
+    const result = await updateStaffUseCase.execute(params)
+
+    expect(checkScopeAccessUseCase.execute).toHaveBeenCalledTimes(2)
+    expect(staffRepository.update).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(AppResult.failed(forbidden))
   })
 
   it('should fail with InvalidRequestException when both facultyId and programId are set', async () => {
@@ -116,6 +301,7 @@ describe('UpdateStaffUseCase', () => {
       employmentStatus: EmploymentStatus.asn,
       rankId: asnRank.id,
       academicDegree: AcademicDegree.bachelor,
+      actor: adminActor,
     })
 
     const result = await updateStaffUseCase.execute(params)
@@ -144,6 +330,7 @@ describe('UpdateStaffUseCase', () => {
       employmentStatus: EmploymentStatus.asn,
       rankId: null,
       academicDegree: AcademicDegree.doctorate,
+      actor: adminActor,
     })
 
     const result = await updateStaffUseCase.execute(params)
@@ -171,6 +358,7 @@ describe('UpdateStaffUseCase', () => {
       employmentStatus: EmploymentStatus.military,
       rankId: asnRank.id,
       academicDegree: AcademicDegree.master,
+      actor: adminActor,
     })
 
     const result = await updateStaffUseCase.execute(params)
@@ -203,6 +391,7 @@ describe('UpdateStaffUseCase', () => {
       employmentStatus: EmploymentStatus.military,
       rankId: militaryRank.id,
       academicDegree: AcademicDegree.master,
+      actor: adminActor,
     })
 
     const result = await updateStaffUseCase.execute(params)
@@ -220,6 +409,7 @@ describe('UpdateStaffUseCase', () => {
       employmentStatus: EmploymentStatus.contract,
       rankId: null,
       academicDegree: AcademicDegree.bachelor,
+      actor: adminActor,
     })
 
     const result = await updateStaffUseCase.execute(params)
@@ -241,6 +431,7 @@ describe('UpdateStaffUseCase', () => {
       employmentStatus: EmploymentStatus.asn,
       rankId: 'missing-rank',
       academicDegree: AcademicDegree.bachelor,
+      actor: adminActor,
     })
 
     const result = await updateStaffUseCase.execute(params)
@@ -262,6 +453,7 @@ describe('UpdateStaffUseCase', () => {
       employmentStatus: EmploymentStatus.contract,
       functionalTitleId: 'missing-functional-title',
       academicDegree: AcademicDegree.doctorate,
+      actor: adminActor,
     })
 
     const result = await updateStaffUseCase.execute(params)
@@ -282,6 +474,7 @@ describe('UpdateStaffUseCase', () => {
       programId: staff.programId,
       employmentStatus: EmploymentStatus.contract,
       academicDegree: AcademicDegree.doctorate,
+      actor: adminActor,
     })
 
     const result = await updateStaffUseCase.execute(params)
