@@ -47,8 +47,6 @@ describe('LecturerRepository', () => {
     email: 'admin@example.com',
     roles: [
       new UserRole({
-        id: 'ur-1',
-        userId: 'admin-id',
         role: Role.admin,
         facultyId: null,
         programId: null,
