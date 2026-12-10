@@ -3,6 +3,7 @@ import { AppResult } from '../../common/app-result.js'
 import {
   AppException,
   ConflictException,
+  ForbiddenException,
   InvalidRequestError,
   InvalidRequestException,
   NotFoundException,
@@ -20,6 +21,18 @@ import { UserRepository } from '../repositories/user.repository.js'
 import { UpdateUserParams, UpdateUserUseCase } from './update-user.use-case.js'
 
 describe('UpdateUserUseCase', () => {
+  const adminActor = new AuthzUser({
+    id: 'admin-1',
+    name: 'Admin',
+    email: 'admin@university.ac.id',
+    roles: [new UserRole({ role: Role.admin })],
+  })
+  const facultyAdminActor = new AuthzUser({
+    id: 'fac-admin-1',
+    name: 'Faculty Admin',
+    email: 'fac1@university.ac.id',
+    roles: [new UserRole({ role: Role.adminFaculty, facultyId: 'fac-1' })],
+  })
   const faculty = new Faculty({ id: 'fac-1', name: 'Faculty 1' })
   const program = new Program({
     id: 'prog-1',
@@ -27,14 +40,30 @@ describe('UpdateUserUseCase', () => {
     facultyId: 'fac-1',
     degreeLevel: ProgramDegreeLevel.bachelor,
   })
+  const program2InFac1 = new Program({
+    id: 'prog-2',
+    name: 'Program 2',
+    facultyId: 'fac-1',
+    degreeLevel: ProgramDegreeLevel.bachelor,
+  })
+  const programInFac2 = new Program({
+    id: 'prog-fac-2',
+    name: 'Program Fac 2',
+    facultyId: 'fac-2',
+    degreeLevel: ProgramDegreeLevel.bachelor,
+  })
 
-  let userRepository: { update: ReturnType<typeof vi.fn> }
+  let userRepository: {
+    getById: ReturnType<typeof vi.fn>
+    update: ReturnType<typeof vi.fn>
+  }
   let getFacultyByIdUseCase: { execute: ReturnType<typeof vi.fn> }
   let getProgramByIdUseCase: { execute: ReturnType<typeof vi.fn> }
   let updateUserUseCase: UpdateUserUseCase
 
   beforeAll(async () => {
     userRepository = {
+      getById: vi.fn(),
       update: vi.fn(),
     }
     getFacultyByIdUseCase = {
@@ -64,7 +93,7 @@ describe('UpdateUserUseCase', () => {
     const adminRole = new UserRole({ role: Role.admin })
     const params = new UpdateUserParams({
       id: 'target-1',
-      actorId: 'admin-1',
+      actor: adminActor,
       name: 'Updated Name',
       email: 'updated@university.ac.id',
       roles: [adminRole],
@@ -96,7 +125,7 @@ describe('UpdateUserUseCase', () => {
     })
     const params = new UpdateUserParams({
       id: 'target-1',
-      actorId: 'admin-1',
+      actor: adminActor,
       name: 'Budi Updated',
       email: 'budi.updated@university.ac.id',
       roles: [facRole, progRole],
@@ -129,7 +158,7 @@ describe('UpdateUserUseCase', () => {
     })
     const params = new UpdateUserParams({
       id: 'admin-1',
-      actorId: 'admin-1',
+      actor: adminActor,
       name: 'Admin Self',
       email: 'admin.self@university.ac.id',
       roles: [adminRole, facRole],
@@ -155,7 +184,7 @@ describe('UpdateUserUseCase', () => {
     const result = await updateUserUseCase.execute(
       new UpdateUserParams({
         id: 'admin-1',
-        actorId: 'admin-1',
+        actor: adminActor,
         name: 'Admin Self',
         email: 'admin@university.ac.id',
         roles: [new UserRole({ role: Role.adminFaculty, facultyId: 'fac-1' })],
@@ -178,7 +207,7 @@ describe('UpdateUserUseCase', () => {
     const result = await updateUserUseCase.execute(
       new UpdateUserParams({
         id: 'target-1',
-        actorId: 'admin-1',
+        actor: adminActor,
         name: 'Name',
         email: 'email@university.ac.id',
         roles: [],
@@ -205,7 +234,7 @@ describe('UpdateUserUseCase', () => {
     const result = await updateUserUseCase.execute(
       new UpdateUserParams({
         id: 'target-1',
-        actorId: 'admin-1',
+        actor: adminActor,
         name: 'Name',
         email: 'email@university.ac.id',
         roles: [
@@ -234,7 +263,7 @@ describe('UpdateUserUseCase', () => {
     const result = await updateUserUseCase.execute(
       new UpdateUserParams({
         id: 'target-1',
-        actorId: 'admin-1',
+        actor: adminActor,
         name: 'Name',
         email: 'email@university.ac.id',
         roles: [
@@ -307,7 +336,7 @@ describe('UpdateUserUseCase', () => {
     const result = await updateUserUseCase.execute(
       new UpdateUserParams({
         id: 'target-1',
-        actorId: 'admin-1',
+        actor: adminActor,
         name: 'Name',
         email: 'email@university.ac.id',
         roles: [
@@ -329,7 +358,7 @@ describe('UpdateUserUseCase', () => {
     const result = await updateUserUseCase.execute(
       new UpdateUserParams({
         id: 'target-1',
-        actorId: 'admin-1',
+        actor: adminActor,
         name: 'Name',
         email: 'email@university.ac.id',
         roles: [
@@ -349,7 +378,7 @@ describe('UpdateUserUseCase', () => {
     const result = await updateUserUseCase.execute(
       new UpdateUserParams({
         id: 'target-1',
-        actorId: 'admin-1',
+        actor: adminActor,
         name: 'Name',
         email: 'email@university.ac.id',
         roles: [new UserRole({ role: Role.admin })],
@@ -357,5 +386,203 @@ describe('UpdateUserUseCase', () => {
     )
 
     expect(result).toStrictEqual(AppResult.failed(e))
+  })
+
+  describe('scoped admin-faculty actor', () => {
+    const targetProgUser = new AuthzUser({
+      id: 'target-prog-1',
+      name: 'Program User',
+      email: 'prog.user@university.ac.id',
+      roles: [new UserRole({ role: Role.adminProgram, programId: 'prog-1' })],
+    })
+
+    it('should update an admin-program user within own faculty (including moving to another program in same faculty)', async () => {
+      const newRole = new UserRole({
+        role: Role.adminProgram,
+        programId: 'prog-2',
+      })
+      const params = new UpdateUserParams({
+        id: targetProgUser.id,
+        actor: facultyAdminActor,
+        name: 'Program User Updated',
+        email: 'prog.updated@university.ac.id',
+        roles: [newRole],
+      })
+      const expected = new AuthzUser({
+        id: params.id,
+        name: params.name,
+        email: params.email,
+        roles: [newRole],
+      })
+
+      userRepository.getById.mockResolvedValueOnce(
+        AppResult.success(targetProgUser),
+      )
+      getProgramByIdUseCase.execute
+        .mockResolvedValueOnce(AppResult.success(program))
+        .mockResolvedValueOnce(AppResult.success(program2InFac1))
+      userRepository.update.mockResolvedValueOnce(AppResult.success(expected))
+
+      const result = await updateUserUseCase.execute(params)
+
+      expect(userRepository.getById).toHaveBeenCalledExactlyOnceWith(
+        targetProgUser.id,
+      )
+      expect(getProgramByIdUseCase.execute).toHaveBeenNthCalledWith(1, 'prog-1')
+      expect(getProgramByIdUseCase.execute).toHaveBeenNthCalledWith(2, 'prog-2')
+      expect(userRepository.update).toHaveBeenCalledExactlyOnceWith(params)
+      expect(result).toStrictEqual(AppResult.success(expected))
+    })
+
+    it('should return NotFoundException when target user does not exist', async () => {
+      const notFound = new NotFoundException('Pengguna tidak ditemukan.')
+      userRepository.getById.mockResolvedValueOnce(AppResult.failed(notFound))
+
+      const result = await updateUserUseCase.execute(
+        new UpdateUserParams({
+          id: 'missing-user',
+          actor: facultyAdminActor,
+          name: 'Name',
+          email: 'name@university.ac.id',
+          roles: [
+            new UserRole({ role: Role.adminProgram, programId: 'prog-1' }),
+          ],
+        }),
+      )
+
+      expect(result).toStrictEqual(AppResult.failed(notFound))
+      expect(userRepository.update).not.toHaveBeenCalled()
+    })
+
+    it('should return ForbiddenException when target user is admin, peer admin-faculty, multi-role, empty-role, or in another faculty', async () => {
+      const targets: AuthzUser[] = [
+        adminActor,
+        new AuthzUser({
+          id: 'peer-fac',
+          name: 'Peer Fac',
+          email: 'peer@university.ac.id',
+          roles: [
+            new UserRole({ role: Role.adminFaculty, facultyId: 'fac-1' }),
+          ],
+        }),
+        new AuthzUser({
+          id: 'multi-user',
+          name: 'Multi',
+          email: 'multi@university.ac.id',
+          roles: [
+            new UserRole({ role: Role.adminFaculty, facultyId: 'fac-1' }),
+            new UserRole({ role: Role.adminProgram, programId: 'prog-1' }),
+          ],
+        }),
+        new AuthzUser({
+          id: 'empty-roles',
+          name: 'Empty',
+          email: 'empty@university.ac.id',
+          roles: [],
+        }),
+      ]
+
+      for (const target of targets) {
+        userRepository.getById.mockResolvedValueOnce(AppResult.success(target))
+        const res = await updateUserUseCase.execute(
+          new UpdateUserParams({
+            id: target.id,
+            actor: facultyAdminActor,
+            name: 'Name',
+            email: 'name@university.ac.id',
+            roles: [
+              new UserRole({ role: Role.adminProgram, programId: 'prog-1' }),
+            ],
+          }),
+        )
+        expect(res).toStrictEqual(AppResult.failed(new ForbiddenException()))
+      }
+
+      userRepository.getById.mockResolvedValueOnce(
+        AppResult.success(
+          new AuthzUser({
+            id: 'other-fac-prog',
+            name: 'Other',
+            email: 'other@university.ac.id',
+            roles: [
+              new UserRole({
+                role: Role.adminProgram,
+                programId: 'prog-fac-2',
+              }),
+            ],
+          }),
+        ),
+      )
+      getProgramByIdUseCase.execute.mockResolvedValueOnce(
+        AppResult.success(programInFac2),
+      )
+      const otherFacRes = await updateUserUseCase.execute(
+        new UpdateUserParams({
+          id: 'other-fac-prog',
+          actor: facultyAdminActor,
+          name: 'Name',
+          email: 'name@university.ac.id',
+          roles: [
+            new UserRole({ role: Role.adminProgram, programId: 'prog-1' }),
+          ],
+        }),
+      )
+      expect(otherFacRes).toStrictEqual(
+        AppResult.failed(new ForbiddenException()),
+      )
+      expect(userRepository.update).not.toHaveBeenCalled()
+    })
+
+    it('should return ForbiddenException when trying to assign admin, admin-faculty, or another faculty program', async () => {
+      const adminAssignRes = await updateUserUseCase.execute(
+        new UpdateUserParams({
+          id: targetProgUser.id,
+          actor: facultyAdminActor,
+          name: 'Name',
+          email: 'name@university.ac.id',
+          roles: [new UserRole({ role: Role.admin })],
+        }),
+      )
+      expect(adminAssignRes).toStrictEqual(
+        AppResult.failed(new ForbiddenException()),
+      )
+
+      const facAssignRes = await updateUserUseCase.execute(
+        new UpdateUserParams({
+          id: targetProgUser.id,
+          actor: facultyAdminActor,
+          name: 'Name',
+          email: 'name@university.ac.id',
+          roles: [
+            new UserRole({ role: Role.adminFaculty, facultyId: 'fac-1' }),
+          ],
+        }),
+      )
+      expect(facAssignRes).toStrictEqual(
+        AppResult.failed(new ForbiddenException()),
+      )
+
+      userRepository.getById.mockResolvedValueOnce(
+        AppResult.success(targetProgUser),
+      )
+      getProgramByIdUseCase.execute
+        .mockResolvedValueOnce(AppResult.success(program))
+        .mockResolvedValueOnce(AppResult.success(programInFac2))
+      const otherProgAssignRes = await updateUserUseCase.execute(
+        new UpdateUserParams({
+          id: targetProgUser.id,
+          actor: facultyAdminActor,
+          name: 'Name',
+          email: 'name@university.ac.id',
+          roles: [
+            new UserRole({ role: Role.adminProgram, programId: 'prog-fac-2' }),
+          ],
+        }),
+      )
+      expect(otherProgAssignRes).toStrictEqual(
+        AppResult.failed(new ForbiddenException()),
+      )
+      expect(userRepository.update).not.toHaveBeenCalled()
+    })
   })
 })

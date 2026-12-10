@@ -199,7 +199,7 @@ describe('UserController', () => {
       expect(updateUserUseCase.execute).toHaveBeenCalledExactlyOnceWith(
         new UpdateUserParams({
           id: 'target-id',
-          actorId: authzUser.id,
+          actor: authzUser,
           name: body.name,
           email: body.email,
           roles: [
@@ -240,16 +240,16 @@ describe('UserController', () => {
   })
 
   describe('deleteUser', () => {
-    it('should call DeleteUserUseCase once with id and actorId', async () => {
-      await userController.deleteUser(user, 'target-id')
+    it('should call DeleteUserUseCase once with id and actor', async () => {
+      await userController.deleteUser(authzUser, 'target-id')
 
       expect(deleteUserUseCase.execute).toHaveBeenCalledExactlyOnceWith(
-        new DeleteUserParams({ id: 'target-id', actorId: user.id }),
+        new DeleteUserParams({ id: 'target-id', actor: authzUser }),
       )
     })
 
     it('should return undefined on success', async () => {
-      const result = await userController.deleteUser(user, 'target-id')
+      const result = await userController.deleteUser(authzUser, 'target-id')
 
       expect(result).toBeUndefined()
     })
@@ -258,7 +258,7 @@ describe('UserController', () => {
       const e = AppException.test()
       deleteUserUseCase.execute.mockResolvedValueOnce(AppResult.failed(e))
 
-      const result = await userController.deleteUser(user, 'target-id')
+      const result = await userController.deleteUser(authzUser, 'target-id')
 
       expect(result).toStrictEqual(AppResult.failed(e))
     })

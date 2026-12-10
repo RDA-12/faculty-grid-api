@@ -5,10 +5,10 @@ import { Role } from '../../authz/entities/role.entity.js'
 @Policy()
 export class UserPolicy {
   update(user: AuthzUser | null) {
-    return user?.isA(Role.admin) ?? false
+    return (user?.isA(Role.admin) || user?.isA(Role.adminFaculty)) ?? false
   }
 
   delete(user: AuthzUser | null) {
-    return user?.isA(Role.admin) ?? false
+    return (user?.isA(Role.admin) || user?.isA(Role.adminFaculty)) ?? false
   }
 }

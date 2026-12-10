@@ -3,6 +3,7 @@ import type { PromiseUseCase } from '../../common/base-use-case.js'
 import { AppResult } from '../../common/app-result.js'
 import {
   ConflictException,
+  ForbiddenException,
   InvalidRequestError,
   InvalidRequestException,
 } from '../../common/app-exception.js'
@@ -14,7 +15,7 @@ import { UserRepository } from '../repositories/user.repository.js'
 
 type UpdateUserParamsArgs = {
   id: string
-  actorId: string
+  actor: AuthzUser
   name: string
   email: string
   roles: UserRole[]
@@ -24,16 +25,16 @@ type UpdateUserParamsArgs = {
  * Params for UpdateUserUseCase
  */
 export class UpdateUserParams {
-  constructor({ id, actorId, name, email, roles }: UpdateUserParamsArgs) {
+  constructor({ id, actor, name, email, roles }: UpdateUserParamsArgs) {
     this.id = id
-    this.actorId = actorId
+    this.actor = actor
     this.name = name
     this.email = email
     this.roles = roles
   }
 
   readonly id: string
-  readonly actorId: string
+  readonly actor: AuthzUser
   readonly name: string
   readonly email: string
   readonly roles: UserRole[]
@@ -151,7 +152,8 @@ export class UpdateUserUseCase implements PromiseUseCase<
     }
 
     if (
-      params.id === params.actorId &&
+      params.actor.isA(Role.admin) &&
+      params.id === params.actor.id &&
       !params.roles.some((it) => it.role === Role.admin)
     ) {
       this.logger.debug('actor cannot remove own admin role', { params })
@@ -162,20 +164,66 @@ export class UpdateUserUseCase implements PromiseUseCase<
       )
     }
 
-    for (const entry of params.roles) {
-      if (entry.role === Role.adminFaculty) {
-        const facultyResult = await this.getFacultyByIdUseCase.execute(
-          entry.facultyId!,
-        )
-        if (facultyResult.exception) {
-          return AppResult.failed(facultyResult.exception)
+    if (params.actor.isA(Role.admin)) {
+      for (const entry of params.roles) {
+        if (entry.role === Role.adminFaculty) {
+          const facultyResult = await this.getFacultyByIdUseCase.execute(
+            entry.facultyId!,
+          )
+          if (facultyResult.exception) {
+            return AppResult.failed(facultyResult.exception)
+          }
+        } else if (entry.role === Role.adminProgram) {
+          const programResult = await this.getProgramByIdUseCase.execute(
+            entry.programId!,
+          )
+          if (programResult.exception) {
+            return AppResult.failed(programResult.exception)
+          }
         }
-      } else if (entry.role === Role.adminProgram) {
+      }
+    } else {
+      if (params.roles.some((entry) => entry.role !== Role.adminProgram)) {
+        return AppResult.failed(new ForbiddenException())
+      }
+
+      const existingResult = await this.userRepository.getById(params.id)
+      if (existingResult.exception) {
+        return AppResult.failed(existingResult.exception)
+      }
+
+      const existingRoles = existingResult.data!.roles
+      if (existingRoles.length === 0) {
+        return AppResult.failed(new ForbiddenException())
+      }
+
+      for (const existingRole of existingRoles) {
+        if (
+          existingRole.role !== Role.adminProgram ||
+          existingRole.programId === null
+        ) {
+          return AppResult.failed(new ForbiddenException())
+        }
+        const programResult = await this.getProgramByIdUseCase.execute(
+          existingRole.programId,
+        )
+        if (programResult.exception) {
+          return AppResult.failed(programResult.exception)
+        }
+        if (!params.actor.isAdminFaculty(programResult.data!.facultyId)) {
+          return AppResult.failed(new ForbiddenException())
+        }
+      }
+
+      for (const entry of params.roles) {
         const programResult = await this.getProgramByIdUseCase.execute(
           entry.programId!,
         )
         if (programResult.exception) {
           return AppResult.failed(programResult.exception)
+        }
+        if (!params.actor.isAdminFaculty(programResult.data!.facultyId)) {
+          return AppResult.failed(new ForbiddenException())
         }
       }
     }

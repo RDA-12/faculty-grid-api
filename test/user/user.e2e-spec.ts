@@ -29,8 +29,10 @@ describe('User', () => {
   let user: User
   let app: INestApplication
   let faculty1: FacultyDBEntity
+  let faculty2: FacultyDBEntity
   let program1: ProgramDBEntity
   let program2: ProgramDBEntity
+  let programInFac2: ProgramDBEntity
   let multiRoleUser: UserDBEntity
   let programAdminUser: UserDBEntity
   const nonAdminPassword = 'password1234'
@@ -54,6 +56,11 @@ describe('User', () => {
     fac1.createdBy = user.id
     faculty1 = await dataSource.manager.save(fac1)
 
+    const fac2 = new FacultyDBEntity()
+    fac2.name = 'Fakultas Ekonomi'
+    fac2.createdBy = user.id
+    faculty2 = await dataSource.manager.save(fac2)
+
     program1 = await dataSource.manager.save(
       new ProgramDBEntity({
         name: 'Teknik Informatika',
@@ -67,6 +74,14 @@ describe('User', () => {
         name: 'Sistem Informasi',
         degreeLevel: ProgramDegreeLevel.bachelor,
         facultyId: faculty1.id,
+        createdBy: user.id,
+      }),
+    )
+    programInFac2 = await dataSource.manager.save(
+      new ProgramDBEntity({
+        name: 'Manajemen',
+        degreeLevel: ProgramDegreeLevel.bachelor,
+        facultyId: faculty2.id,
         createdBy: user.id,
       }),
     )
@@ -478,6 +493,111 @@ describe('User', () => {
 
       expect(response.statusCode).toBe(204)
     })
+
+    describe('scoped admin-faculty', () => {
+      let facActorId: string
+      let facActorToken: string
+      let peerFacId: string
+      let otherFacProgId: string
+      let inFacProgId: string
+
+      beforeAll(async () => {
+        const adminLogin = await request(app.getHttpServer())
+          .post('/auth/login')
+          .send({ email: USER_EMAIL, password: USER_PASSWORD })
+        const adminToken = adminLogin.body.data.accessToken as string
+
+        const facActorEmail = 'del-fac-actor@university.ac.id'
+        const facActorRes = await request(app.getHttpServer())
+          .post('/auth/register')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            name: 'Delete Fac Actor',
+            email: facActorEmail,
+            password: 'password1234',
+            roles: [{ role: Role.adminFaculty, facultyId: faculty1.id }],
+          })
+        expect(facActorRes.statusCode).toBe(201)
+        facActorId = facActorRes.body.data.id as string
+
+        const facActorLogin = await request(app.getHttpServer())
+          .post('/auth/login')
+          .send({ email: facActorEmail, password: 'password1234' })
+        facActorToken = facActorLogin.body.data.accessToken as string
+
+        const peerFacRes = await request(app.getHttpServer())
+          .post('/auth/register')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            name: 'Peer Fac',
+            email: 'del-peer-fac@university.ac.id',
+            password: 'password1234',
+            roles: [{ role: Role.adminFaculty, facultyId: faculty1.id }],
+          })
+        peerFacId = peerFacRes.body.data.id as string
+
+        const otherFacProgRes = await request(app.getHttpServer())
+          .post('/auth/register')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            name: 'Other Fac Prog',
+            email: 'del-other-fac-prog@university.ac.id',
+            password: 'password1234',
+            roles: [{ role: Role.adminProgram, programId: programInFac2.id }],
+          })
+        otherFacProgId = otherFacProgRes.body.data.id as string
+
+        const inFacProgRes = await request(app.getHttpServer())
+          .post('/auth/register')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            name: 'In Fac Prog',
+            email: 'del-in-fac-prog@university.ac.id',
+            password: 'password1234',
+            roles: [{ role: Role.adminProgram, programId: program1.id }],
+          })
+        inFacProgId = inFacProgRes.body.data.id as string
+      })
+
+      it('should return 409 on self and 403 on admin, peer admin-faculty, multi-role, or out-of-faculty targets', async () => {
+        const selfRes = await request(app.getHttpServer())
+          .delete(`/users/${facActorId}`)
+          .set('Authorization', `Bearer ${facActorToken}`)
+        expect(selfRes.statusCode).toBe(409)
+
+        const adminRes = await request(app.getHttpServer())
+          .delete(`/users/${user.id}`)
+          .set('Authorization', `Bearer ${facActorToken}`)
+        expect(adminRes.statusCode).toBe(403)
+
+        const peerRes = await request(app.getHttpServer())
+          .delete(`/users/${peerFacId}`)
+          .set('Authorization', `Bearer ${facActorToken}`)
+        expect(peerRes.statusCode).toBe(403)
+
+        const multiRes = await request(app.getHttpServer())
+          .delete(`/users/${multiRoleUser.id}`)
+          .set('Authorization', `Bearer ${facActorToken}`)
+        expect(multiRes.statusCode).toBe(403)
+
+        const otherProgRes = await request(app.getHttpServer())
+          .delete(`/users/${otherFacProgId}`)
+          .set('Authorization', `Bearer ${facActorToken}`)
+        expect(otherProgRes.statusCode).toBe(403)
+      })
+
+      it('should return 204 for in-faculty admin-program users and idempotently on missing user', async () => {
+        const missingRes = await request(app.getHttpServer())
+          .delete('/users/non-existent-id')
+          .set('Authorization', `Bearer ${facActorToken}`)
+        expect(missingRes.statusCode).toBe(204)
+
+        const deleteOkRes = await request(app.getHttpServer())
+          .delete(`/users/${inFacProgId}`)
+          .set('Authorization', `Bearer ${facActorToken}`)
+        expect(deleteOkRes.statusCode).toBe(204)
+      })
+    })
   })
 
   describe('/PUT users/:id', () => {
@@ -817,6 +937,156 @@ describe('User', () => {
           { role: Role.adminFaculty, facultyId: faculty1.id, programId: null },
         ]),
       )
+    })
+
+    describe('scoped admin-faculty', () => {
+      let facActorToken: string
+      let peerFacId: string
+      let otherFacProgId: string
+      let inFacProgId: string
+
+      beforeAll(async () => {
+        const adminLogin = await request(app.getHttpServer())
+          .post('/auth/login')
+          .send({ email: USER_EMAIL, password: USER_PASSWORD })
+        const adminToken = adminLogin.body.data.accessToken as string
+
+        const facActorEmail = 'upd-fac-actor@university.ac.id'
+        const facActorRes = await request(app.getHttpServer())
+          .post('/auth/register')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            name: 'Update Fac Actor',
+            email: facActorEmail,
+            password: 'password1234',
+            roles: [{ role: Role.adminFaculty, facultyId: faculty1.id }],
+          })
+        expect(facActorRes.statusCode).toBe(201)
+
+        const facActorLogin = await request(app.getHttpServer())
+          .post('/auth/login')
+          .send({ email: facActorEmail, password: 'password1234' })
+        facActorToken = facActorLogin.body.data.accessToken as string
+
+        const peerFacRes = await request(app.getHttpServer())
+          .post('/auth/register')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            name: 'Peer Fac',
+            email: 'upd-peer-fac@university.ac.id',
+            password: 'password1234',
+            roles: [{ role: Role.adminFaculty, facultyId: faculty1.id }],
+          })
+        peerFacId = peerFacRes.body.data.id as string
+
+        const otherFacProgRes = await request(app.getHttpServer())
+          .post('/auth/register')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            name: 'Other Fac Prog',
+            email: 'upd-other-fac-prog@university.ac.id',
+            password: 'password1234',
+            roles: [{ role: Role.adminProgram, programId: programInFac2.id }],
+          })
+        otherFacProgId = otherFacProgRes.body.data.id as string
+
+        const inFacProgRes = await request(app.getHttpServer())
+          .post('/auth/register')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            name: 'In Fac Prog',
+            email: 'upd-in-fac-prog@university.ac.id',
+            password: 'password1234',
+            roles: [{ role: Role.adminProgram, programId: program1.id }],
+          })
+        inFacProgId = inFacProgRes.body.data.id as string
+      })
+
+      it('should allow admin-faculty to update an in-faculty admin-program user', async () => {
+        const okRes = await request(app.getHttpServer())
+          .put(`/users/${inFacProgId}`)
+          .set('Authorization', `Bearer ${facActorToken}`)
+          .send({
+            name: 'In Fac Prog Updated',
+            email: 'upd-in-fac-prog-new@university.ac.id',
+            roles: [{ role: Role.adminProgram, programId: program2.id }],
+          })
+        expect(okRes.statusCode).toBe(200)
+        expect(okRes.body.data).toStrictEqual({
+          id: inFacProgId,
+          name: 'In Fac Prog Updated',
+          email: 'upd-in-fac-prog-new@university.ac.id',
+          roles: [
+            {
+              role: Role.adminProgram,
+              facultyId: null,
+              programId: program2.id,
+            },
+          ],
+        })
+      })
+
+      it('should return 403 for non-program or out-of-faculty targets or roles', async () => {
+        const adminRes = await request(app.getHttpServer())
+          .put(`/users/${user.id}`)
+          .set('Authorization', `Bearer ${facActorToken}`)
+          .send({
+            name: 'Hack Admin',
+            email: USER_EMAIL,
+            roles: [{ role: Role.adminProgram, programId: program1.id }],
+          })
+        expect(adminRes.statusCode).toBe(403)
+
+        const peerRes = await request(app.getHttpServer())
+          .put(`/users/${peerFacId}`)
+          .set('Authorization', `Bearer ${facActorToken}`)
+          .send({
+            name: 'Peer Fac',
+            email: 'upd-peer-fac@university.ac.id',
+            roles: [{ role: Role.adminProgram, programId: program1.id }],
+          })
+        expect(peerRes.statusCode).toBe(403)
+
+        const multiRes = await request(app.getHttpServer())
+          .put(`/users/${multiRoleUser.id}`)
+          .set('Authorization', `Bearer ${facActorToken}`)
+          .send({
+            name: multiRoleUser.name,
+            email: multiRoleUser.email,
+            roles: [{ role: Role.adminProgram, programId: program1.id }],
+          })
+        expect(multiRes.statusCode).toBe(403)
+
+        const otherProgRes = await request(app.getHttpServer())
+          .put(`/users/${otherFacProgId}`)
+          .set('Authorization', `Bearer ${facActorToken}`)
+          .send({
+            name: 'Other Fac Prog',
+            email: 'upd-other-fac-prog@university.ac.id',
+            roles: [{ role: Role.adminProgram, programId: program1.id }],
+          })
+        expect(otherProgRes.statusCode).toBe(403)
+
+        const escalateRes = await request(app.getHttpServer())
+          .put(`/users/${inFacProgId}`)
+          .set('Authorization', `Bearer ${facActorToken}`)
+          .send({
+            name: 'Escalate',
+            email: 'upd-in-fac-prog-new@university.ac.id',
+            roles: [{ role: Role.adminFaculty, facultyId: faculty1.id }],
+          })
+        expect(escalateRes.statusCode).toBe(403)
+
+        const moveOutRes = await request(app.getHttpServer())
+          .put(`/users/${inFacProgId}`)
+          .set('Authorization', `Bearer ${facActorToken}`)
+          .send({
+            name: 'Move Out',
+            email: 'upd-in-fac-prog-new@university.ac.id',
+            roles: [{ role: Role.adminProgram, programId: programInFac2.id }],
+          })
+        expect(moveOutRes.statusCode).toBe(403)
+      })
     })
   })
 

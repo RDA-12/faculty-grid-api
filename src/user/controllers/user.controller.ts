@@ -180,7 +180,7 @@ export class UserController {
     const result = await this.updateUserUseCase.execute(
       new UpdateUserParams({
         id,
-        actorId: user.id,
+        actor: user,
         name: body.name,
         email: body.email,
         roles: body.roles.map(
@@ -209,13 +209,13 @@ export class UserController {
   @RequiredPermisson(UserPolicy, 'delete')
   @Delete(':id')
   @HttpCode(204)
-  async deleteUser(@CurrentUser() user: User, @Param('id') id: string) {
+  async deleteUser(@CurrentUser() user: AuthzUser, @Param('id') id: string) {
     this.logger.debug('delegating delete user to DeleteUserUseCase', {
       id,
       actorId: user.id,
     })
     const result = await this.deleteUserUseCase.execute(
-      new DeleteUserParams({ id, actorId: user.id }),
+      new DeleteUserParams({ id, actor: user }),
     )
     if (result.exception) {
       this.logger.debug('failed to delete user', { error: result.exception })

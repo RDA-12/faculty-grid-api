@@ -512,6 +512,7 @@ describe('UserRepository', () => {
   })
 
   describe('update', () => {
+    let adminActor: AuthzUser
     let adminUser: UserDBEntity
     let targetUser: UserDBEntity
     let otherUser: UserDBEntity
@@ -524,6 +525,12 @@ describe('UserRepository', () => {
       u1.name = 'Admin'
       u1.email = 'admin@university.ac.id'
       adminUser = await dataSource.manager.save(u1)
+      adminActor = new AuthzUser({
+        id: adminUser.id,
+        name: adminUser.name,
+        email: adminUser.email,
+        roles: [new UserRole({ role: Role.admin })],
+      })
 
       const f1 = new FacultyDBEntity()
       f1.name = 'Fakultas Teknik'
@@ -584,7 +591,7 @@ describe('UserRepository', () => {
       const result = await userRespository.update(
         new UpdateUserParams({
           id: targetUser.id,
-          actorId: adminUser.id,
+          actor: adminActor,
           name: 'Target Updated',
           email: 'target.updated@university.ac.id',
           roles: [updatedFaculty, addedProgram],
@@ -635,7 +642,7 @@ describe('UserRepository', () => {
       const reAddResult = await userRespository.update(
         new UpdateUserParams({
           id: targetUser.id,
-          actorId: adminUser.id,
+          actor: adminActor,
           name: 'Target Updated Again',
           email: 'target.updated@university.ac.id',
           roles: [keptAdmin, updatedFaculty],
@@ -657,7 +664,7 @@ describe('UserRepository', () => {
       const sameEmailRes = await userRespository.update(
         new UpdateUserParams({
           id: targetUser.id,
-          actorId: adminUser.id,
+          actor: adminActor,
           name: 'Renamed Only',
           email: targetUser.email,
           roles: [new UserRole({ role: Role.admin })],
@@ -670,7 +677,7 @@ describe('UserRepository', () => {
       const reuseDeletedEmailRes = await userRespository.update(
         new UpdateUserParams({
           id: targetUser.id,
-          actorId: adminUser.id,
+          actor: adminActor,
           name: 'Reused Email',
           email: 'deleted@university.ac.id',
           roles: [new UserRole({ role: Role.admin })],
@@ -684,7 +691,7 @@ describe('UserRepository', () => {
       const missingRes = await userRespository.update(
         new UpdateUserParams({
           id: 'non-existent',
-          actorId: adminUser.id,
+          actor: adminActor,
           name: 'Name',
           email: 'new@university.ac.id',
           roles: [new UserRole({ role: Role.admin })],
@@ -698,7 +705,7 @@ describe('UserRepository', () => {
       const softDeletedRes = await userRespository.update(
         new UpdateUserParams({
           id: targetUser.id,
-          actorId: adminUser.id,
+          actor: adminActor,
           name: 'Name',
           email: 'new@university.ac.id',
           roles: [new UserRole({ role: Role.admin })],
@@ -713,7 +720,7 @@ describe('UserRepository', () => {
       const result = await userRespository.update(
         new UpdateUserParams({
           id: targetUser.id,
-          actorId: adminUser.id,
+          actor: adminActor,
           name: 'Should Rollback',
           email: otherUser.email,
           roles: [
