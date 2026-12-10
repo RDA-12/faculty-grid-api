@@ -1,6 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common'
 import type { PromiseUseCase } from '../../common/base-use-case.js'
 import { AppResult } from '../../common/app-result.js'
+import type { AuthzUser } from '../../authz/entities/authz-user.js'
+import {
+  CheckScopeAccessParams,
+  CheckScopeAccessUseCase,
+} from '../../authz/use-cases/check-scope-access.use-case.js'
 import type { LecturerTitle } from '../entities/lecturer-title.entity.js'
 import { LecturerTitleRepository } from '../repositories/lecturer-title.repository.js'
 import { GetLecturerByIdUseCase } from '../../lecturer/use-cases/get-lecturer-by-id.use-case.js'
@@ -15,6 +20,7 @@ type CreateLecturerTitleParamsArgs = {
   startDate: string
   endDate?: string | null
   createdBy: string
+  actor: AuthzUser
 }
 
 /**
@@ -29,6 +35,7 @@ export class CreateLecturerTitleParams {
     startDate,
     endDate = null,
     createdBy,
+    actor,
   }: CreateLecturerTitleParamsArgs) {
     this.lecturerId = lecturerId
     this.titleId = titleId
@@ -37,6 +44,7 @@ export class CreateLecturerTitleParams {
     this.startDate = startDate
     this.endDate = endDate ?? null
     this.createdBy = createdBy
+    this.actor = actor
   }
 
   readonly lecturerId: string
@@ -46,6 +54,7 @@ export class CreateLecturerTitleParams {
   readonly startDate: string
   readonly endDate: string | null
   readonly createdBy: string
+  readonly actor: AuthzUser
 }
 
 /**
@@ -60,6 +69,7 @@ export class CreateLecturerTitleUseCase implements PromiseUseCase<
     private readonly lecturerTitleRepository: LecturerTitleRepository,
     private readonly getLecturerByIdUseCase: GetLecturerByIdUseCase,
     private readonly getTitleByIdUseCase: GetTitleByIdUseCase,
+    private readonly checkScopeAccessUseCase: CheckScopeAccessUseCase,
   ) {
     this.logger = new Logger('CreateLecturerTitleUseCase')
   }
@@ -77,6 +87,18 @@ export class CreateLecturerTitleUseCase implements PromiseUseCase<
     )
     if (validation.exception) {
       return AppResult.failed(validation.exception)
+    }
+
+    const scopeResult = await this.checkScopeAccessUseCase.execute(
+      new CheckScopeAccessParams({
+        actor: params.actor,
+        facultyId: params.facultyId,
+        programId: params.programId,
+        allowProgramAdmin: false,
+      }),
+    )
+    if (scopeResult.exception) {
+      return AppResult.failed(scopeResult.exception)
     }
 
     this.logger.debug(

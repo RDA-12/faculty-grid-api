@@ -8,6 +8,7 @@ import { DatabaseModule } from '../../src/common/database/database.module.js'
 import { TestDatabaseModule } from '../common/database/test-database.js'
 import { TestConfig } from '../common/test-config.js'
 import { createUserMock } from '../common/mock/db-mock-data.js'
+import { Role } from '../../src/authz/entities/role.entity.js'
 import {
   createTestingApp,
   excpectResponseInvalidAuth,
@@ -18,10 +19,13 @@ import {
 describe('LecturerTitle', () => {
   let dataSource: DataSource
   let accessToken: string
+  let facultyAdminToken: string
+  let programAdminToken: string
   let app: INestApplication
   let faculty: { id: string }
   let otherFaculty: { id: string }
   let program: { id: string }
+  let otherFacultyProgram: { id: string }
   let facultyTitle: { id: string }
   let programTitle: { id: string }
   let lecturerOne: { id: string }
@@ -65,6 +69,50 @@ describe('LecturerTitle', () => {
         facultyId: faculty.id,
       })
     program = prog.body.data
+
+    const otherFacProg = await request(app.getHttpServer())
+      .post('/programs')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        name: 'Physics',
+        degreeLevel: 'bachelor',
+        facultyId: otherFaculty.id,
+      })
+    otherFacultyProgram = otherFacProg.body.data
+
+    await request(app.getHttpServer())
+      .post('/auth/register')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        name: 'Faculty Admin',
+        email: 'title-fac-admin@university.ac.id',
+        password: 'password1234',
+        roles: [{ role: Role.adminFaculty, facultyId: faculty.id }],
+      })
+    const facLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: 'title-fac-admin@university.ac.id',
+        password: 'password1234',
+      })
+    facultyAdminToken = facLogin.body.data.accessToken as string
+
+    await request(app.getHttpServer())
+      .post('/auth/register')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        name: 'Program Admin',
+        email: 'title-prog-admin@university.ac.id',
+        password: 'password1234',
+        roles: [{ role: Role.adminProgram, programId: program.id }],
+      })
+    const progLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: 'title-prog-admin@university.ac.id',
+        password: 'password1234',
+      })
+    programAdminToken = progLogin.body.data.accessToken as string
 
     const title1 = await request(app.getHttpServer())
       .post('/titles')
@@ -670,6 +718,293 @@ describe('LecturerTitle', () => {
           .delete('/lecturer-titles/nothing')
           .set('Authorization', 'Bearer invalid'),
       )
+    })
+  })
+
+  describe('scoped authorization', () => {
+    beforeEach(async () => {
+      await dataSource.query(
+        `TRUNCATE TABLE "lecturer_titles" RESTART IDENTITY CASCADE`,
+      )
+    })
+
+    describe('POST /lecturer-titles', () => {
+      it('allows admin-faculty to create faculty and in-faculty program appointments, but rejects other faculties', async () => {
+        const resFac = await request(app.getHttpServer())
+          .post('/lecturer-titles')
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            lecturerId: lecturerOne.id,
+            titleId: facultyTitle.id,
+            facultyId: faculty.id,
+            startDate: '2026-01-01',
+          })
+        expect(resFac.statusCode).toBe(201)
+
+        const resProg = await request(app.getHttpServer())
+          .post('/lecturer-titles')
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            lecturerId: lecturerTwo.id,
+            titleId: programTitle.id,
+            programId: program.id,
+            startDate: '2026-01-01',
+          })
+        expect(resProg.statusCode).toBe(201)
+
+        const resOtherFac = await request(app.getHttpServer())
+          .post('/lecturer-titles')
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            lecturerId: lecturerOne.id,
+            titleId: facultyTitle.id,
+            facultyId: otherFaculty.id,
+            startDate: '2026-01-01',
+          })
+        expect(resOtherFac.statusCode).toBe(403)
+
+        const resOtherFacProg = await request(app.getHttpServer())
+          .post('/lecturer-titles')
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            lecturerId: lecturerTwo.id,
+            titleId: programTitle.id,
+            programId: otherFacultyProgram.id,
+            startDate: '2026-01-01',
+          })
+        expect(resOtherFacProg.statusCode).toBe(403)
+      })
+
+      it('rejects admin-program with 403 for faculty and program appointments', async () => {
+        const resFac = await request(app.getHttpServer())
+          .post('/lecturer-titles')
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            lecturerId: lecturerOne.id,
+            titleId: facultyTitle.id,
+            facultyId: faculty.id,
+            startDate: '2026-01-01',
+          })
+        expect(resFac.statusCode).toBe(403)
+
+        const resProg = await request(app.getHttpServer())
+          .post('/lecturer-titles')
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            lecturerId: lecturerTwo.id,
+            titleId: programTitle.id,
+            programId: program.id,
+            startDate: '2026-01-01',
+          })
+        expect(resProg.statusCode).toBe(403)
+      })
+    })
+
+    describe('PUT /lecturer-titles/:id', () => {
+      it('enforces faculty scope for admin-faculty and rejects admin-program', async () => {
+        const facRes = await request(app.getHttpServer())
+          .post('/lecturer-titles')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            lecturerId: lecturerOne.id,
+            titleId: facultyTitle.id,
+            facultyId: faculty.id,
+            startDate: '2026-01-01',
+          })
+        const facAssignmentId = facRes.body.data.id as string
+
+        const progRes = await request(app.getHttpServer())
+          .post('/lecturer-titles')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            lecturerId: lecturerTwo.id,
+            titleId: programTitle.id,
+            programId: program.id,
+            startDate: '2026-01-01',
+          })
+        const progAssignmentId = progRes.body.data.id as string
+
+        const otherFacRes = await request(app.getHttpServer())
+          .post('/lecturer-titles')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            lecturerId: lecturerOne.id,
+            titleId: facultyTitle.id,
+            facultyId: otherFaculty.id,
+            startDate: '2026-01-01',
+          })
+        const otherFacId = otherFacRes.body.data.id as string
+
+        const otherProgRes = await request(app.getHttpServer())
+          .post('/lecturer-titles')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            lecturerId: lecturerTwo.id,
+            titleId: programTitle.id,
+            programId: otherFacultyProgram.id,
+            startDate: '2026-01-01',
+          })
+        const otherProgId = otherProgRes.body.data.id as string
+
+        const updateFac = await request(app.getHttpServer())
+          .put(`/lecturer-titles/${facAssignmentId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            lecturerId: lecturerOne.id,
+            titleId: facultyTitle.id,
+            facultyId: faculty.id,
+            startDate: '2026-02-01',
+          })
+        expect(updateFac.statusCode).toBe(200)
+
+        const updateProg = await request(app.getHttpServer())
+          .put(`/lecturer-titles/${progAssignmentId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            lecturerId: lecturerTwo.id,
+            titleId: programTitle.id,
+            programId: program.id,
+            startDate: '2026-02-01',
+          })
+        expect(updateProg.statusCode).toBe(200)
+
+        const moveToProgWithinFac = await request(app.getHttpServer())
+          .put(`/lecturer-titles/${facAssignmentId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            lecturerId: lecturerOne.id,
+            titleId: programTitle.id,
+            programId: program.id,
+            startDate: '2026-03-01',
+          })
+        expect(moveToProgWithinFac.statusCode).toBe(200)
+
+        const moveToOtherFac = await request(app.getHttpServer())
+          .put(`/lecturer-titles/${facAssignmentId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            lecturerId: lecturerOne.id,
+            titleId: facultyTitle.id,
+            facultyId: otherFaculty.id,
+            startDate: '2026-04-01',
+          })
+        expect(moveToOtherFac.statusCode).toBe(403)
+
+        const moveToOtherFacProg = await request(app.getHttpServer())
+          .put(`/lecturer-titles/${facAssignmentId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            lecturerId: lecturerOne.id,
+            titleId: programTitle.id,
+            programId: otherFacultyProgram.id,
+            startDate: '2026-04-01',
+          })
+        expect(moveToOtherFacProg.statusCode).toBe(403)
+
+        const updateOtherFac = await request(app.getHttpServer())
+          .put(`/lecturer-titles/${otherFacId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            lecturerId: lecturerOne.id,
+            titleId: facultyTitle.id,
+            facultyId: otherFaculty.id,
+            startDate: '2026-02-01',
+          })
+        expect(updateOtherFac.statusCode).toBe(403)
+
+        const updateOtherProg = await request(app.getHttpServer())
+          .put(`/lecturer-titles/${otherProgId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            lecturerId: lecturerTwo.id,
+            titleId: programTitle.id,
+            programId: otherFacultyProgram.id,
+            startDate: '2026-02-01',
+          })
+        expect(updateOtherProg.statusCode).toBe(403)
+
+        const progAdminUpdate = await request(app.getHttpServer())
+          .put(`/lecturer-titles/${progAssignmentId}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            lecturerId: lecturerTwo.id,
+            titleId: programTitle.id,
+            programId: program.id,
+            startDate: '2026-03-01',
+          })
+        expect(progAdminUpdate.statusCode).toBe(403)
+      })
+    })
+
+    describe('DELETE /lecturer-titles/:id', () => {
+      it('enforces faculty scope for admin-faculty (with idempotent 204) and rejects admin-program', async () => {
+        const facRes = await request(app.getHttpServer())
+          .post('/lecturer-titles')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            lecturerId: lecturerOne.id,
+            titleId: facultyTitle.id,
+            facultyId: faculty.id,
+            startDate: '2026-01-01',
+          })
+        const progRes = await request(app.getHttpServer())
+          .post('/lecturer-titles')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            lecturerId: lecturerTwo.id,
+            titleId: programTitle.id,
+            programId: program.id,
+            startDate: '2026-01-01',
+          })
+        const otherFacRes = await request(app.getHttpServer())
+          .post('/lecturer-titles')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            lecturerId: lecturerOne.id,
+            titleId: facultyTitle.id,
+            facultyId: otherFaculty.id,
+            startDate: '2026-01-01',
+          })
+        const otherProgRes = await request(app.getHttpServer())
+          .post('/lecturer-titles')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            lecturerId: lecturerTwo.id,
+            titleId: programTitle.id,
+            programId: otherFacultyProgram.id,
+            startDate: '2026-01-01',
+          })
+
+        const progAdminDel = await request(app.getHttpServer())
+          .delete(`/lecturer-titles/${progRes.body.data.id}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+        expect(progAdminDel.statusCode).toBe(403)
+
+        const delFac = await request(app.getHttpServer())
+          .delete(`/lecturer-titles/${facRes.body.data.id}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+        expect(delFac.statusCode).toBe(204)
+
+        const delProg = await request(app.getHttpServer())
+          .delete(`/lecturer-titles/${progRes.body.data.id}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+        expect(delProg.statusCode).toBe(204)
+
+        const delMissing = await request(app.getHttpServer())
+          .delete(`/lecturer-titles/${facRes.body.data.id}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+        expect(delMissing.statusCode).toBe(204)
+
+        const delOtherFac = await request(app.getHttpServer())
+          .delete(`/lecturer-titles/${otherFacRes.body.data.id}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+        expect(delOtherFac.statusCode).toBe(403)
+
+        const delOtherProg = await request(app.getHttpServer())
+          .delete(`/lecturer-titles/${otherProgRes.body.data.id}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+        expect(delOtherProg.statusCode).toBe(403)
+      })
     })
   })
 })

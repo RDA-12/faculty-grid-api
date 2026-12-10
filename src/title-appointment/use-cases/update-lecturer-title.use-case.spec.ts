@@ -2,10 +2,17 @@ import { Test } from '@nestjs/testing'
 import { AppResult } from '../../common/app-result.js'
 import {
   AppException,
+  ForbiddenException,
   InvalidRequestError,
   InvalidRequestException,
   NotFoundException,
 } from '../../common/app-exception.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
+import {
+  CheckScopeAccessParams,
+  CheckScopeAccessUseCase,
+} from '../../authz/use-cases/check-scope-access.use-case.js'
 import { Title, TitleScope } from '../../organization/entities/title.entity.js'
 import { GetTitleByIdUseCase } from '../../organization/user-cases/get-title-by-id.use-case.js'
 import {
@@ -25,6 +32,19 @@ import {
 } from './update-lecturer-title.use-case.js'
 
 describe('UpdateLecturerTitleUseCase', () => {
+  const adminActor = new AuthzUser({
+    id: 'user-id',
+    name: 'Admin',
+    email: 'admin@example.com',
+    roles: [new UserRole({ role: Role.admin })],
+  })
+  const facultyAdminActor = new AuthzUser({
+    id: 'fac-admin-id',
+    name: 'Faculty Admin',
+    email: 'fac@example.com',
+    roles: [new UserRole({ role: Role.adminFaculty, facultyId: 'faculty-id' })],
+  })
+
   const lecturer = new Lecturer({
     type: LecturerType.internal,
     id: 'lecturer-id',
@@ -51,9 +71,13 @@ describe('UpdateLecturerTitleUseCase', () => {
     endDate: '2027-01-01',
   })
 
-  let lecturerTitleRepository: { update: ReturnType<typeof vi.fn> }
+  let lecturerTitleRepository: {
+    getById: ReturnType<typeof vi.fn>
+    update: ReturnType<typeof vi.fn>
+  }
   let getLecturerByIdUseCase: { execute: ReturnType<typeof vi.fn> }
   let getTitleByIdUseCase: { execute: ReturnType<typeof vi.fn> }
+  let checkScopeAccessUseCase: { execute: ReturnType<typeof vi.fn> }
   let updateLecturerTitleUseCase: UpdateLecturerTitleUseCase
 
   beforeEach(async () => {
@@ -62,6 +86,7 @@ describe('UpdateLecturerTitleUseCase', () => {
         {
           provide: LecturerTitleRepository,
           useValue: {
+            getById: vi.fn().mockResolvedValue(AppResult.success(assignment)),
             update: vi.fn().mockResolvedValue(AppResult.success(assignment)),
           },
         },
@@ -77,6 +102,12 @@ describe('UpdateLecturerTitleUseCase', () => {
             execute: vi.fn().mockResolvedValue(AppResult.success(programTitle)),
           },
         },
+        {
+          provide: CheckScopeAccessUseCase,
+          useValue: {
+            execute: vi.fn().mockResolvedValue(AppResult.success(null)),
+          },
+        },
         UpdateLecturerTitleUseCase,
       ],
     }).compile()
@@ -84,10 +115,11 @@ describe('UpdateLecturerTitleUseCase', () => {
     lecturerTitleRepository = moduleRef.get(LecturerTitleRepository)
     getLecturerByIdUseCase = moduleRef.get(GetLecturerByIdUseCase)
     getTitleByIdUseCase = moduleRef.get(GetTitleByIdUseCase)
+    checkScopeAccessUseCase = moduleRef.get(CheckScopeAccessUseCase)
     updateLecturerTitleUseCase = moduleRef.get(UpdateLecturerTitleUseCase)
   })
 
-  it('should update program-scoped assignment when valid', async () => {
+  it('should update program-scoped assignment and bypass getById and scope check for admin', async () => {
     const params = new UpdateLecturerTitleParams({
       id: assignment.id,
       lecturerId: lecturer.id,
@@ -95,14 +127,143 @@ describe('UpdateLecturerTitleUseCase', () => {
       programId: 'program-id',
       startDate: '2026-01-01',
       endDate: '2027-01-01',
+      actor: adminActor,
     })
 
     const result = await updateLecturerTitleUseCase.execute(params)
 
+    expect(lecturerTitleRepository.getById).not.toHaveBeenCalled()
+    expect(checkScopeAccessUseCase.execute).not.toHaveBeenCalled()
     expect(lecturerTitleRepository.update).toHaveBeenCalledExactlyOnceWith(
       params,
     )
     expect(result).toStrictEqual(AppResult.success(assignment))
+  })
+
+  it('should propagate NotFoundException for non-admin when assignment does not exist', async () => {
+    const notFound = new NotFoundException('Jabatan dosen tidak ditemukan.')
+    vi.spyOn(lecturerTitleRepository, 'getById').mockResolvedValueOnce(
+      AppResult.failed(notFound),
+    )
+    const params = new UpdateLecturerTitleParams({
+      id: 'missing-id',
+      lecturerId: lecturer.id,
+      titleId: programTitle.id,
+      programId: 'program-id',
+      startDate: '2026-01-01',
+      actor: facultyAdminActor,
+    })
+
+    const result = await updateLecturerTitleUseCase.execute(params)
+
+    expect(checkScopeAccessUseCase.execute).not.toHaveBeenCalled()
+    expect(lecturerTitleRepository.update).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(AppResult.failed(notFound))
+  })
+
+  it('should check existing scope once with allowProgramAdmin=false when non-admin keeps same scope', async () => {
+    const params = new UpdateLecturerTitleParams({
+      id: assignment.id,
+      lecturerId: lecturer.id,
+      titleId: programTitle.id,
+      programId: 'program-id',
+      startDate: '2026-02-01',
+      actor: facultyAdminActor,
+    })
+
+    const result = await updateLecturerTitleUseCase.execute(params)
+
+    expect(checkScopeAccessUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+      new CheckScopeAccessParams({
+        actor: facultyAdminActor,
+        facultyId: null,
+        programId: 'program-id',
+        allowProgramAdmin: false,
+      }),
+    )
+    expect(lecturerTitleRepository.update).toHaveBeenCalledExactlyOnceWith(
+      params,
+    )
+    expect(result).toStrictEqual(AppResult.success(assignment))
+  })
+
+  it('should fail with ForbiddenException before validating assignment when existing record is out of scope', async () => {
+    const forbidden = new ForbiddenException()
+    vi.spyOn(checkScopeAccessUseCase, 'execute').mockResolvedValueOnce(
+      AppResult.failed(forbidden),
+    )
+    const params = new UpdateLecturerTitleParams({
+      id: assignment.id,
+      lecturerId: lecturer.id,
+      titleId: programTitle.id,
+      programId: 'program-id',
+      startDate: '2026-01-01',
+      actor: facultyAdminActor,
+    })
+
+    const result = await updateLecturerTitleUseCase.execute(params)
+
+    expect(getLecturerByIdUseCase.execute).not.toHaveBeenCalled()
+    expect(getTitleByIdUseCase.execute).not.toHaveBeenCalled()
+    expect(lecturerTitleRepository.update).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(AppResult.failed(forbidden))
+  })
+
+  it('should check both existing and target scopes when non-admin changes org unit scope', async () => {
+    const params = new UpdateLecturerTitleParams({
+      id: assignment.id,
+      lecturerId: lecturer.id,
+      titleId: programTitle.id,
+      programId: 'other-program-in-faculty-id',
+      startDate: '2026-01-01',
+      actor: facultyAdminActor,
+    })
+
+    const result = await updateLecturerTitleUseCase.execute(params)
+
+    expect(checkScopeAccessUseCase.execute).toHaveBeenNthCalledWith(
+      1,
+      new CheckScopeAccessParams({
+        actor: facultyAdminActor,
+        facultyId: null,
+        programId: 'program-id',
+        allowProgramAdmin: false,
+      }),
+    )
+    expect(checkScopeAccessUseCase.execute).toHaveBeenNthCalledWith(
+      2,
+      new CheckScopeAccessParams({
+        actor: facultyAdminActor,
+        facultyId: null,
+        programId: 'other-program-in-faculty-id',
+        allowProgramAdmin: false,
+      }),
+    )
+    expect(lecturerTitleRepository.update).toHaveBeenCalledExactlyOnceWith(
+      params,
+    )
+    expect(result).toStrictEqual(AppResult.success(assignment))
+  })
+
+  it('should fail with ForbiddenException when target scope is out of scope on move', async () => {
+    const forbidden = new ForbiddenException()
+    vi.spyOn(checkScopeAccessUseCase, 'execute')
+      .mockResolvedValueOnce(AppResult.success(null))
+      .mockResolvedValueOnce(AppResult.failed(forbidden))
+    const params = new UpdateLecturerTitleParams({
+      id: assignment.id,
+      lecturerId: lecturer.id,
+      titleId: programTitle.id,
+      programId: 'other-faculty-program-id',
+      startDate: '2026-01-01',
+      actor: facultyAdminActor,
+    })
+
+    const result = await updateLecturerTitleUseCase.execute(params)
+
+    expect(checkScopeAccessUseCase.execute).toHaveBeenCalledTimes(2)
+    expect(lecturerTitleRepository.update).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(AppResult.failed(forbidden))
   })
 
   it('should fail with InvalidRequestException when endDate is earlier than startDate', async () => {
@@ -113,6 +274,7 @@ describe('UpdateLecturerTitleUseCase', () => {
       programId: 'program-id',
       startDate: '2026-06-01',
       endDate: '2026-01-01',
+      actor: adminActor,
     })
 
     const result = await updateLecturerTitleUseCase.execute(params)
@@ -139,6 +301,7 @@ describe('UpdateLecturerTitleUseCase', () => {
       facultyId: 'faculty-id',
       programId: 'program-id',
       startDate: '2026-01-01',
+      actor: adminActor,
     })
 
     const result = await updateLecturerTitleUseCase.execute(params)
@@ -168,6 +331,7 @@ describe('UpdateLecturerTitleUseCase', () => {
       titleId: programTitle.id,
       programId: 'program-id',
       startDate: '2026-01-01',
+      actor: adminActor,
     })
 
     expect(await updateLecturerTitleUseCase.execute(params)).toStrictEqual(
@@ -203,6 +367,7 @@ describe('UpdateLecturerTitleUseCase', () => {
       titleId: programTitle.id,
       programId: 'program-id',
       startDate: '2026-01-01',
+      actor: adminActor,
     })
 
     const result = await updateLecturerTitleUseCase.execute(params)
@@ -232,6 +397,7 @@ describe('UpdateLecturerTitleUseCase', () => {
       titleId: programTitle.id,
       programId: 'program-id',
       startDate: '2026-01-01',
+      actor: adminActor,
     })
 
     const result = await updateLecturerTitleUseCase.execute(params)

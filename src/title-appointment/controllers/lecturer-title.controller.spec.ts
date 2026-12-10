@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing'
 import { ConfigService } from '@nestjs/config'
-import { User } from '../../user/entities/user.entity.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
 import { LecturerTitle } from '../entities/lecturer-title.entity.js'
 import { LecturerTitleController } from './lecturer-title.controller.js'
 import {
@@ -22,7 +23,10 @@ import {
   UpdateLecturerTitleParams,
   UpdateLecturerTitleUseCase,
 } from '../use-cases/update-lecturer-title.use-case.js'
-import { DeleteLecturerTitleUseCase } from '../use-cases/delete-lecturer-title.use-case.js'
+import {
+  DeleteLecturerTitleParams,
+  DeleteLecturerTitleUseCase,
+} from '../use-cases/delete-lecturer-title.use-case.js'
 import { AppResult } from '../../common/app-result.js'
 import { AppException } from '../../common/app-exception.js'
 import {
@@ -32,10 +36,19 @@ import {
 } from '../../common/pagination.js'
 
 describe('LecturerTitleController', () => {
-  const user = new User({
+  const user = new AuthzUser({
     id: 'user-id',
     name: 'Admin',
     email: 'admin@example.com',
+    roles: [
+      new UserRole({
+        id: 'ur-1',
+        userId: 'user-id',
+        role: Role.admin,
+        facultyId: null,
+        programId: null,
+      }),
+    ],
   })
   const assignment = new LecturerTitle({
     id: 'assignment-id',
@@ -134,6 +147,7 @@ describe('LecturerTitleController', () => {
       startDate: createRequest.startDate,
       endDate: null,
       createdBy: user.id,
+      actor: user,
     })
 
     it('calls CreateLecturerTitleUseCase once', async () => {
@@ -272,6 +286,7 @@ describe('LecturerTitleController', () => {
       programId: null,
       startDate: updateRequest.startDate,
       endDate: updateRequest.endDate,
+      actor: user,
     })
 
     it('calls UpdateLecturerTitleUseCase once', async () => {
@@ -318,7 +333,9 @@ describe('LecturerTitleController', () => {
 
       expect(
         deleteLecturerTitleUseCase.execute,
-      ).toHaveBeenCalledExactlyOnceWith('id')
+      ).toHaveBeenCalledExactlyOnceWith(
+        new DeleteLecturerTitleParams({ id: 'id', actor: user }),
+      )
     })
 
     it('should return undefined when DeleteLecturerTitleUseCase succeeds', async () => {

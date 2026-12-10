@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 import { LecturerModule } from '../lecturer/lecturer.module.js'
 import { OrganizationModule } from '../organization/organization.module.js'
+import { AuthzModule } from '../authz/authz.module.js'
 import { LecturerTitleController } from './controllers/lecturer-title.controller.js'
 import { LecturerTitleRepository } from './repositories/lecturer-title.repository.js'
 import { CreateLecturerTitleUseCase } from './use-cases/create-lecturer-title.use-case.js'
@@ -13,7 +14,7 @@ import { DeleteLecturerTitleUseCase } from './use-cases/delete-lecturer-title.us
  * Handle rotatable structural title appointments for lecturers
  */
 @Module({
-  imports: [LecturerModule, OrganizationModule],
+  imports: [LecturerModule, OrganizationModule, AuthzModule],
   controllers: [LecturerTitleController],
   providers: [
     LecturerTitleRepository,

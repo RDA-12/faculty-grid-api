@@ -1,5 +1,7 @@
 import { DataSource } from 'typeorm'
 import { Test } from '@nestjs/testing'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
 import { UserDBEntity } from '../../common/database/entities/user.entity.js'
 import { FacultyDBEntity } from '../../common/database/entities/faculty.entity.js'
 import { ProgramDBEntity } from '../../common/database/entities/program.entity.js'
@@ -41,6 +43,20 @@ describe('LecturerTitleRepository', () => {
   let lecturerTwoDb: LecturerDBEntity
   let dataSource: DataSource
   let lecturerTitleRepository: LecturerTitleRepository
+  const adminActor = new AuthzUser({
+    id: 'admin-id',
+    name: 'Admin',
+    email: 'admin@example.com',
+    roles: [
+      new UserRole({
+        id: 'ur-1',
+        userId: 'admin-id',
+        role: Role.admin,
+        facultyId: null,
+        programId: null,
+      }),
+    ],
+  })
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -140,6 +156,7 @@ describe('LecturerTitleRepository', () => {
         startDate: '2026-01-01',
         endDate: null,
         createdBy: userDb.id,
+        actor: adminActor,
       })
 
       const result = await lecturerTitleRepository.save(params)
@@ -165,6 +182,7 @@ describe('LecturerTitleRepository', () => {
           facultyId: facultyDb.id,
           startDate: '2026-01-01',
           createdBy: userDb.id,
+          actor: adminActor,
         }),
       )
 
@@ -175,6 +193,7 @@ describe('LecturerTitleRepository', () => {
           programId: programDb.id,
           startDate: '2026-02-01',
           createdBy: userDb.id,
+          actor: adminActor,
         }),
       )
 
@@ -197,6 +216,7 @@ describe('LecturerTitleRepository', () => {
           facultyId: facultyDb.id,
           startDate: '2026-01-01',
           createdBy: userDb.id,
+          actor: adminActor,
         }),
       )
 
@@ -207,6 +227,7 @@ describe('LecturerTitleRepository', () => {
           facultyId: facultyDb.id,
           startDate: '2026-06-01',
           createdBy: userDb.id,
+          actor: adminActor,
         }),
       )
 
@@ -225,6 +246,7 @@ describe('LecturerTitleRepository', () => {
           programId: programDb.id,
           startDate: '2026-01-01',
           createdBy: userDb.id,
+          actor: adminActor,
         }),
       )
 
@@ -235,6 +257,7 @@ describe('LecturerTitleRepository', () => {
           programId: programDb.id,
           startDate: '2026-01-01',
           createdBy: userDb.id,
+          actor: adminActor,
         }),
       )
 
@@ -253,6 +276,7 @@ describe('LecturerTitleRepository', () => {
           facultyId: facultyDb.id,
           startDate: '2026-06-01',
           createdBy: userDb.id,
+          actor: adminActor,
         }),
       )
 
@@ -263,6 +287,7 @@ describe('LecturerTitleRepository', () => {
           facultyId: facultyDb.id,
           startDate: '2026-05-01',
           createdBy: userDb.id,
+          actor: adminActor,
         }),
       )
 
@@ -289,6 +314,7 @@ describe('LecturerTitleRepository', () => {
           facultyId: facultyDb.id,
           startDate: '2026-01-01',
           createdBy: userDb.id,
+          actor: adminActor,
         }),
       )
 
@@ -300,6 +326,7 @@ describe('LecturerTitleRepository', () => {
           startDate: '2024-01-01',
           endDate: '2025-12-31',
           createdBy: userDb.id,
+          actor: adminActor,
         }),
       )
 
@@ -315,6 +342,7 @@ describe('LecturerTitleRepository', () => {
         facultyId: facultyDb.id,
         startDate: '2026-01-01',
         createdBy: userDb.id,
+        actor: adminActor,
       })
 
       const result = await lecturerTitleRepository.save(params)
@@ -459,6 +487,7 @@ describe('LecturerTitleRepository', () => {
           facultyId: facultyDb.id,
           startDate: '2026-01-01',
           createdBy: userDb.id,
+          actor: adminActor,
         }),
       )
 
@@ -470,6 +499,7 @@ describe('LecturerTitleRepository', () => {
           facultyId: facultyDb.id,
           startDate: '2026-01-01',
           endDate: '2026-12-31',
+          actor: adminActor,
         }),
       )
 
@@ -487,6 +517,7 @@ describe('LecturerTitleRepository', () => {
           facultyId: otherFacultyDb.id,
           startDate: '2026-01-01',
           createdBy: userDb.id,
+          actor: adminActor,
         }),
       )
       const toMove = await lecturerTitleRepository.save(
@@ -496,6 +527,7 @@ describe('LecturerTitleRepository', () => {
           facultyId: facultyDb.id,
           startDate: '2026-01-01',
           createdBy: userDb.id,
+          actor: adminActor,
         }),
       )
 
@@ -507,6 +539,7 @@ describe('LecturerTitleRepository', () => {
           facultyId: otherFacultyDb.id,
           startDate: '2026-05-01',
           endDate: null,
+          actor: adminActor,
         }),
       )
 
@@ -525,6 +558,7 @@ describe('LecturerTitleRepository', () => {
           titleId: facultyTitleDb.id,
           facultyId: facultyDb.id,
           startDate: '2026-01-01',
+          actor: adminActor,
         }),
       )
 
@@ -545,6 +579,7 @@ describe('LecturerTitleRepository', () => {
           facultyId: facultyDb.id,
           startDate: '2026-01-01',
           createdBy: userDb.id,
+          actor: adminActor,
         }),
       )
 
@@ -565,6 +600,7 @@ describe('LecturerTitleRepository', () => {
           facultyId: facultyDb.id,
           startDate: '2025-01-01',
           createdBy: userDb.id,
+          actor: adminActor,
         }),
       )
       expect(replacement.exception).toBeNull()
