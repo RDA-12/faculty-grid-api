@@ -198,6 +198,7 @@ describe('AuthController', () => {
     registerUserRequest.roles = [roleDto]
 
     const params = new RegisterUserParams({
+      actor: authzUser,
       name: registerUserRequest.name,
       email: registerUserRequest.email,
       password: registerUserRequest.password,
@@ -205,7 +206,7 @@ describe('AuthController', () => {
     })
 
     it('calls RegisterUserUseCase once', async () => {
-      await authController.register(registerUserRequest)
+      await authController.register(authzUser, registerUserRequest)
 
       expect(registerUserUseCase.execute).toHaveBeenCalledExactlyOnceWith(
         params,
@@ -213,7 +214,10 @@ describe('AuthController', () => {
     })
 
     it('should return RegisteredUserOut when RegisterUserUseCase success', async () => {
-      const result = await authController.register(registerUserRequest)
+      const result = await authController.register(
+        authzUser,
+        registerUserRequest,
+      )
 
       expect(result).toStrictEqual(
         AppResult.success(RegisteredUserOut.fromAuthzUser(authzUser)),
@@ -226,7 +230,10 @@ describe('AuthController', () => {
         AppResult.failed(e),
       )
 
-      const result = await authController.register(registerUserRequest)
+      const result = await authController.register(
+        authzUser,
+        registerUserRequest,
+      )
 
       expect(result).toStrictEqual(AppResult.failed(e))
     })

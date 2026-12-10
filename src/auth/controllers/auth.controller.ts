@@ -137,6 +137,7 @@ export class AuthController {
   @RequiredPermisson(AuthPolicy, 'register')
   @Post('register')
   async register(
+    @CurrentUser() user: AuthzUser,
     @Body() body: RegisterUserDTO,
   ): Promise<AppResult<RegisteredUserOut>> {
     this.logger.debug('delegating register user to RegisterUserUseCase', {
@@ -144,6 +145,7 @@ export class AuthController {
     })
     const result = await this.registerUserUseCase.execute(
       new RegisterUserParams({
+        actor: user,
         name: body.name,
         email: body.email,
         password: body.password,

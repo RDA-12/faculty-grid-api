@@ -32,7 +32,10 @@ describe('Auth', () => {
   let app: INestApplication
   let dataSource: DataSource
   let facultyDb: FacultyDBEntity
+  let faculty2Db: FacultyDBEntity
   let programDb: ProgramDBEntity
+  let siblingProgramDb: ProgramDBEntity
+  let program2Db: ProgramDBEntity
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -51,11 +54,32 @@ describe('Auth', () => {
     fac.createdBy = adminUser.id
     facultyDb = await dataSource.manager.save(fac)
 
+    const fac2 = new FacultyDBEntity()
+    fac2.name = 'Fakultas Ekonomi'
+    fac2.createdBy = adminUser.id
+    faculty2Db = await dataSource.manager.save(fac2)
+
     programDb = await dataSource.manager.save(
       new ProgramDBEntity({
         name: 'Teknik Informatika',
         degreeLevel: ProgramDegreeLevel.bachelor,
         facultyId: facultyDb.id,
+        createdBy: adminUser.id,
+      }),
+    )
+    siblingProgramDb = await dataSource.manager.save(
+      new ProgramDBEntity({
+        name: 'Sistem Informasi',
+        degreeLevel: ProgramDegreeLevel.bachelor,
+        facultyId: facultyDb.id,
+        createdBy: adminUser.id,
+      }),
+    )
+    program2Db = await dataSource.manager.save(
+      new ProgramDBEntity({
+        name: 'Manajemen',
+        degreeLevel: ProgramDegreeLevel.bachelor,
+        facultyId: faculty2Db.id,
         createdBy: adminUser.id,
       }),
     )
@@ -252,7 +276,7 @@ describe('Auth', () => {
       excpectResponseInvalidAuth(response)
     })
 
-    it('should return 403 when user is not global admin', async () => {
+    it('should allow admin-faculty to register peer admin-faculty and in-faculty admin-program, and return 403 for out-of-scope or escalation', async () => {
       const facAdminEmail = 'fac-admin@university.ac.id'
       const facAdminPassword = 'password1234'
 
@@ -276,17 +300,159 @@ describe('Auth', () => {
       expect(loginResponse.statusCode).toBe(200)
       const facAdminToken = loginResponse.body.data.accessToken as string
 
-      const response = await request(app.getHttpServer())
+      const peerFacRes = await request(app.getHttpServer())
         .post('/auth/register')
         .set('Authorization', `Bearer ${facAdminToken}`)
         .send({
-          name: 'Another User',
-          email: 'another@university.ac.id',
+          name: 'Peer Faculty Admin',
+          email: 'peer-fac-admin@university.ac.id',
+          password: 'password1234',
+          roles: [{ role: Role.adminFaculty, facultyId: facultyDb.id }],
+        })
+      expect(peerFacRes.statusCode).toBe(201)
+
+      const inFacProgRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${facAdminToken}`)
+        .send({
+          name: 'In-Faculty Program Admin',
+          email: 'in-fac-prog-admin@university.ac.id',
           password: 'password1234',
           roles: [{ role: Role.adminProgram, programId: programDb.id }],
         })
+      expect(inFacProgRes.statusCode).toBe(201)
 
-      expect(response.statusCode).toBe(403)
+      const escalateAdminRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${facAdminToken}`)
+        .send({
+          name: 'Escalated Admin',
+          email: 'escalate-admin-1@university.ac.id',
+          password: 'password1234',
+          roles: [{ role: Role.admin }],
+        })
+      expect(escalateAdminRes.statusCode).toBe(403)
+      expect(
+        await dataSource.manager.findOneBy(UserDBEntity, {
+          email: 'escalate-admin-1@university.ac.id',
+        }),
+      ).toBeNull()
+
+      const otherFacRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${facAdminToken}`)
+        .send({
+          name: 'Other Faculty Admin',
+          email: 'other-fac-admin@university.ac.id',
+          password: 'password1234',
+          roles: [{ role: Role.adminFaculty, facultyId: faculty2Db.id }],
+        })
+      expect(otherFacRes.statusCode).toBe(403)
+      expect(
+        await dataSource.manager.findOneBy(UserDBEntity, {
+          email: 'other-fac-admin@university.ac.id',
+        }),
+      ).toBeNull()
+
+      const otherFacProgRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${facAdminToken}`)
+        .send({
+          name: 'Other Faculty Program Admin',
+          email: 'other-fac-prog@university.ac.id',
+          password: 'password1234',
+          roles: [{ role: Role.adminProgram, programId: program2Db.id }],
+        })
+      expect(otherFacProgRes.statusCode).toBe(403)
+      expect(
+        await dataSource.manager.findOneBy(UserDBEntity, {
+          email: 'other-fac-prog@university.ac.id',
+        }),
+      ).toBeNull()
+    })
+
+    it('should allow admin-program to register peer admin-program in own program, and return 403 for other roles or programs', async () => {
+      const progAdminEmail = 'prog-admin-actor@university.ac.id'
+      const progAdminPassword = 'password1234'
+
+      const createResponse = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${userToken.accessToken}`)
+        .send({
+          name: 'Program Admin Actor',
+          email: progAdminEmail,
+          password: progAdminPassword,
+          roles: [{ role: Role.adminProgram, programId: programDb.id }],
+        })
+      expect(createResponse.statusCode).toBe(201)
+
+      const loginResponse = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: progAdminEmail,
+          password: progAdminPassword,
+        })
+      expect(loginResponse.statusCode).toBe(200)
+      const progAdminToken = loginResponse.body.data.accessToken as string
+
+      const peerProgRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${progAdminToken}`)
+        .send({
+          name: 'Peer Program Admin',
+          email: 'peer-prog-admin@university.ac.id',
+          password: 'password1234',
+          roles: [{ role: Role.adminProgram, programId: programDb.id }],
+        })
+      expect(peerProgRes.statusCode).toBe(201)
+
+      const escalateAdminRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${progAdminToken}`)
+        .send({
+          name: 'Escalated Admin 2',
+          email: 'escalate-admin-2@university.ac.id',
+          password: 'password1234',
+          roles: [{ role: Role.admin }],
+        })
+      expect(escalateAdminRes.statusCode).toBe(403)
+      expect(
+        await dataSource.manager.findOneBy(UserDBEntity, {
+          email: 'escalate-admin-2@university.ac.id',
+        }),
+      ).toBeNull()
+
+      const escalateFacRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${progAdminToken}`)
+        .send({
+          name: 'Escalated Faculty',
+          email: 'escalate-fac@university.ac.id',
+          password: 'password1234',
+          roles: [{ role: Role.adminFaculty, facultyId: facultyDb.id }],
+        })
+      expect(escalateFacRes.statusCode).toBe(403)
+      expect(
+        await dataSource.manager.findOneBy(UserDBEntity, {
+          email: 'escalate-fac@university.ac.id',
+        }),
+      ).toBeNull()
+
+      const otherProgRes = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Authorization', `Bearer ${progAdminToken}`)
+        .send({
+          name: 'Sibling Program Admin',
+          email: 'sibling-prog-admin@university.ac.id',
+          password: 'password1234',
+          roles: [{ role: Role.adminProgram, programId: siblingProgramDb.id }],
+        })
+      expect(otherProgRes.statusCode).toBe(403)
+      expect(
+        await dataSource.manager.findOneBy(UserDBEntity, {
+          email: 'sibling-prog-admin@university.ac.id',
+        }),
+      ).toBeNull()
     })
 
     it('should return 422 when request body is invalid', async () => {

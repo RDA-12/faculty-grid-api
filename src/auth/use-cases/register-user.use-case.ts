@@ -2,11 +2,13 @@ import { Injectable, Logger } from '@nestjs/common'
 import type { PromiseUseCase } from '../../common/base-use-case.js'
 import { AppResult } from '../../common/app-result.js'
 import {
+  ForbiddenException,
   InvalidRequestError,
   InvalidRequestException,
 } from '../../common/app-exception.js'
 import { AuthzUser } from '../../authz/entities/authz-user.js'
 import { Role, type UserRole } from '../../authz/entities/role.entity.js'
+import type { Program } from '../../organization/entities/program.entity.js'
 import {
   AssignRoleParams,
   AssignRoleUseCase,
@@ -21,6 +23,7 @@ import { GetFacultyByIdUseCase } from '../../organization/user-cases/get-faculty
 import { GetProgramByIdUseCase } from '../../organization/user-cases/get-program-by-id.use-case.js'
 
 type RegisterUserParamsArgs = {
+  actor: AuthzUser
   name: string
   email: string
   password: string
@@ -31,13 +34,15 @@ type RegisterUserParamsArgs = {
  * Params for RegisterUserUseCase
  */
 export class RegisterUserParams {
-  constructor({ name, email, password, roles }: RegisterUserParamsArgs) {
+  constructor({ actor, name, email, password, roles }: RegisterUserParamsArgs) {
+    this.actor = actor
     this.name = name
     this.email = email
     this.password = password
     this.roles = roles
   }
 
+  readonly actor: AuthzUser
   readonly name: string
   readonly email: string
   readonly password: string
@@ -158,6 +163,22 @@ export class RegisterUserUseCase implements PromiseUseCase<
       return AppResult.failed(new InvalidRequestException(errors))
     }
 
+    const isGlobalAdmin = params.actor.isA(Role.admin)
+    if (!isGlobalAdmin) {
+      for (const entry of params.roles) {
+        if (entry.role === Role.admin) {
+          return AppResult.failed(new ForbiddenException())
+        }
+        if (
+          entry.role === Role.adminFaculty &&
+          !params.actor.isAdminFaculty(entry.facultyId!)
+        ) {
+          return AppResult.failed(new ForbiddenException())
+        }
+      }
+    }
+
+    const resolvedPrograms = new Map<string, Program>()
     for (const entry of params.roles) {
       if (entry.role === Role.adminFaculty) {
         const facultyResult = await this.getFacultyByIdUseCase.execute(
@@ -172,6 +193,21 @@ export class RegisterUserUseCase implements PromiseUseCase<
         )
         if (programResult.exception) {
           return AppResult.failed(programResult.exception)
+        }
+        resolvedPrograms.set(entry.programId!, programResult.data!)
+      }
+    }
+
+    if (!isGlobalAdmin) {
+      for (const entry of params.roles) {
+        if (entry.role === Role.adminProgram) {
+          const program = resolvedPrograms.get(entry.programId!)!
+          if (
+            !params.actor.isAdminFaculty(program.facultyId) &&
+            !params.actor.isAdminProgram(program.id)
+          ) {
+            return AppResult.failed(new ForbiddenException())
+          }
         }
       }
     }

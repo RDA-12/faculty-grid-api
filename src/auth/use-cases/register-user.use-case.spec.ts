@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing'
 import { AppResult } from '../../common/app-result.js'
 import {
   AppException,
+  ForbiddenException,
   InvalidRequestError,
   InvalidRequestException,
   NotFoundException,
@@ -33,6 +34,24 @@ import {
 } from './register-user.use-case.js'
 
 describe('RegisterUserUseCase', () => {
+  const adminActor = new AuthzUser({
+    id: 'admin-1',
+    name: 'Admin',
+    email: 'admin@university.ac.id',
+    roles: [new UserRole({ role: Role.admin })],
+  })
+  const facultyAdminActor = new AuthzUser({
+    id: 'fac-admin-1',
+    name: 'Faculty Admin',
+    email: 'fac1@university.ac.id',
+    roles: [new UserRole({ role: Role.adminFaculty, facultyId: 'fac-1' })],
+  })
+  const programAdminActor = new AuthzUser({
+    id: 'prog-admin-1',
+    name: 'Program Admin',
+    email: 'prog1@university.ac.id',
+    roles: [new UserRole({ role: Role.adminProgram, programId: 'prog-1' })],
+  })
   const user = new User({
     id: 'user-1',
     name: 'Budi Santoso',
@@ -105,6 +124,7 @@ describe('RegisterUserUseCase', () => {
 
     const result = await registerUserUseCase.execute(
       new RegisterUserParams({
+        actor: adminActor,
         name: user.name,
         email: user.email,
         password: 'password1234',
@@ -161,6 +181,7 @@ describe('RegisterUserUseCase', () => {
 
     const result = await registerUserUseCase.execute(
       new RegisterUserParams({
+        actor: adminActor,
         name: user.name,
         email: user.email,
         password: 'password1234',
@@ -205,6 +226,7 @@ describe('RegisterUserUseCase', () => {
   it('should return InvalidRequestException when roles is empty', async () => {
     const result = await registerUserUseCase.execute(
       new RegisterUserParams({
+        actor: adminActor,
         name: user.name,
         email: user.email,
         password: 'password1234',
@@ -234,6 +256,7 @@ describe('RegisterUserUseCase', () => {
   it('should return InvalidRequestException when roles contain duplicate role types', async () => {
     const result = await registerUserUseCase.execute(
       new RegisterUserParams({
+        actor: adminActor,
         name: user.name,
         email: user.email,
         password: 'password1234',
@@ -262,6 +285,7 @@ describe('RegisterUserUseCase', () => {
   it('should return InvalidRequestException when role scope fields are invalid', async () => {
     const result = await registerUserUseCase.execute(
       new RegisterUserParams({
+        actor: adminActor,
         name: user.name,
         email: user.email,
         password: 'password1234',
@@ -335,6 +359,7 @@ describe('RegisterUserUseCase', () => {
 
     const result = await registerUserUseCase.execute(
       new RegisterUserParams({
+        actor: adminActor,
         name: user.name,
         email: user.email,
         password: 'password1234',
@@ -359,6 +384,7 @@ describe('RegisterUserUseCase', () => {
 
     const result = await registerUserUseCase.execute(
       new RegisterUserParams({
+        actor: adminActor,
         name: user.name,
         email: user.email,
         password: 'password1234',
@@ -382,6 +408,7 @@ describe('RegisterUserUseCase', () => {
 
     const result = await registerUserUseCase.execute(
       new RegisterUserParams({
+        actor: adminActor,
         name: user.name,
         email: user.email,
         password: 'password1234',
@@ -402,6 +429,7 @@ describe('RegisterUserUseCase', () => {
 
     const result = await registerUserUseCase.execute(
       new RegisterUserParams({
+        actor: adminActor,
         name: user.name,
         email: user.email,
         password: 'password1234',
@@ -421,6 +449,7 @@ describe('RegisterUserUseCase', () => {
 
     const result = await registerUserUseCase.execute(
       new RegisterUserParams({
+        actor: adminActor,
         name: user.name,
         email: user.email,
         password: 'password1234',
@@ -447,6 +476,7 @@ describe('RegisterUserUseCase', () => {
 
     const result = await registerUserUseCase.execute(
       new RegisterUserParams({
+        actor: adminActor,
         name: user.name,
         email: user.email,
         password: 'password1234',
@@ -455,5 +485,231 @@ describe('RegisterUserUseCase', () => {
     )
 
     expect(result).toStrictEqual(AppResult.failed(AppException.test()))
+  })
+
+  describe('scoped actors', () => {
+    const programInOtherFac = new Program({
+      id: 'prog-fac-2',
+      name: 'Program Fac 2',
+      facultyId: 'fac-2',
+      degreeLevel: ProgramDegreeLevel.bachelor,
+    })
+    const siblingProgramInFac1 = new Program({
+      id: 'prog-2',
+      name: 'Program 2',
+      facultyId: 'fac-1',
+      degreeLevel: ProgramDegreeLevel.bachelor,
+    })
+
+    it('should allow admin-faculty to register peer admin-faculty in own faculty', async () => {
+      const peerRole = new UserRole({
+        role: Role.adminFaculty,
+        facultyId: 'fac-1',
+      })
+      assignRoleUseCase.execute.mockResolvedValueOnce(
+        AppResult.success(
+          new UserRoles({ userId: user.id, roles: [peerRole] }),
+        ),
+      )
+
+      const result = await registerUserUseCase.execute(
+        new RegisterUserParams({
+          actor: facultyAdminActor,
+          name: user.name,
+          email: user.email,
+          password: 'password1234',
+          roles: [peerRole],
+        }),
+      )
+
+      expect(getFacultyByIdUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+        'fac-1',
+      )
+      expect(createUserUseCase.execute).toHaveBeenCalledOnce()
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new AuthzUser({
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            roles: [peerRole],
+          }),
+        ),
+      )
+    })
+
+    it('should allow admin-faculty to register admin-program in own faculty', async () => {
+      const progRole = new UserRole({
+        role: Role.adminProgram,
+        programId: 'prog-1',
+      })
+      assignRoleUseCase.execute.mockResolvedValueOnce(
+        AppResult.success(
+          new UserRoles({ userId: user.id, roles: [progRole] }),
+        ),
+      )
+
+      const result = await registerUserUseCase.execute(
+        new RegisterUserParams({
+          actor: facultyAdminActor,
+          name: user.name,
+          email: user.email,
+          password: 'password1234',
+          roles: [progRole],
+        }),
+      )
+
+      expect(getProgramByIdUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+        'prog-1',
+      )
+      expect(createUserUseCase.execute).toHaveBeenCalledOnce()
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new AuthzUser({
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            roles: [progRole],
+          }),
+        ),
+      )
+    })
+
+    it('should return ForbiddenException for admin-faculty assigning admin, other faculty, or other faculty program', async () => {
+      const adminRes = await registerUserUseCase.execute(
+        new RegisterUserParams({
+          actor: facultyAdminActor,
+          name: user.name,
+          email: user.email,
+          password: 'password1234',
+          roles: [new UserRole({ role: Role.admin })],
+        }),
+      )
+      expect(adminRes).toStrictEqual(AppResult.failed(new ForbiddenException()))
+
+      const otherFacRes = await registerUserUseCase.execute(
+        new RegisterUserParams({
+          actor: facultyAdminActor,
+          name: user.name,
+          email: user.email,
+          password: 'password1234',
+          roles: [
+            new UserRole({ role: Role.adminFaculty, facultyId: 'fac-2' }),
+          ],
+        }),
+      )
+      expect(otherFacRes).toStrictEqual(
+        AppResult.failed(new ForbiddenException()),
+      )
+
+      getProgramByIdUseCase.execute.mockResolvedValueOnce(
+        AppResult.success(programInOtherFac),
+      )
+      const otherFacProgRes = await registerUserUseCase.execute(
+        new RegisterUserParams({
+          actor: facultyAdminActor,
+          name: user.name,
+          email: user.email,
+          password: 'password1234',
+          roles: [
+            new UserRole({ role: Role.adminProgram, programId: 'prog-fac-2' }),
+          ],
+        }),
+      )
+      expect(otherFacProgRes).toStrictEqual(
+        AppResult.failed(new ForbiddenException()),
+      )
+
+      expect(passwordHasher.hash).not.toHaveBeenCalled()
+      expect(createUserUseCase.execute).not.toHaveBeenCalled()
+      expect(assignRoleUseCase.execute).not.toHaveBeenCalled()
+      expect(credentialRepository.save).not.toHaveBeenCalled()
+    })
+
+    it('should allow admin-program to register peer admin-program in own program', async () => {
+      const peerRole = new UserRole({
+        role: Role.adminProgram,
+        programId: 'prog-1',
+      })
+      assignRoleUseCase.execute.mockResolvedValueOnce(
+        AppResult.success(
+          new UserRoles({ userId: user.id, roles: [peerRole] }),
+        ),
+      )
+
+      const result = await registerUserUseCase.execute(
+        new RegisterUserParams({
+          actor: programAdminActor,
+          name: user.name,
+          email: user.email,
+          password: 'password1234',
+          roles: [peerRole],
+        }),
+      )
+
+      expect(getProgramByIdUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+        'prog-1',
+      )
+      expect(createUserUseCase.execute).toHaveBeenCalledOnce()
+      expect(result).toStrictEqual(
+        AppResult.success(
+          new AuthzUser({
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            roles: [peerRole],
+          }),
+        ),
+      )
+    })
+
+    it('should return ForbiddenException for admin-program assigning admin, admin-faculty, or another program', async () => {
+      const adminRes = await registerUserUseCase.execute(
+        new RegisterUserParams({
+          actor: programAdminActor,
+          name: user.name,
+          email: user.email,
+          password: 'password1234',
+          roles: [new UserRole({ role: Role.admin })],
+        }),
+      )
+      expect(adminRes).toStrictEqual(AppResult.failed(new ForbiddenException()))
+
+      const facRes = await registerUserUseCase.execute(
+        new RegisterUserParams({
+          actor: programAdminActor,
+          name: user.name,
+          email: user.email,
+          password: 'password1234',
+          roles: [
+            new UserRole({ role: Role.adminFaculty, facultyId: 'fac-1' }),
+          ],
+        }),
+      )
+      expect(facRes).toStrictEqual(AppResult.failed(new ForbiddenException()))
+
+      getProgramByIdUseCase.execute.mockResolvedValueOnce(
+        AppResult.success(siblingProgramInFac1),
+      )
+      const otherProgRes = await registerUserUseCase.execute(
+        new RegisterUserParams({
+          actor: programAdminActor,
+          name: user.name,
+          email: user.email,
+          password: 'password1234',
+          roles: [
+            new UserRole({ role: Role.adminProgram, programId: 'prog-2' }),
+          ],
+        }),
+      )
+      expect(otherProgRes).toStrictEqual(
+        AppResult.failed(new ForbiddenException()),
+      )
+
+      expect(passwordHasher.hash).not.toHaveBeenCalled()
+      expect(createUserUseCase.execute).not.toHaveBeenCalled()
+      expect(assignRoleUseCase.execute).not.toHaveBeenCalled()
+      expect(credentialRepository.save).not.toHaveBeenCalled()
+    })
   })
 })
