@@ -6,6 +6,7 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
     globals: true,
+    fileParallelism: false,
     root: './',
     include: ['**/*.spec.ts'],
   },
