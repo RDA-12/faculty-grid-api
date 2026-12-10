@@ -2,10 +2,17 @@ import { Test } from '@nestjs/testing'
 import { AppResult } from '../../common/app-result.js'
 import {
   AppException,
+  ForbiddenException,
   InvalidRequestError,
   InvalidRequestException,
   NotFoundException,
 } from '../../common/app-exception.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
+import {
+  CheckScopeAccessParams,
+  CheckScopeAccessUseCase,
+} from '../../authz/use-cases/check-scope-access.use-case.js'
 import {
   AcademicDegree,
   EmploymentStatus,
@@ -22,6 +29,25 @@ import {
 } from './create-lecturer.use-case.js'
 
 describe('CreateLecturerUseCase', () => {
+  const adminActor = new AuthzUser({
+    id: 'user-id',
+    name: 'Admin',
+    email: 'admin@example.com',
+    roles: [new UserRole({ role: Role.admin })],
+  })
+  const facultyAdminActor = new AuthzUser({
+    id: 'fac-admin-id',
+    name: 'Faculty Admin',
+    email: 'fac@example.com',
+    roles: [new UserRole({ role: Role.adminFaculty, facultyId: 'faculty-id' })],
+  })
+  const programAdminActor = new AuthzUser({
+    id: 'prog-admin-id',
+    name: 'Program Admin',
+    email: 'prog@example.com',
+    roles: [new UserRole({ role: Role.adminProgram, programId: 'program-id' })],
+  })
+
   const asnRank = new Rank({
     id: 'asn-rank-id',
     name: 'Penata Muda (III/a)',
@@ -53,6 +79,7 @@ describe('CreateLecturerUseCase', () => {
   let lecturerRepository: { save: ReturnType<typeof vi.fn> }
   let getRankByIdUseCase: { execute: ReturnType<typeof vi.fn> }
   let getFunctionalTitleByIdUseCase: { execute: ReturnType<typeof vi.fn> }
+  let checkScopeAccessUseCase: { execute: ReturnType<typeof vi.fn> }
   let createLecturerUseCase: CreateLecturerUseCase
 
   beforeEach(async () => {
@@ -78,6 +105,12 @@ describe('CreateLecturerUseCase', () => {
               .mockResolvedValue(AppResult.success(functionalTitle)),
           },
         },
+        {
+          provide: CheckScopeAccessUseCase,
+          useValue: {
+            execute: vi.fn().mockResolvedValue(AppResult.success(null)),
+          },
+        },
         CreateLecturerUseCase,
       ],
     }).compile()
@@ -85,6 +118,7 @@ describe('CreateLecturerUseCase', () => {
     lecturerRepository = moduleRef.get(LecturerRepository)
     getRankByIdUseCase = moduleRef.get(GetRankByIdUseCase)
     getFunctionalTitleByIdUseCase = moduleRef.get(GetFunctionalTitleByIdUseCase)
+    checkScopeAccessUseCase = moduleRef.get(CheckScopeAccessUseCase)
     createLecturerUseCase = moduleRef.get(CreateLecturerUseCase)
   })
 
@@ -99,6 +133,7 @@ describe('CreateLecturerUseCase', () => {
       functionalTitleId: functionalTitle.id,
       academicDegree: AcademicDegree.doctorate,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createLecturerUseCase.execute(params)
@@ -109,8 +144,42 @@ describe('CreateLecturerUseCase', () => {
     expect(
       getFunctionalTitleByIdUseCase.execute,
     ).toHaveBeenCalledExactlyOnceWith(functionalTitle.id)
+    expect(checkScopeAccessUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+      new CheckScopeAccessParams({
+        actor: adminActor,
+        programId: lecturer.programId,
+      }),
+    )
     expect(lecturerRepository.save).toHaveBeenCalledExactlyOnceWith(params)
     expect(result).toStrictEqual(AppResult.success(lecturer))
+  })
+
+  it('should propagate ForbiddenException and skip save when internal lecturer program is out of scope', async () => {
+    const forbidden = new ForbiddenException()
+    vi.spyOn(checkScopeAccessUseCase, 'execute').mockResolvedValueOnce(
+      AppResult.failed(forbidden),
+    )
+    const params = new CreateLecturerParams({
+      type: LecturerType.internal,
+      name: lecturer.name,
+      displayName: lecturer.displayName,
+      programId: 'other-program-id',
+      employmentStatus: EmploymentStatus.contract,
+      academicDegree: AcademicDegree.doctorate,
+      createdBy: programAdminActor.id,
+      actor: programAdminActor,
+    })
+
+    const result = await createLecturerUseCase.execute(params)
+
+    expect(checkScopeAccessUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+      new CheckScopeAccessParams({
+        actor: programAdminActor,
+        programId: 'other-program-id',
+      }),
+    )
+    expect(lecturerRepository.save).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(AppResult.failed(forbidden))
   })
 
   it('should fail with InvalidRequestException when ASN lecturer has null rankId', async () => {
@@ -123,10 +192,12 @@ describe('CreateLecturerUseCase', () => {
       rankId: null,
       academicDegree: AcademicDegree.doctorate,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createLecturerUseCase.execute(params)
 
+    expect(checkScopeAccessUseCase.execute).not.toHaveBeenCalled()
     expect(lecturerRepository.save).not.toHaveBeenCalled()
     expect(result).toStrictEqual(
       AppResult.failed(
@@ -154,6 +225,7 @@ describe('CreateLecturerUseCase', () => {
       rankId: militaryRank.id,
       academicDegree: AcademicDegree.doctorate,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createLecturerUseCase.execute(params)
@@ -187,6 +259,7 @@ describe('CreateLecturerUseCase', () => {
       rankId: militaryRank.id,
       academicDegree: AcademicDegree.master,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createLecturerUseCase.execute(params)
@@ -206,6 +279,7 @@ describe('CreateLecturerUseCase', () => {
       rankId: null,
       academicDegree: AcademicDegree.master,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createLecturerUseCase.execute(params)
@@ -236,6 +310,7 @@ describe('CreateLecturerUseCase', () => {
       rankId: asnRank.id,
       academicDegree: AcademicDegree.master,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createLecturerUseCase.execute(params)
@@ -266,6 +341,7 @@ describe('CreateLecturerUseCase', () => {
       rankId: null,
       academicDegree: AcademicDegree.bachelor,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createLecturerUseCase.execute(params)
@@ -288,6 +364,7 @@ describe('CreateLecturerUseCase', () => {
       rankId: militaryRank.id,
       academicDegree: AcademicDegree.bachelor,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createLecturerUseCase.execute(params)
@@ -313,6 +390,7 @@ describe('CreateLecturerUseCase', () => {
       rankId: 'missing-rank',
       academicDegree: AcademicDegree.doctorate,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createLecturerUseCase.execute(params)
@@ -335,6 +413,7 @@ describe('CreateLecturerUseCase', () => {
       functionalTitleId: 'missing-functional-title',
       academicDegree: AcademicDegree.doctorate,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createLecturerUseCase.execute(params)
@@ -356,6 +435,7 @@ describe('CreateLecturerUseCase', () => {
       employmentStatus: EmploymentStatus.contract,
       academicDegree: AcademicDegree.doctorate,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createLecturerUseCase.execute(params)
@@ -363,24 +443,26 @@ describe('CreateLecturerUseCase', () => {
     expect(result).toStrictEqual(AppResult.failed(e))
   })
 
-  it('should create guest lecturer without program, employment status, and rank', async () => {
-    const params = new CreateLecturerParams({
-      type: LecturerType.guest,
-      name: 'Tamu',
-      displayName: 'Dr. Tamu, M.T.',
-      functionalTitleId: functionalTitle.id,
-      academicDegree: AcademicDegree.doctorate,
-      createdBy: 'user-id',
-    })
+  it('should create guest lecturer without program, employment status, rank, or scope check for faculty and program admins', async () => {
+    for (const actor of [facultyAdminActor, programAdminActor]) {
+      const params = new CreateLecturerParams({
+        type: LecturerType.guest,
+        name: 'Tamu',
+        displayName: 'Dr. Tamu, M.T.',
+        functionalTitleId: functionalTitle.id,
+        academicDegree: AcademicDegree.doctorate,
+        createdBy: actor.id,
+        actor,
+      })
 
-    const result = await createLecturerUseCase.execute(params)
+      const result = await createLecturerUseCase.execute(params)
 
-    expect(getRankByIdUseCase.execute).not.toHaveBeenCalled()
-    expect(
-      getFunctionalTitleByIdUseCase.execute,
-    ).toHaveBeenCalledExactlyOnceWith(functionalTitle.id)
-    expect(lecturerRepository.save).toHaveBeenCalledExactlyOnceWith(params)
-    expect(result).toStrictEqual(AppResult.success(lecturer))
+      expect(checkScopeAccessUseCase.execute).not.toHaveBeenCalled()
+      expect(getRankByIdUseCase.execute).not.toHaveBeenCalled()
+      expect(lecturerRepository.save).toHaveBeenCalledWith(params)
+      expect(result).toStrictEqual(AppResult.success(lecturer))
+    }
+    expect(getFunctionalTitleByIdUseCase.execute).toHaveBeenCalledTimes(2)
   })
 
   it('should fail with InvalidRequestException when guest lecturer has program, employment status, or rank', async () => {
@@ -393,10 +475,12 @@ describe('CreateLecturerUseCase', () => {
       rankId: asnRank.id,
       academicDegree: AcademicDegree.doctorate,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createLecturerUseCase.execute(params)
 
+    expect(checkScopeAccessUseCase.execute).not.toHaveBeenCalled()
     expect(getRankByIdUseCase.execute).not.toHaveBeenCalled()
     expect(lecturerRepository.save).not.toHaveBeenCalled()
     expect(result).toStrictEqual(
@@ -429,10 +513,12 @@ describe('CreateLecturerUseCase', () => {
       displayName: lecturer.displayName,
       academicDegree: AcademicDegree.doctorate,
       createdBy: 'user-id',
+      actor: adminActor,
     })
 
     const result = await createLecturerUseCase.execute(params)
 
+    expect(checkScopeAccessUseCase.execute).not.toHaveBeenCalled()
     expect(lecturerRepository.save).not.toHaveBeenCalled()
     expect(result).toStrictEqual(
       AppResult.failed(

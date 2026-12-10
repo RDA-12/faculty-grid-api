@@ -1,5 +1,7 @@
 import { DataSource } from 'typeorm'
 import { Test } from '@nestjs/testing'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
 import { UserDBEntity } from '../../common/database/entities/user.entity.js'
 import { FacultyDBEntity } from '../../common/database/entities/faculty.entity.js'
 import { ProgramDBEntity } from '../../common/database/entities/program.entity.js'
@@ -39,6 +41,20 @@ describe('LecturerRepository', () => {
   let functionalTitleDb: FunctionalTitleDBEntity
   let dataSource: DataSource
   let lecturerRepository: LecturerRepository
+  const adminActor = new AuthzUser({
+    id: 'admin-id',
+    name: 'Admin',
+    email: 'admin@example.com',
+    roles: [
+      new UserRole({
+        id: 'ur-1',
+        userId: 'admin-id',
+        role: Role.admin,
+        facultyId: null,
+        programId: null,
+      }),
+    ],
+  })
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -127,6 +143,7 @@ describe('LecturerRepository', () => {
         functionalTitleId: functionalTitleDb.id,
         academicDegree: AcademicDegree.doctorate,
         createdBy: userDb.id,
+        actor: adminActor,
       })
 
       const result = await lecturerRepository.save(params)
@@ -161,6 +178,7 @@ describe('LecturerRepository', () => {
         functionalTitleId: null,
         academicDegree: AcademicDegree.master,
         createdBy: userDb.id,
+        actor: adminActor,
       })
 
       const result = await lecturerRepository.save(params)
@@ -187,6 +205,7 @@ describe('LecturerRepository', () => {
         functionalTitleId: null,
         academicDegree: AcademicDegree.doctorate,
         createdBy: userDb.id,
+        actor: adminActor,
       })
 
       const result = await lecturerRepository.save(params)
@@ -211,6 +230,7 @@ describe('LecturerRepository', () => {
         functionalTitleId: null,
         academicDegree: AcademicDegree.bachelor,
         createdBy: 'not-found',
+        actor: adminActor,
       })
 
       const result = await lecturerRepository.save(params)
@@ -232,6 +252,7 @@ describe('LecturerRepository', () => {
         functionalTitleId: functionalTitleDb.id,
         academicDegree: AcademicDegree.doctorate,
         createdBy: userDb.id,
+        actor: adminActor,
       })
 
       const result = await lecturerRepository.save(params)
@@ -266,6 +287,7 @@ describe('LecturerRepository', () => {
         employmentStatus: EmploymentStatus.contract,
         academicDegree: AcademicDegree.master,
         createdBy: userDb.id,
+        actor: adminActor,
       })
 
       const result = await lecturerRepository.save(params)
@@ -282,6 +304,7 @@ describe('LecturerRepository', () => {
         employmentStatus: null,
         academicDegree: AcademicDegree.master,
         createdBy: userDb.id,
+        actor: adminActor,
       })
 
       const result = await lecturerRepository.save(params)
@@ -520,6 +543,7 @@ describe('LecturerRepository', () => {
           rankId: null,
           functionalTitleId: null,
           academicDegree: AcademicDegree.master,
+          actor: adminActor,
         }),
       )
 
@@ -559,6 +583,7 @@ describe('LecturerRepository', () => {
           rankId: null,
           functionalTitleId: null,
           academicDegree: AcademicDegree.master,
+          actor: adminActor,
         }),
       )
 
@@ -582,6 +607,7 @@ describe('LecturerRepository', () => {
           rankId: null,
           functionalTitleId: null,
           academicDegree: AcademicDegree.master,
+          actor: adminActor,
         }),
       )
 
@@ -615,6 +641,7 @@ describe('LecturerRepository', () => {
           rankId: null,
           functionalTitleId: functionalTitleDb.id,
           academicDegree: AcademicDegree.doctorate,
+          actor: adminActor,
         }),
       )
 

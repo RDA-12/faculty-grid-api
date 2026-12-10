@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing'
 import { ConfigService } from '@nestjs/config'
-import { User } from '../../user/entities/user.entity.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
 import {
   AcademicDegree,
   EmploymentStatus,
@@ -26,7 +27,10 @@ import {
   UpdateLecturerParams,
   UpdateLecturerUseCase,
 } from '../use-cases/update-lecturer.use-case.js'
-import { DeleteLecturerUseCase } from '../use-cases/delete-lecturer.use-case.js'
+import {
+  DeleteLecturerParams,
+  DeleteLecturerUseCase,
+} from '../use-cases/delete-lecturer.use-case.js'
 import { AppResult } from '../../common/app-result.js'
 import { AppException } from '../../common/app-exception.js'
 import {
@@ -36,10 +40,19 @@ import {
 } from '../../common/pagination.js'
 
 describe('LecturerController', () => {
-  const user = new User({
+  const user = new AuthzUser({
     id: 'user-id',
     name: 'Admin',
     email: 'admin@example.com',
+    roles: [
+      new UserRole({
+        id: 'ur-1',
+        userId: 'user-id',
+        role: Role.admin,
+        facultyId: null,
+        programId: null,
+      }),
+    ],
   })
   const lecturer = new Lecturer({
     type: LecturerType.internal,
@@ -146,6 +159,7 @@ describe('LecturerController', () => {
       functionalTitleId: createRequest.functionalTitleId,
       academicDegree: createRequest.academicDegree,
       createdBy: user.id,
+      actor: user,
     })
 
     it('calls CreateLecturerUseCase once', async () => {
@@ -177,6 +191,7 @@ describe('LecturerController', () => {
           functionalTitleId: null,
           academicDegree: guestRequest.academicDegree,
           createdBy: user.id,
+          actor: user,
         }),
       )
     })
@@ -312,6 +327,7 @@ describe('LecturerController', () => {
       rankId: null,
       functionalTitleId: null,
       academicDegree: updateRequest.academicDegree,
+      actor: user,
     })
 
     it('calls UpdateLecturerUseCase once', async () => {
@@ -349,6 +365,7 @@ describe('LecturerController', () => {
           rankId: null,
           functionalTitleId: null,
           academicDegree: guestUpdateRequest.academicDegree,
+          actor: user,
         }),
       )
     })
@@ -384,7 +401,7 @@ describe('LecturerController', () => {
       await lecturerController.deleteLecturer(user, 'id')
 
       expect(deleteLecturerUseCase.execute).toHaveBeenCalledExactlyOnceWith(
-        'id',
+        new DeleteLecturerParams({ id: 'id', actor: user }),
       )
     })
 

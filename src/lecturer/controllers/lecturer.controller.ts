@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common'
 import { ApiNoContentResponse } from '@nestjs/swagger'
 import { User } from '../../user/entities/user.entity.js'
+import type { AuthzUser } from '../../authz/entities/authz-user.js'
 import { RequiredPermisson } from '../../authz/decorators/required-permission.decorator.js'
 import { Anyone } from '../../authz/decorators/anyone.decorator.js'
 import {
@@ -36,7 +37,10 @@ import {
   UpdateLecturerParams,
   UpdateLecturerUseCase,
 } from '../use-cases/update-lecturer.use-case.js'
-import { DeleteLecturerUseCase } from '../use-cases/delete-lecturer.use-case.js'
+import {
+  DeleteLecturerParams,
+  DeleteLecturerUseCase,
+} from '../use-cases/delete-lecturer.use-case.js'
 import {
   CreateLecturerDTO,
   LecturerOut,
@@ -74,7 +78,7 @@ export class LecturerController {
   @RequiredPermisson(LecturerPolicy, 'create')
   @Post()
   async createLecturer(
-    @CurrentUser() user: User,
+    @CurrentUser() user: AuthzUser,
     @Body() body: CreateLecturerDTO,
   ): Promise<AppResult<LecturerOut>> {
     this.logger.debug(
@@ -92,6 +96,7 @@ export class LecturerController {
         functionalTitleId: body.functionalTitleId ?? null,
         academicDegree: body.academicDegree,
         createdBy: user.id,
+        actor: user,
       }),
     )
     if (result.exception) {
@@ -175,7 +180,7 @@ export class LecturerController {
   @RequiredPermisson(LecturerPolicy, 'update')
   @Put(':id')
   async updateLecturer(
-    @CurrentUser() _user: User,
+    @CurrentUser() user: AuthzUser,
     @Param('id') id: string,
     @Body() body: UpdateLecturerDTO,
   ): Promise<AppResult<LecturerOut>> {
@@ -193,6 +198,7 @@ export class LecturerController {
         rankId: body.rankId ?? null,
         functionalTitleId: body.functionalTitleId ?? null,
         academicDegree: body.academicDegree,
+        actor: user,
       }),
     )
     if (result.exception) {
@@ -207,11 +213,16 @@ export class LecturerController {
   @RequiredPermisson(LecturerPolicy, 'delete')
   @Delete(':id')
   @HttpCode(204)
-  async deleteLecturer(@CurrentUser() _user: User, @Param('id') id: string) {
+  async deleteLecturer(
+    @CurrentUser() user: AuthzUser,
+    @Param('id') id: string,
+  ) {
     this.logger.debug('delegating delete lecturer to DeleteLecturerUseCase', {
       id,
     })
-    const result = await this.deleteLecturerUseCase.execute(id)
+    const result = await this.deleteLecturerUseCase.execute(
+      new DeleteLecturerParams({ id, actor: user }),
+    )
     if (result.exception) {
       this.logger.debug('failed to delete lecturer', {
         error: result.exception,

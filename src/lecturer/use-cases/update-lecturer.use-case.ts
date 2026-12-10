@@ -1,11 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common'
 import type { PromiseUseCase } from '../../common/base-use-case.js'
 import { AppResult } from '../../common/app-result.js'
+import type { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role } from '../../authz/entities/role.entity.js'
+import {
+  CheckScopeAccessParams,
+  CheckScopeAccessUseCase,
+} from '../../authz/use-cases/check-scope-access.use-case.js'
 import type {
   AcademicDegree,
   EmploymentStatus,
 } from '../../employment/entities/employment.entity.js'
-import type { Lecturer } from '../entities/lecturer.entity.js'
+import { type Lecturer, LecturerType } from '../entities/lecturer.entity.js'
 import { LecturerRepository } from '../repositories/lecturer.repository.js'
 import { GetRankByIdUseCase } from '../../employment/use-cases/get-rank-by-id.use-case.js'
 import { GetFunctionalTitleByIdUseCase } from '../../employment/use-cases/get-functional-title-by-id.use-case.js'
@@ -20,6 +26,7 @@ type UpdateLecturerParamsArgs = {
   rankId?: string | null
   functionalTitleId?: string | null
   academicDegree: AcademicDegree
+  actor: AuthzUser
 }
 
 /**
@@ -35,6 +42,7 @@ export class UpdateLecturerParams {
     rankId = null,
     functionalTitleId = null,
     academicDegree,
+    actor,
   }: UpdateLecturerParamsArgs) {
     this.id = id
     this.name = name
@@ -44,6 +52,7 @@ export class UpdateLecturerParams {
     this.rankId = rankId ?? null
     this.functionalTitleId = functionalTitleId ?? null
     this.academicDegree = academicDegree
+    this.actor = actor
   }
 
   readonly id: string
@@ -54,6 +63,7 @@ export class UpdateLecturerParams {
   readonly rankId: string | null
   readonly functionalTitleId: string | null
   readonly academicDegree: AcademicDegree
+  readonly actor: AuthzUser
 }
 
 /**
@@ -68,6 +78,7 @@ export class UpdateLecturerUseCase implements PromiseUseCase<
     private readonly lecturerRepository: LecturerRepository,
     private readonly getRankByIdUseCase: GetRankByIdUseCase,
     private readonly getFunctionalTitleByIdUseCase: GetFunctionalTitleByIdUseCase,
+    private readonly checkScopeAccessUseCase: CheckScopeAccessUseCase,
   ) {
     this.logger = new Logger('UpdateLecturerUseCase')
   }
@@ -78,6 +89,22 @@ export class UpdateLecturerUseCase implements PromiseUseCase<
     const existing = await this.lecturerRepository.getById(params.id)
     if (existing.exception) {
       return AppResult.failed(existing.exception)
+    }
+
+    const isScopedInternal =
+      !params.actor.isA(Role.admin) &&
+      existing.data!.type === LecturerType.internal
+
+    if (isScopedInternal) {
+      const existingScope = await this.checkScopeAccessUseCase.execute(
+        new CheckScopeAccessParams({
+          actor: params.actor,
+          programId: existing.data!.programId,
+        }),
+      )
+      if (existingScope.exception) {
+        return AppResult.failed(existingScope.exception)
+      }
     }
 
     this.logger.debug('validating lecturer references', { params })
@@ -94,6 +121,18 @@ export class UpdateLecturerUseCase implements PromiseUseCase<
     )
     if (validation.exception) {
       return AppResult.failed(validation.exception)
+    }
+
+    if (isScopedInternal && params.programId !== existing.data!.programId) {
+      const targetScope = await this.checkScopeAccessUseCase.execute(
+        new CheckScopeAccessParams({
+          actor: params.actor,
+          programId: params.programId,
+        }),
+      )
+      if (targetScope.exception) {
+        return AppResult.failed(targetScope.exception)
+      }
     }
 
     this.logger.debug('delegating update lecturer to LecturerRepository', {

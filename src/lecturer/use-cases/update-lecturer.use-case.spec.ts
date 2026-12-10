@@ -2,10 +2,17 @@ import { Test } from '@nestjs/testing'
 import { AppResult } from '../../common/app-result.js'
 import {
   AppException,
+  ForbiddenException,
   InvalidRequestError,
   InvalidRequestException,
   NotFoundException,
 } from '../../common/app-exception.js'
+import { AuthzUser } from '../../authz/entities/authz-user.js'
+import { Role, UserRole } from '../../authz/entities/role.entity.js'
+import {
+  CheckScopeAccessParams,
+  CheckScopeAccessUseCase,
+} from '../../authz/use-cases/check-scope-access.use-case.js'
 import {
   AcademicDegree,
   EmploymentStatus,
@@ -22,6 +29,25 @@ import {
 } from './update-lecturer.use-case.js'
 
 describe('UpdateLecturerUseCase', () => {
+  const adminActor = new AuthzUser({
+    id: 'user-id',
+    name: 'Admin',
+    email: 'admin@example.com',
+    roles: [new UserRole({ role: Role.admin })],
+  })
+  const facultyAdminActor = new AuthzUser({
+    id: 'fac-admin-id',
+    name: 'Faculty Admin',
+    email: 'fac@example.com',
+    roles: [new UserRole({ role: Role.adminFaculty, facultyId: 'faculty-id' })],
+  })
+  const programAdminActor = new AuthzUser({
+    id: 'prog-admin-id',
+    name: 'Program Admin',
+    email: 'prog@example.com',
+    roles: [new UserRole({ role: Role.adminProgram, programId: 'program-id' })],
+  })
+
   const asnRank = new Rank({
     id: 'asn-rank-id',
     name: 'Penata Muda (III/a)',
@@ -56,6 +82,7 @@ describe('UpdateLecturerUseCase', () => {
   }
   let getRankByIdUseCase: { execute: ReturnType<typeof vi.fn> }
   let getFunctionalTitleByIdUseCase: { execute: ReturnType<typeof vi.fn> }
+  let checkScopeAccessUseCase: { execute: ReturnType<typeof vi.fn> }
   let updateLecturerUseCase: UpdateLecturerUseCase
 
   beforeEach(async () => {
@@ -82,6 +109,12 @@ describe('UpdateLecturerUseCase', () => {
               .mockResolvedValue(AppResult.success(functionalTitle)),
           },
         },
+        {
+          provide: CheckScopeAccessUseCase,
+          useValue: {
+            execute: vi.fn().mockResolvedValue(AppResult.success(null)),
+          },
+        },
         UpdateLecturerUseCase,
       ],
     }).compile()
@@ -89,10 +122,11 @@ describe('UpdateLecturerUseCase', () => {
     lecturerRepository = moduleRef.get(LecturerRepository)
     getRankByIdUseCase = moduleRef.get(GetRankByIdUseCase)
     getFunctionalTitleByIdUseCase = moduleRef.get(GetFunctionalTitleByIdUseCase)
+    checkScopeAccessUseCase = moduleRef.get(CheckScopeAccessUseCase)
     updateLecturerUseCase = moduleRef.get(UpdateLecturerUseCase)
   })
 
-  it('should update ASN lecturer when rank type is asn', async () => {
+  it('should update ASN lecturer when rank type is asn and bypass scope check for admin', async () => {
     const params = new UpdateLecturerParams({
       id: lecturer.id,
       name: lecturer.name,
@@ -102,12 +136,117 @@ describe('UpdateLecturerUseCase', () => {
       rankId: asnRank.id,
       functionalTitleId: functionalTitle.id,
       academicDegree: AcademicDegree.doctorate,
+      actor: adminActor,
     })
 
     const result = await updateLecturerUseCase.execute(params)
 
+    expect(checkScopeAccessUseCase.execute).not.toHaveBeenCalled()
     expect(lecturerRepository.update).toHaveBeenCalledExactlyOnceWith(params)
     expect(result).toStrictEqual(AppResult.success(lecturer))
+  })
+
+  it('should check existing scope once and skip target check when non-admin keeps same programId', async () => {
+    const params = new UpdateLecturerParams({
+      id: lecturer.id,
+      name: 'Budi Updated',
+      displayName: lecturer.displayName,
+      programId: lecturer.programId,
+      employmentStatus: EmploymentStatus.contract,
+      rankId: null,
+      academicDegree: AcademicDegree.doctorate,
+      actor: programAdminActor,
+    })
+
+    const result = await updateLecturerUseCase.execute(params)
+
+    expect(checkScopeAccessUseCase.execute).toHaveBeenCalledExactlyOnceWith(
+      new CheckScopeAccessParams({
+        actor: programAdminActor,
+        programId: lecturer.programId,
+      }),
+    )
+    expect(lecturerRepository.update).toHaveBeenCalledExactlyOnceWith(params)
+    expect(result).toStrictEqual(AppResult.success(lecturer))
+  })
+
+  it('should fail with ForbiddenException before validating references when existing internal lecturer is out of scope', async () => {
+    const forbidden = new ForbiddenException()
+    vi.spyOn(checkScopeAccessUseCase, 'execute').mockResolvedValueOnce(
+      AppResult.failed(forbidden),
+    )
+    const params = new UpdateLecturerParams({
+      id: lecturer.id,
+      name: lecturer.name,
+      displayName: lecturer.displayName,
+      programId: lecturer.programId,
+      employmentStatus: EmploymentStatus.asn,
+      rankId: asnRank.id,
+      functionalTitleId: functionalTitle.id,
+      academicDegree: AcademicDegree.doctorate,
+      actor: programAdminActor,
+    })
+
+    const result = await updateLecturerUseCase.execute(params)
+
+    expect(getRankByIdUseCase.execute).not.toHaveBeenCalled()
+    expect(getFunctionalTitleByIdUseCase.execute).not.toHaveBeenCalled()
+    expect(lecturerRepository.update).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(AppResult.failed(forbidden))
+  })
+
+  it('should check both existing and target programId when non-admin moves internal lecturer and succeed if both in scope', async () => {
+    const params = new UpdateLecturerParams({
+      id: lecturer.id,
+      name: lecturer.name,
+      displayName: lecturer.displayName,
+      programId: 'other-in-faculty-program-id',
+      employmentStatus: EmploymentStatus.contract,
+      academicDegree: AcademicDegree.doctorate,
+      actor: facultyAdminActor,
+    })
+
+    const result = await updateLecturerUseCase.execute(params)
+
+    expect(checkScopeAccessUseCase.execute).toHaveBeenNthCalledWith(
+      1,
+      new CheckScopeAccessParams({
+        actor: facultyAdminActor,
+        programId: lecturer.programId,
+      }),
+    )
+    expect(checkScopeAccessUseCase.execute).toHaveBeenNthCalledWith(
+      2,
+      new CheckScopeAccessParams({
+        actor: facultyAdminActor,
+        programId: 'other-in-faculty-program-id',
+      }),
+    )
+    expect(lecturerRepository.update).toHaveBeenCalledExactlyOnceWith(params)
+    expect(result).toStrictEqual(AppResult.success(lecturer))
+  })
+
+  it('should fail with ForbiddenException when target programId is out of scope on internal lecturer move', async () => {
+    const forbidden = new ForbiddenException()
+    vi.spyOn(checkScopeAccessUseCase, 'execute')
+      .mockResolvedValueOnce(AppResult.success(null))
+      .mockResolvedValueOnce(AppResult.failed(forbidden))
+
+    const params = new UpdateLecturerParams({
+      id: lecturer.id,
+      name: lecturer.name,
+      displayName: lecturer.displayName,
+      programId: 'other-program-id',
+      employmentStatus: EmploymentStatus.contract,
+      academicDegree: AcademicDegree.doctorate,
+      actor: programAdminActor,
+    })
+
+    const result = await updateLecturerUseCase.execute(params)
+
+    expect(checkScopeAccessUseCase.execute).toHaveBeenCalledTimes(2)
+    expect(lecturerRepository.update).not.toHaveBeenCalled()
+    expect(result).toStrictEqual(AppResult.failed(forbidden))
   })
 
   it('should fail with InvalidRequestException when ASN lecturer has null rankId', async () => {
@@ -119,6 +258,7 @@ describe('UpdateLecturerUseCase', () => {
       employmentStatus: EmploymentStatus.asn,
       rankId: null,
       academicDegree: AcademicDegree.doctorate,
+      actor: adminActor,
     })
 
     const result = await updateLecturerUseCase.execute(params)
@@ -146,6 +286,7 @@ describe('UpdateLecturerUseCase', () => {
       employmentStatus: EmploymentStatus.military,
       rankId: asnRank.id,
       academicDegree: AcademicDegree.master,
+      actor: adminActor,
     })
 
     const result = await updateLecturerUseCase.execute(params)
@@ -178,6 +319,7 @@ describe('UpdateLecturerUseCase', () => {
       employmentStatus: EmploymentStatus.military,
       rankId: militaryRank.id,
       academicDegree: AcademicDegree.master,
+      actor: adminActor,
     })
 
     const result = await updateLecturerUseCase.execute(params)
@@ -195,6 +337,7 @@ describe('UpdateLecturerUseCase', () => {
       employmentStatus: EmploymentStatus.contract,
       rankId: null,
       academicDegree: AcademicDegree.bachelor,
+      actor: adminActor,
     })
 
     const result = await updateLecturerUseCase.execute(params)
@@ -217,6 +360,7 @@ describe('UpdateLecturerUseCase', () => {
       employmentStatus: EmploymentStatus.contract,
       functionalTitleId: 'missing-functional-title',
       academicDegree: AcademicDegree.doctorate,
+      actor: adminActor,
     })
 
     const result = await updateLecturerUseCase.execute(params)
@@ -237,6 +381,7 @@ describe('UpdateLecturerUseCase', () => {
       programId: lecturer.programId,
       employmentStatus: EmploymentStatus.contract,
       academicDegree: AcademicDegree.doctorate,
+      actor: adminActor,
     })
 
     const result = await updateLecturerUseCase.execute(params)
@@ -256,10 +401,12 @@ describe('UpdateLecturerUseCase', () => {
       programId: lecturer.programId,
       employmentStatus: EmploymentStatus.contract,
       academicDegree: AcademicDegree.doctorate,
+      actor: adminActor,
     })
 
     const result = await updateLecturerUseCase.execute(params)
 
+    expect(checkScopeAccessUseCase.execute).not.toHaveBeenCalled()
     expect(lecturerRepository.update).not.toHaveBeenCalled()
     expect(result).toStrictEqual(AppResult.failed(notFound))
   })
@@ -270,6 +417,7 @@ describe('UpdateLecturerUseCase', () => {
       name: lecturer.name,
       displayName: lecturer.displayName,
       academicDegree: AcademicDegree.doctorate,
+      actor: adminActor,
     })
 
     const result = await updateLecturerUseCase.execute(params)
@@ -312,22 +460,24 @@ describe('UpdateLecturerUseCase', () => {
       )
     })
 
-    it('should update guest lecturer without program, employment status, and rank', async () => {
-      const params = new UpdateLecturerParams({
-        id: guest.id,
-        name: 'Tamu Baru',
-        displayName: 'Dr. Tamu Baru, M.T.',
-        functionalTitleId: functionalTitle.id,
-        academicDegree: AcademicDegree.doctorate,
-      })
+    it('should update guest lecturer without program, employment status, rank, or scope check for faculty and program admins', async () => {
+      for (const actor of [facultyAdminActor, programAdminActor]) {
+        const params = new UpdateLecturerParams({
+          id: guest.id,
+          name: 'Tamu Baru',
+          displayName: 'Dr. Tamu Baru, M.T.',
+          functionalTitleId: functionalTitle.id,
+          academicDegree: AcademicDegree.doctorate,
+          actor,
+        })
 
-      const result = await updateLecturerUseCase.execute(params)
+        const result = await updateLecturerUseCase.execute(params)
 
-      expect(
-        getFunctionalTitleByIdUseCase.execute,
-      ).toHaveBeenCalledExactlyOnceWith(functionalTitle.id)
-      expect(lecturerRepository.update).toHaveBeenCalledExactlyOnceWith(params)
-      expect(result).toStrictEqual(AppResult.success(lecturer))
+        expect(checkScopeAccessUseCase.execute).not.toHaveBeenCalled()
+        expect(lecturerRepository.update).toHaveBeenCalledWith(params)
+        expect(result).toStrictEqual(AppResult.success(lecturer))
+      }
+      expect(getFunctionalTitleByIdUseCase.execute).toHaveBeenCalledTimes(2)
     })
 
     it('should fail with InvalidRequestException when guest lecturer has program, employment status, or rank', async () => {
@@ -339,6 +489,7 @@ describe('UpdateLecturerUseCase', () => {
         employmentStatus: EmploymentStatus.asn,
         rankId: asnRank.id,
         academicDegree: AcademicDegree.master,
+        actor: adminActor,
       })
 
       const result = await updateLecturerUseCase.execute(params)

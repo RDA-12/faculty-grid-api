@@ -8,6 +8,7 @@ import { DatabaseModule } from '../../src/common/database/database.module.js'
 import { TestDatabaseModule } from '../common/database/test-database.js'
 import { TestConfig } from '../common/test-config.js'
 import { createUserMock } from '../common/mock/db-mock-data.js'
+import { Role } from '../../src/authz/entities/role.entity.js'
 import {
   createTestingApp,
   excpectResponseInvalidAuth,
@@ -18,9 +19,12 @@ import {
 describe('Lecturer', () => {
   let dataSource: DataSource
   let accessToken: string
+  let facultyAdminToken: string
+  let programAdminToken: string
   let app: INestApplication
   let program: { id: string }
   let otherProgram: { id: string }
+  let otherFacultyProgram: { id: string }
   let asnRank: { id: string }
   let militaryRank: { id: string }
   let functionalTitle: { id: string }
@@ -67,6 +71,56 @@ describe('Lecturer', () => {
         facultyId,
       })
     otherProgram = otherProgramRes.body.data
+
+    const otherFacultyRes = await request(app.getHttpServer())
+      .post('/faculties')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ name: 'Medicine' })
+    const otherFacultyId = otherFacultyRes.body.data.id
+
+    const otherFacultyProgramRes = await request(app.getHttpServer())
+      .post('/programs')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        name: 'General Medicine',
+        degreeLevel: 'bachelor',
+        facultyId: otherFacultyId,
+      })
+    otherFacultyProgram = otherFacultyProgramRes.body.data
+
+    await request(app.getHttpServer())
+      .post('/auth/register')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        name: 'Faculty Admin',
+        email: 'lecturer-fac-admin@university.ac.id',
+        password: 'password1234',
+        roles: [{ role: Role.adminFaculty, facultyId }],
+      })
+    const facLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: 'lecturer-fac-admin@university.ac.id',
+        password: 'password1234',
+      })
+    facultyAdminToken = facLogin.body.data.accessToken as string
+
+    await request(app.getHttpServer())
+      .post('/auth/register')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        name: 'Program Admin',
+        email: 'lecturer-prog-admin@university.ac.id',
+        password: 'password1234',
+        roles: [{ role: Role.adminProgram, programId: program.id }],
+      })
+    const progLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: 'lecturer-prog-admin@university.ac.id',
+        password: 'password1234',
+      })
+    programAdminToken = progLogin.body.data.accessToken as string
 
     const asnRankRes = await request(app.getHttpServer())
       .post('/ranks')
@@ -978,6 +1032,389 @@ describe('Lecturer', () => {
         .set('Authorization', 'Bearer invalid')
 
       excpectResponseInvalidAuth(response)
+    })
+  })
+
+  describe('scoped authorization', () => {
+    beforeEach(async () => {
+      await dataSource.query(
+        `TRUNCATE TABLE "lecturers" RESTART IDENTITY CASCADE`,
+      )
+    })
+
+    describe('POST /lecturers', () => {
+      it('allows admin-faculty to create internal lecturers within own faculty and guest lecturers, but rejects other faculties', async () => {
+        const resOwnProg = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            type: 'internal',
+            name: 'Fac Internal 1',
+            displayName: 'Fac Internal 1',
+            programId: program.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        expect(resOwnProg.statusCode).toBe(201)
+
+        const resSiblingProg = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            type: 'internal',
+            name: 'Fac Internal 2',
+            displayName: 'Fac Internal 2',
+            programId: otherProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        expect(resSiblingProg.statusCode).toBe(201)
+
+        const resGuest = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            type: 'guest',
+            name: 'Fac Guest',
+            displayName: 'Dr. Fac Guest',
+            academicDegree: 'doctorate',
+          })
+        expect(resGuest.statusCode).toBe(201)
+
+        const resOtherFac = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            type: 'internal',
+            name: 'Other Fac Internal',
+            displayName: 'Other Fac Internal',
+            programId: otherFacultyProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        expect(resOtherFac.statusCode).toBe(403)
+      })
+
+      it('allows admin-program to create internal lecturers in own program and guest lecturers, but rejects other programs', async () => {
+        const resOwn = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            type: 'internal',
+            name: 'Prog Internal',
+            displayName: 'Prog Internal',
+            programId: program.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        expect(resOwn.statusCode).toBe(201)
+
+        const resGuest = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            type: 'guest',
+            name: 'Prog Guest',
+            displayName: 'Dr. Prog Guest',
+            academicDegree: 'master',
+          })
+        expect(resGuest.statusCode).toBe(201)
+
+        const resSiblingProg = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            type: 'internal',
+            name: 'Other Prog Internal',
+            displayName: 'Other Prog Internal',
+            programId: otherProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        expect(resSiblingProg.statusCode).toBe(403)
+      })
+    })
+
+    describe('PUT /lecturers/:id', () => {
+      it('enforces scope for admin-faculty across internal moves, guest lecturers, and external faculties', async () => {
+        const inFacRes = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'internal',
+            name: 'In Faculty',
+            displayName: 'In Faculty',
+            programId: program.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        const inFacId = inFacRes.body.data.id as string
+
+        const outFacRes = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'internal',
+            name: 'Out Faculty',
+            displayName: 'Out Faculty',
+            programId: otherFacultyProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        const outFacId = outFacRes.body.data.id as string
+
+        const guestRes = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'guest',
+            name: 'Guest',
+            displayName: 'Guest',
+            academicDegree: 'master',
+          })
+        const guestId = guestRes.body.data.id as string
+
+        const moveWithinFac = await request(app.getHttpServer())
+          .put(`/lecturers/${inFacId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            name: 'Moved Within Fac',
+            displayName: 'Moved Within Fac',
+            programId: otherProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        expect(moveWithinFac.statusCode).toBe(200)
+
+        const moveOutsideFac = await request(app.getHttpServer())
+          .put(`/lecturers/${inFacId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            name: 'Moved Out Fac',
+            displayName: 'Moved Out Fac',
+            programId: otherFacultyProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        expect(moveOutsideFac.statusCode).toBe(403)
+
+        const updateOutFac = await request(app.getHttpServer())
+          .put(`/lecturers/${outFacId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            name: 'Hack',
+            displayName: 'Hack',
+            programId: otherFacultyProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        expect(updateOutFac.statusCode).toBe(403)
+
+        const updateGuest = await request(app.getHttpServer())
+          .put(`/lecturers/${guestId}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+          .send({
+            name: 'Guest Updated By Fac',
+            displayName: 'Guest Updated By Fac',
+            academicDegree: 'doctorate',
+          })
+        expect(updateGuest.statusCode).toBe(200)
+      })
+
+      it('enforces scope for admin-program across own program, moves, guest lecturers, and other programs', async () => {
+        const ownRes = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'internal',
+            name: 'Own Prog',
+            displayName: 'Own Prog',
+            programId: program.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        const ownId = ownRes.body.data.id as string
+
+        const otherProgRes = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'internal',
+            name: 'Other Prog',
+            displayName: 'Other Prog',
+            programId: otherProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        const otherProgId = otherProgRes.body.data.id as string
+
+        const guestRes = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'guest',
+            name: 'Guest',
+            displayName: 'Guest',
+            academicDegree: 'master',
+          })
+        const guestId = guestRes.body.data.id as string
+
+        const updateOwn = await request(app.getHttpServer())
+          .put(`/lecturers/${ownId}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            name: 'Own Updated',
+            displayName: 'Own Updated',
+            programId: program.id,
+            employmentStatus: 'contract',
+            academicDegree: 'doctorate',
+          })
+        expect(updateOwn.statusCode).toBe(200)
+
+        const moveOut = await request(app.getHttpServer())
+          .put(`/lecturers/${ownId}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            name: 'Move Out',
+            displayName: 'Move Out',
+            programId: otherProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        expect(moveOut.statusCode).toBe(403)
+
+        const updateOther = await request(app.getHttpServer())
+          .put(`/lecturers/${otherProgId}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            name: 'Hack',
+            displayName: 'Hack',
+            programId: program.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        expect(updateOther.statusCode).toBe(403)
+
+        const updateGuest = await request(app.getHttpServer())
+          .put(`/lecturers/${guestId}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+          .send({
+            name: 'Guest Updated By Prog',
+            displayName: 'Guest Updated By Prog',
+            academicDegree: 'doctorate',
+          })
+        expect(updateGuest.statusCode).toBe(200)
+      })
+    })
+
+    describe('DELETE /lecturers/:id', () => {
+      it('enforces scope for admin-faculty and preserves idempotent 204', async () => {
+        const siblingRes = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'internal',
+            name: 'Sibling',
+            displayName: 'Sibling',
+            programId: otherProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        const outFacRes = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'internal',
+            name: 'Out Fac',
+            displayName: 'Out Fac',
+            programId: otherFacultyProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        const guestRes = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'guest',
+            name: 'Guest',
+            displayName: 'Guest',
+            academicDegree: 'master',
+          })
+
+        const delSibling = await request(app.getHttpServer())
+          .delete(`/lecturers/${siblingRes.body.data.id}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+        expect(delSibling.statusCode).toBe(204)
+
+        const delGuest = await request(app.getHttpServer())
+          .delete(`/lecturers/${guestRes.body.data.id}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+        expect(delGuest.statusCode).toBe(204)
+
+        const delMissing = await request(app.getHttpServer())
+          .delete(`/lecturers/${guestRes.body.data.id}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+        expect(delMissing.statusCode).toBe(204)
+
+        const delOutFac = await request(app.getHttpServer())
+          .delete(`/lecturers/${outFacRes.body.data.id}`)
+          .set('Authorization', `Bearer ${facultyAdminToken}`)
+        expect(delOutFac.statusCode).toBe(403)
+      })
+
+      it('enforces scope for admin-program and preserves idempotent 204', async () => {
+        const ownRes = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'internal',
+            name: 'Own',
+            displayName: 'Own',
+            programId: program.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        const siblingRes = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'internal',
+            name: 'Sibling',
+            displayName: 'Sibling',
+            programId: otherProgram.id,
+            employmentStatus: 'contract',
+            academicDegree: 'master',
+          })
+        const guestRes = await request(app.getHttpServer())
+          .post('/lecturers')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({
+            type: 'guest',
+            name: 'Guest',
+            displayName: 'Guest',
+            academicDegree: 'master',
+          })
+
+        const delOwn = await request(app.getHttpServer())
+          .delete(`/lecturers/${ownRes.body.data.id}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+        expect(delOwn.statusCode).toBe(204)
+
+        const delGuest = await request(app.getHttpServer())
+          .delete(`/lecturers/${guestRes.body.data.id}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+        expect(delGuest.statusCode).toBe(204)
+
+        const delMissing = await request(app.getHttpServer())
+          .delete(`/lecturers/${ownRes.body.data.id}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+        expect(delMissing.statusCode).toBe(204)
+
+        const delSibling = await request(app.getHttpServer())
+          .delete(`/lecturers/${siblingRes.body.data.id}`)
+          .set('Authorization', `Bearer ${programAdminToken}`)
+        expect(delSibling.statusCode).toBe(403)
+      })
     })
   })
 })
