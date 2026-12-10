@@ -109,7 +109,7 @@ src/
 │   ├── interceptors/               # Global interceptors (LoggingInterceptor, ResponseTransformerIntereceptor)
 │   └── pipes/                      # Custom pipes (e.g., ApiKeyValidationPipe)
 ├── auth/                           # Authentication (login, register-admin, refresh token, credentials, JWT/hashing utils)
-├── authz/                          # Authorization (roles, user-roles, AuthorizationModule, @RequiredPermisson, @Anyone)
+├── authz/                          # Authorization (roles, user-roles, AuthorizationModule, CheckScopeAccessUseCase, @RequiredPermisson, @Anyone)
 ├── user/                           # Single-entity module managing users only (credentials live in auth)
 ├── organization/                   # Multi-entity module managing organization master data (faculty, program & structural title)
 ├── employment/                     # Multi-entity module managing shared employment master data (rank, functional title & employment enums)
@@ -139,7 +139,7 @@ src/<feature>/
 ├── <feature>.module.ts
 ├── controllers/      # *.controller.ts, *.controller.spec.ts, *.dto.ts
 ├── entities/         # Pure domain classes (e.g., faculty.entity.ts)
-├── policies/         # @Policy() authorization classes (when protected by permissions)
+├── policies/         # *.policy.ts, *.policy.spec.ts (@Policy() authorization classes)
 ├── repositories/     # *.repository.ts, *.repository.spec.ts
 ├── use-cases/        # *.use-case.ts, *.use-case.spec.ts (note: organization currently uses user-cases/)
 └── utils/            # Optional feature-specific utilities (e.g., auth/utils/)
@@ -151,7 +151,7 @@ src/<feature>/
 
 ### 1. Error & Result Handling (`AppResult` & `AppException`)
 - Repositories and use cases **do not throw** for expected domain/business errors; they return `Promise<AppResult<T>>` via `AppResult.success(data)` or `AppResult.failed(exception)`.
-- Exceptions extend `AppException` (`src/common/app-exception.ts`) with `{ status, title, detail }` (e.g., `NotFoundException`, `AlreadyExistsException`, `InvalidCredentialException`, `InvalidRefreshTokenException`, `InvalidRequestException`, `UnexpectedException`).
+- Exceptions extend `AppException` (`src/common/app-exception.ts`) with `{ status, title, detail }` (e.g., `NotFoundException`, `AlreadyExistsException`, `ForbiddenException`, `InvalidCredentialException`, `InvalidRefreshTokenException`, `InvalidRequestException`, `UnexpectedException`).
 - `ResponseTransformerIntereceptor` automatically converts:
   - `AppResult.success(data)` -> `SuccessResponse(statusCode, data)`
   - `AppResult.success(PaginatedResult)` -> `PaginatedSucessResponse(statusCode, data, pagination)`
@@ -198,6 +198,19 @@ src/<feature>/
   - `@RequiredPermisson(SomePolicy, 'action')` — enforces policy + adds `@ApiBearerAuth()` and 401/403 Swagger docs.
   - `@Anyone()` — any authenticated user + adds `@ApiBearerAuth()` and 401 Swagger docs.
   - `@Public()` (from `@nestjs/authentication`) — unauthenticated routes (optionally combined with `@ApiKeyHeader()`).
+- **Two-layer scoped authorization pattern**:
+  - Policies gate role eligibility (`admin`, `adminFaculty`, `adminProgram`).
+  - Write use cases enforce resource-level scope via `CheckScopeAccessUseCase` (exported by `AuthzModule`), receiving `actor: AuthzUser` on `Create*Params` (alongside `createdBy: string`), `Update*Params`, and `Delete*Params({ id, actor })`:
+    - `Role.admin` bypasses extra scope DB lookups.
+    - `PUT` verifies both the existing record scope and the target payload scope (when changed) to prevent cross-unit moves outside scope.
+    - `DELETE` checks the existing record scope for non-admins and returns `AppResult.success(null)` when `getById` yields `NotFoundException` to preserve idempotent `204`.
+- **Current Role & Scope Matrix** (write operations; authenticated reads use `@Anyone()`):
+  - **`admin`-only**: `organization` (`faculty`, `program`, `title`), `employment` (`rank`, `functional-title`), `cohort`, `academic-calendar` (`academic-year`, `term`), `facility` (`building`, `room`).
+  - **`auth` & `user`**: `admin-program` can only register peer `admin-program` (same `programId`) and cannot update/delete users (`403`); `admin-faculty` can register peer `admin-faculty` (same `facultyId`) and register/update/delete `admin-program` users scoped to programs within their faculty.
+  - **Program-scoped (`admin` + in-faculty `admin-faculty` + own-program `admin-program`)**: `course`, `course-offering` (offerings & schedules, via `course.programId`).
+  - **`lecturer`**: `internal` lecturers follow program scope; `guest` lecturers are allowed for `admin`, `admin-faculty`, and `admin-program`.
+  - **`staff`**: university-wide (`null`/`null`) is `admin`-only; faculty-level (`facultyId`) follows faculty scope (`admin` + `admin-faculty`); program-level (`programId`) follows program scope (`admin` + parent `admin-faculty` + `admin-program`).
+  - **`title-appointment` (`lecturer-titles`)**: `admin` and `admin-faculty` scoped to own faculty and in-faculty programs (`allowProgramAdmin: false`; `admin-program` denied with `403`).
 
 ### 7. Controllers & DTOs (`src/<module>/controllers/`)
 - Thin HTTP adapters that delegate to use cases, check `result.exception`, and map domain entities to `*Out` DTOs (e.g., `FacultyOut.fromFaculty(data)` or `result.data!.mapData(...)`).
@@ -215,15 +228,18 @@ src/<feature>/
 - Build a `Test.createTestingModule` providing `{ provide: DataSource, useFactory: createTestDataSource }` and the repository under test.
 - Seed required prerequisite rows (e.g., `UserDBEntity`) in `beforeAll`, and `TRUNCATE TABLE "<tableName>" RESTART IDENTITY CASCADE` in `beforeEach` to keep tests isolated.
 - Assert both the returned `AppResult` and actual persisted/soft-deleted DB state via `dataSource.manager`.
+- When constructing `Create*Params` / `Update*Params` fixtures that require `actor`, pass a shared `AuthzUser` instance (e.g., `adminActor`).
 
-### 2. Use Case Tests (`*.use-case.spec.ts`)
+### 2. Use Case & Policy Tests (`*.use-case.spec.ts`, `*.policy.spec.ts`)
 - Build a `Test.createTestingModule` with the use case and mocked dependencies (`useValue: { method: vi.fn().mockResolvedValue(...) }`).
 - Verify dependency invocation (`toHaveBeenCalledExactlyOnceWith(...)`), success return value, and failure propagation using `AppException.test()`.
+- Spread plain object literals when building fixture variants in tests — never spread `*Params` class instances (`oxlint` flags `typescript(no-misused-spread)`).
+- Policy specs (`*.policy.spec.ts`) should verify `null`, roleless `AuthzUser`, and each `Role.*`.
 
 ### 3. Controller Unit Tests (`*.controller.spec.ts`)
 - Build a `Test.createTestingModule` with `controllers: [SomeController]` and mocked use cases (`vi.fn()`).
 - Call `vi.clearAllMocks()` in `afterEach`.
-- Verify use case delegation with exact params, `*Out` DTO mapping on success, and `AppResult.failed(e)` passthrough on failure.
+- Verify use case delegation with exact params (including `actor: AuthzUser` for scoped write operations), `*Out` DTO mapping on success, and `AppResult.failed(e)` passthrough on failure.
 
 ### 4. End-to-End Tests (`test/<module>/<feature>.e2e-spec.ts`)
 - Compile `AppModule` with:
@@ -231,7 +247,8 @@ src/<feature>/
   - `.overrideProvider(ConfigService).useClass(TestConfig)`
 - Create the app via `createTestingApp(moduleRef)` (applies `configureApp(app)`) and call `await app.init()` / `await app.close()`.
 - Seed an admin user with `createUserMock(moduleRef)` and obtain a JWT via `getAccessToken(app)`.
-- Use `supertest` to test happy paths, pagination/search queries, validation errors (`422`), and auth failures (`excpectResponseMissingAuth`, `excpectResponseInvalidAuth`).
+- Register scoped test users (`admin-faculty`, `admin-program`) once in `beforeAll` rather than inside `it(...)` blocks (password hashing adds ~400ms per user and can trigger Vitest's 5s test timeout). If top-level `beforeEach` deletes `faculties` or `programs` (which `user_roles` references via FK), isolate scoped authorization tests in a nested `describe` block with its own `beforeAll`.
+- Use `supertest` to test happy paths, pagination/search queries, validation errors (`422`), auth failures (`excpectResponseMissingAuth`, `excpectResponseInvalidAuth`), and scoped authorization (`201`/`200`/`204` in-scope vs `403` out-of-scope).
 
 ---
 
